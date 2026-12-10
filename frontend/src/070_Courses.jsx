@@ -127,8 +127,8 @@ export function SavedPlans() {
       .catch(problem => { if (active) setError(problem.message) })
     return () => { active = false }
   }, [reload])
-  return <main className="main-pad trip-page"><a className="back-link" href="#home"><Icon name="back" size={16}/>나의 여행 수첩</a>
-    <div className="page-title"><h1>저장한 여행</h1><a className="btn secondary" href="#courses">새 코스 찾기<Icon name="arrow" size={16}/></a></div>
+  return <main className="main-pad trip-page"><a className="back-link" href="#me"><Icon name="back" size={16}/>마이페이지</a>
+    <div className="page-title"><h1>저장한 여행</h1><a className="btn secondary" href="#travel">미호와 여행 찾기<Icon name="arrow" size={16}/></a></div>
     {error ? <p className="error" role="alert">{error} <button className="text-button" onClick={() => setReload(n => n + 1)}>다시 읽기</button></p>
       : !plans ? <p role="status">계획을 불러오는 중…</p> : !plans.length ? <p>여행 코스를 선택하면 이곳에서 다시 열 수 있어요.</p> :
         <div className="trip-list">{plans.map(plan => <a className="paper trip-saved" key={plan.id} href={'#plan/' + plan.id}>
@@ -182,8 +182,8 @@ function CourseMap({ stops }) {
 }
 
 // [PnJ 적용] 장소와 지도를 먼저 보여 준다. 진행 기록과 GPS 위치는 구분한다.
-function FreeGuide({ day, progress }) {
-  const next = day.stops.find(stop => progress.visits[stop.place.id] === 'pending')
+function FreeGuide({ day, progress, nextId }) {
+  const next = day.stops.find(stop => stop.place.id === nextId)
   const focus = next || day.stops[0]
   return <div className="free-guide" data-guide="P"><article className="free-focus">
     <LicensedPhoto place={focus.place}/>
@@ -216,10 +216,10 @@ function TravelLeg({ leg }) {
 
 // [추가 개념] 서버가 계산한 범위와 근거를 그대로 읽는다. 모르는 이동시간을 브라우저의 고정 분으로 채우지 않는다.
 function DetailedGuide({ day, course }) {
-  const cost = course.cost
+  const cost = day.cost || course.cost
   const routed = day.legs.some(leg => leg.status === 'route_estimate')
   return <section className="detailed-guide" data-guide="J"><h2>상세 일정표</h2>
-    <div className="trip-stats"><div><span>출발 기준</span><b>{course.start_time || '시각 미정'}</b></div>
+    <div className="trip-stats"><div><span>출발 기준</span><b>{day.start_time || (day.day_index === 1 && course.start_time) || '시각 미정'}</b></div>
       <div><span>예상 소요</span><b>{day.elapsed_max_minutes == null ? '상한 미확인' : range(day.elapsed_min_minutes, day.elapsed_max_minutes)}</b></div>
       <div><span>확인한 기본 이용료</span><b>{day.stops.some(stop => stop.fee_won != null) ? cost.known_won.toLocaleString('ko-KR') + '원' : '미확인'}</b><small>{cost.unknown_count ? '미확인 금액 ' + cost.unknown_count + '건' : '교통·선택 구매 별도'}</small></div>
       <div><span>이동 여유</span><b>{day.buffer_minutes}분</b></div></div>
@@ -280,7 +280,7 @@ export function TripGuide({ id }) {
     {error && <p className="error" role="alert">{error}</p>}<FixedNotes course={course}/>
     {course.days.map(day => <section key={day.day_index} aria-label={day.day_index + '일차'}>
       {course.days.length > 1 && <h2>{day.day_index}일차 {day.date}</h2>}
-      {style === 'P' ? <FreeGuide day={day} progress={progress}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
+      {style === 'P' ? <FreeGuide day={day} progress={progress} nextId={next?.place.id}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
     </section>)}
     <section className="paper trip-progress"><div><h2>여행 기록</h2><p>{statusText[progress.status]} · 방문 완료 {completed}/{course.stop_ids.length}곳</p></div>
       {progress.status !== 'finished' && <div>{next && <p>이번 방문 · <b>{next.place.name_ko}</b></p>}

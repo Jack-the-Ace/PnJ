@@ -9,7 +9,7 @@ export class ApiError extends Error {
 }
 
 // 쿠키는 브라우저가 보낸다. 페이지가 직접 비밀번호나 인증 토큰을 저장할 필요가 없다.
-export async function api(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body, signal) {
   let response
   try {
     response = await fetch('/api' + path, {
@@ -18,8 +18,11 @@ export async function api(path, method = 'GET', body) {
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
+      signal,
     })
   } catch {
+    // 대화 화면을 나가거나 다시 작성하면 이전 요청의 응답을 기다리는 작업을 끝낸다.
+    if (signal?.aborted) throw signal.reason
     throw new ApiError(0, '서버에 연결할 수 없어요. 연결을 확인한 뒤 다시 시도해 주세요.')
   }
   if (response.status === 204) return null

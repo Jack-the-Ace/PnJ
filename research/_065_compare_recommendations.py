@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from backend._003_assessments import QUESTIONNAIRE
 from backend._004_main import app
-from backend._053_tourism_mcp import RECOMMENDATION_CATALOG
+from backend._053_tourism_mcp import RECOMMENDATION_CATALOG, read_places
 from backend._054_tourism_graph import TourismRequest
 from backend._062_recommendation_graph import GRAPH, run_recommendations
 
@@ -57,8 +57,11 @@ def enroll(client, alias, targets):
 def compare():
     output = ROOT / ".verification/phase8"
     output.mkdir(parents=True, exist_ok=True)
-    catalog = {row["id"]: row for row in json.loads(RECOMMENDATION_CATALOG.read_text(encoding="utf-8"))["places"]}
+    # MCP와 같은 공개 목록으로 출처를 대조한다. 별도 보완한 관악구 후보도 재실행 때 검사한다.
+    catalog = {p.id: p.model_dump() for p in read_places(RECOMMENDATION_CATALOG)}
     public_report = {"catalog_sha256": hashlib.sha256(RECOMMENDATION_CATALOG.read_bytes()).hexdigest(),
+                     "effective_catalog_sha256": hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest(),
+                     "effective_catalog_count": len(catalog),
                      "profiles": {}, "cases": []}
     with tempfile.TemporaryDirectory(dir=output) as directory, patch.dict(os.environ, {
         "PNJ_DB_PATH": str(Path(directory) / "comparison.sqlite3"), "PNJ_ORIGINS": ORIGIN, "PNJ_COOKIE_SECURE": "false",

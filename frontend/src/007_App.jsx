@@ -10,6 +10,7 @@ import Mind, { PreviousMind } from './017_Mind.jsx'
 import Tourism from './055_Tourism.jsx'
 import Recommendations from './063_Recommendations.jsx'
 import { CourseFinder, SavedPlans, TripGuide } from './070_Courses.jsx'
+import TravelChat from './074_TravelChat.jsx'
 
 // 다른 탭에는 상태 변경 신호만 전달한다. 어느 회원인지는 해당 탭이 서버에서 다시 확인한다.
 const accountChanges = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('pnj-account') : null
@@ -45,25 +46,19 @@ function Landing() {
 
 function Home({ session, startSurvey, busy }) {
   const { user, latest, draft } = session
-  return <main className="main-pad">
+  return <main className="main-pad travel-home">
     <div className="section-context"><Icon name="book" size={17}/> 나의 여행 수첩</div>
-    <h1>{user.nickname}님의 수첩</h1><p className="subtle home-greeting"><b>미호</b> · {latest ? '평소의 나를 기록했어요. 성향 프로필을 다시 펼쳐 볼까요?' : '반가워요. 평소의 나를 알아가는 질문부터 시작해 볼까요?'}</p>
+    <h1>{user.nickname}님의 수첩</h1>
     <div className="home-grid"><section className="paper home-profile">
       <span className="icon-tile"><Icon name="chart"/></span><h2>평소 성향 프로필</h2>
       <p>{latest ? displayDate(latest.completed_at) + '에 저장한 검사 결과가 있어요.' : '36개 문항에 답하면 나의 12각형 프로필이 완성돼요.'}</p>
       <div className="action-row">{latest && <a className="btn primary" href={'#result/' + latest.id}>성향 프로필 보기<Icon name="arrow" size={16}/></a>}
         {(draft || !latest) && <button className={'btn ' + (latest ? 'secondary' : 'primary')} onClick={startSurvey} disabled={busy}>{draft ? '검사 이어가기' : '검사 시작'}<Icon name="arrow" size={16}/></button>}</div>
-    </section><section className="paper home-mood"><span className="icon-tile gold"><Icon name="leaf"/></span><h2>오늘의 마음</h2><p>지금의 기분, 하고 싶은 일, 피하고 싶은 일을 미호와 함께 정리해 보세요.</p><div className="action-row"><a className="btn primary" href="#mind">마음 입력하기<Icon name="arrow" size={16}/></a></div></section>
-      <section className="paper home-tourism home-course">
-        <span className="icon-tile"><Icon name="map"/></span><div><h2>나의 서울 코스</h2><p>가고 싶은 곳을 이어 보고, 내 속도에 맞는 안내로 여행을 시작해요.</p></div>
-        <div className="action-row"><a className="btn primary" href="#courses">여행 코스 찾기<Icon name="arrow" size={16}/></a><a className="text-button" href="#plans">저장한 여행</a></div>
-      </section><section className="paper home-tourism">
-        <span className="icon-tile"><Icon name="compass"/></span><div><h2>나를 위한 서울 여행</h2><p>오늘 하고 싶은 일과 평소 성향에 어울리는 경험을 골라보세요.</p></div>
-        <a className="btn primary" href="#recommend">개인화 추천받기<Icon name="arrow" size={16}/></a>
-      </section><section className="paper home-tourism">
-        <span className="icon-tile mint"><Icon name="pin"/></span><div><h2>서울 관광 후보</h2><p>가 보고 싶은 지역의 장소와 행사, 운영 정보와 출처를 살펴보세요.</p></div>
-        <a className="btn secondary" href="#tourism">관광 후보 찾기<Icon name="arrow" size={16}/></a>
-      </section></div>
+    </section><section className="paper home-chat">
+      <span className="icon-tile"><Icon name="compass"/></span><h2>나를 위한 서울 여행</h2>
+      <p>미호에게 오늘의 마음을 들려주세요. 하고 싶은 일에 어울리는 서울 코스를 함께 골라요.</p>
+      <div className="action-row"><a className="btn primary" href="#travel">미호와 여행 찾기<Icon name="arrow" size={16}/></a></div>
+    </section></div>
   </main>
 }
 
@@ -170,6 +165,7 @@ export default function App() {
   else if (!session) {
     content = route === 'start' ? <Landing/> : <Auth key={route} register={route === 'register'} onSuccess={signedIn}/>
   } else if (route === 'me') content = <MyPage session={session} startSurvey={startSurvey} logout={signOut} busy={busy}/>
+  else if (route === 'travel') content = <TravelChat key={session.user.id}/>
   else if (route === 'mind') content = <Mind key={session.user.id} previous={session.mind} onRemember={rememberMind}/>
   else if (route === 'courses' || route === 'courses-mind') content = <CourseFinder key={session.user.id + route} previous={session.mind} reuseInitially={route === 'courses-mind'}/>
   else if (route === 'plans') content = <SavedPlans key={session.user.id}/>

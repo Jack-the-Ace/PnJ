@@ -10,7 +10,8 @@
     "test:e2e": "node tests/014_flow.mjs",
     "test:tourism": "node tests/014_flow.mjs --tourism",
     "test:recommendations": "node tests/014_flow.mjs --tourism --recommendations",
-    "test:courses": "node tests/014_flow.mjs --tourism --recommendations --courses"
+    "test:courses": "node tests/014_flow.mjs --tourism --recommendations --courses",
+    "test:travel-chat": "node tests/014_flow.mjs --chat"
   },
   "dependencies": {
     "react": "19.2.4",

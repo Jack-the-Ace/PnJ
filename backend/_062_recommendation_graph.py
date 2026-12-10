@@ -39,6 +39,8 @@ class RecommendationState(TypedDict, total=False):
     semantic_status: str
     earlier: dict
     named_places: dict
+    candidate_limit: int
+    earlier_turn: dict
 
 
 # 015의 감정 계약은 그대로 두고, 관광 원천이 뒷받침하는 활동 어휘만 보충한다.
@@ -66,6 +68,12 @@ FACILITY = {
     "수어 통역": r"수어\s*통역|sign language interpretation",
 }
 TOOL = "recommendation_candidates"
+# '잘 모르겠어' 자체는 조건 생략이다. 같은 문장에 실제 활동·지역이 붙어 있으면 원래 해석 흐름을 따른다.
+UNDECIDED = re.compile(
+    r"(?:아직\s*|딱히\s*|그냥\s*)*(?:(?:원하는\s*)?(?:여행\s*)?(?:스타일|계획|일정|활동|선호|조건)"
+    r"(?:은|는|이|가|을|를)?\s*)?(?:(?:잘\s*)?모르(?:겠)?(?:어(?:요)?|습니다)?|"
+    r"(?:정해진\s*(?:게|건|것이)?\s*)?없(?:어(?:요)?|습니다)|미정(?:이야|이에요)?|"
+    r"아무(?:거나|데나)(?:\s*추천(?:해\s*)?(?:줘|주세요))?|(?:i(?:'m| am) )?not sure(?: yet)?|no preference)[.!?\s]*", re.I)
 
 
 def positive_mention(clause, match):
@@ -156,17 +164,23 @@ def prepare_request(state):
                 avoided.append(previous_words[-1][2])
             elif replacement and any(re.search(pattern, before, re.I) for pattern in ACTIVITY_HINTS.values()):
                 mind = analyze(replacement, mind).state
-    energy = any(positive_mention(clause, m) for clause in clauses for m in ENERGY.finditer(clause))
+    earlier_turn = state.get("earlier_turn", {})
+    energy = earlier_turn.get("energetic", False) or any(
+        positive_mention(clause, m) for clause in clauses for m in ENERGY.finditer(clause))
     extras = ["활기"] if energy else []
     # 기분만 쓴 경우와 희망을 해석하지 못한 경우를 구분한다. 낯선 활동을 일반 탐색으로 바꾸지 않는다.
     has_unresolved_wish = rules.WANT.search(request.text) and not (wanted or mind.desired or mind.preferences)
     browse = re.fullmatch(r"(?:그냥\s*)?어디든(?:지)?(?:\s*가고\s*싶[어다]요?)?[.!\s]*", request.text)
-    recognized = bool(browse or (not has_unresolved_wish and (mind.emotions or extras)) or not request.text.strip())
+    recognized = bool(browse or UNDECIDED.fullmatch(request.text.strip()) or
+                      (not has_unresolved_wish and (mind.emotions or extras)) or not request.text.strip())
     parsed = tourism.classify_filters(
         {"request": request, "mind": mind}, activities_hint=wanted, avoided_hint=avoided,
         recognized=recognized, places_loader=lambda: catalog.read_places(catalog.RECOMMENDATION_CATALOG),
     )
     filters = parsed["filters"]
+    if earlier_turn.get("avoided_districts"):
+        # 대화 첫 턴에서 피한 지역도 핵심 장소와 주변 방문 양쪽의 기존 회피 검사에 넣는다.
+        filters = filters.model_copy(update={"avoided": list(dict.fromkeys([*filters.avoided, *earlier_turn["avoided_districts"]]))})
     if has_unresolved_wish and not browse and not filters.terms and not state.get("named_places"):
         # 앞 절의 회피만 인식했을 때, 별도 절의 미지원 희망을 지운 채 엉뚱한 시설을 추천하지 않는다.
         unsupported = any(rules.WANT.search(c) and not rules.AVOID.search(c) and
@@ -261,7 +275,10 @@ async def rank_results(state):
         mind = mind.model_copy(update={"preferences": list(dict.fromkeys([*mind.preferences, *state["soft_conditions"]]))})
     result = ranking.rank_candidates(places, mind, state["filters"], state["profile"], similarities,
                                      mode=state["mode"], context_emotions=state["extras"],
-                                     independent_semantic=state["independent"])
+                                     independent_semantic=state["independent"], candidate_limit=state.get("candidate_limit", 3))
+    if not places and state["scope"] == "full" and state["public_filter"].district and not state.get("named_places"):
+        kind_label = {"event": "행사", "place": "장소", None: "관광 후보"}[state["public_filter"].kind]
+        result["message"] = f"현재 자료에 {state['public_filter'].district}의 {kind_label}가 아직 없어요."
     return {"ranked": result, "semantic_status": status}
 
 
@@ -271,7 +288,7 @@ def next_lookup(state):
     if state["failure"] in {"connection", "invalid_result"} and same_scope < 2:
         return "retry"
     if (not state["failure"] and not state["filters"].unknown_query and state["scope"] == "tagged"
-            and state["ranked"]["eligible_count"] < 3):
+            and state["ranked"]["eligible_count"] < state.get("candidate_limit", 3)):
         return "expand"
     return "finish"
 
@@ -296,10 +313,13 @@ builder.add_edge("expand_lookup", "fetch_candidates")
 GRAPH = builder.compile()
 
 
-async def recommendation_state(request, profile, mode="combined", named_places=None):
+async def recommendation_state(request, profile, mode="combined", named_places=None, *, candidate_limit=3, earlier_turn=None):
     """062 결과와 검사 조건을 같은 실행에서 얻어 9차 주변 장소에 동일한 제약을 적용한다."""
+    if not 1 <= candidate_limit <= 9:
+        raise ValueError("핵심 후보 수는 1~9곳이어야 합니다.")
     with tracing_context(enabled=False):
-        state = await GRAPH.ainvoke({"request": request, "profile": profile, "mode": mode, "named_places": named_places or {}},
+        state = await GRAPH.ainvoke({"request": request, "profile": profile, "mode": mode, "named_places": named_places or {},
+                                     "candidate_limit": candidate_limit, "earlier_turn": earlier_turn or {}},
                                     config={"recursion_limit": 16})
     result = state["ranked"]
     if state["failure"] and state.get("earlier", {}).get("recommendations"):

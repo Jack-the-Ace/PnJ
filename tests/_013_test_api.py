@@ -70,6 +70,23 @@ def test_questionnaire_structure(client):
                for q in schema["questions"])
 
 
+def test_translation_revision_preserves_existing_draft_and_result(client):
+    draft = enroll(client)["draft"]
+    # 번역 개정 전에 저장된 회원 상태를 격리 DB 안에서 재현한다.
+    answers = full_answers()
+    with database(write=True) as db:
+        db.execute("UPDATE assessments SET version=?, position=?, answers_json=? WHERE id=?",
+                   ("pnj-36-v1", 12, json.dumps({answers[0]["id"]: 3}), draft["id"]))
+    resumed = client.get("/api/me").json()["draft"]
+    assert resumed["position"] == 12 and resumed["answers"] == answers[:1]
+    assert resumed["version"] == "pnj-36-v1"
+    result = submit(client, resumed, body(resumed, answers)).json()
+    assert result["version"] == resumed["version"] and set(result["scores"].values()) == {50}
+    latest = client.post("/api/assessments").json()
+    assert latest["version"] == "pnj-36-v2"
+    assert client.get("/api/me").json()["latest"] == result
+
+
 def test_signup_cookie_hash_duplicate_and_invalid_login(client):
     registered = enroll(client)
     assert registered["user"]["onboarding_complete"] is False

@@ -5,6 +5,13 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+// 10차에서 두 카탈로그에 합쳐진 관악구 자료도 실제 ID·출처 비교에 포함한다.
+async function publicRows(project, catalogueFile) {
+  const sources = ['data/processed/tourism/' + catalogueFile, 'backend/077_gwanak_places.json']
+  const catalogues = await Promise.all(sources.map(file => readFile(path.join(project, file), 'utf8')))
+  return catalogues.flatMap(raw => JSON.parse(raw.replace(/^\uFEFF/, '')).places)
+}
+
 async function submit(page) {
   const [response] = await Promise.all([
     page.waitForResponse(res => new URL(res.url()).pathname === '/api/tourism/search' && res.request().method() === 'POST', { timeout: 70000 }),
@@ -46,11 +53,11 @@ async function verifyPlaces(page, result, catalogue) {
 }
 
 export async function verifyTourism(page, { project, run, mobile, desktop }) {
-  const catalogue = JSON.parse(await readFile(path.join(project, 'data/processed/tourism/places.json'), 'utf8')).places
+  const catalogue = await publicRows(project, 'places.json')
   const knownPlace = catalogue.find(row => row.kind !== 'event' && row.district)
   const knownEvent = catalogue.find(row => row.kind === 'event' && row.district && row.event_start && row.event_end)
   assert.ok(knownPlace && knownEvent, '실제 장소와 지역·기간이 확인된 행사가 필요합니다.')
-  await page.getByRole('link', { name: '관광 후보 찾기', exact: true }).click()
+  await page.goto(new URL('#tourism', page.url()).href)
   await page.getByRole('heading', { name: '서울 관광 후보 찾기' }).waitFor()
   const reuse = page.getByRole('checkbox', { name: '오늘의 마음에서 정리한 조건 사용' })
   assert.equal(await reuse.isChecked(), false)
@@ -90,7 +97,7 @@ export async function verifyTourism(page, { project, run, mobile, desktop }) {
   await page.getByRole('heading', { name: '조건에 맞는 후보가 없어요' }).waitFor()
 
   await page.getByRole('link', { name: '홈', exact: true }).click()
-  await page.getByRole('link', { name: '마음 입력하기' }).click()
+  await page.goto(new URL('#mind', page.url()).href)
   await page.getByLabel('지금의 마음과 여행 희망').fill('색다른 전시를 보고 싶어.')
   await page.getByRole('button', { name: '해석하기', exact: true }).click()
   await page.getByRole('link', { name: '이 조건으로 관광 후보 찾기' }).click()
@@ -162,7 +169,7 @@ async function verifyRecommendationCards(page, result, catalogue) {
 }
 
 export async function verifyRecommendations(page, { project, run, mobile, desktop }) {
-  const catalogue = JSON.parse(await readFile(path.join(project, 'data/processed/tourism/recommendations.json'), 'utf8')).places
+  const catalogue = await publicRows(project, 'recommendations.json')
   const origin = new URL(page.url()).origin
   const endpoint = origin + '/api/recommendations'
   const anonymous = await page.context().browser().newContext()
@@ -174,11 +181,10 @@ export async function verifyRecommendations(page, { project, run, mobile, deskto
 
   const profile = (await (await page.request.get(origin + '/api/me')).json()).latest
   const home = page.getByRole('link', { name: '홈', exact: true })
-  const openMind = page.getByRole('link', { name: '마음 입력하기' })
   const input = page.getByLabel('지금의 마음과 여행 희망')
   const prompt = '춤은 추고 싶지만 술은 마시기 싫어.'
   await page.setViewportSize(mobile)
-  await openMind.click()
+  await page.goto(origin + '/#mind')
   await input.fill(prompt)
   const dance = await getRecommendations(page, '바로 여행 경험 추천받기')
   assert.deepEqual(dance.sent, { text: prompt })
@@ -212,7 +218,7 @@ export async function verifyRecommendations(page, { project, run, mobile, deskto
   await page.screenshot({ path: path.join(run, '15-desktop-recommendations.png'), fullPage: true })
 
   await home.click()
-  await page.getByRole('link', { name: '개인화 추천받기', exact: true }).click()
+  await page.goto(origin + '/#recommend')
   assert.equal(await previous.count(), 0, '홈에서 새 추천을 열면 이전 요청을 자동 적용하지 않는다.')
   const blank = await getRecommendations(page, '여행 경험 추천받기')
   assert.deepEqual(blank.sent, { text: '' })

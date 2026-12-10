@@ -11,6 +11,9 @@ export default function Survey({ draft, questionnaire, onSaved, onComplete, onCo
   const { questions, scale } = questionnaire
   const index = draft.position
   const question = questions[index]
+  // 이전 버전에서 시작한 검사는 저장한 응답과 그때 읽은 한국어 문구를 함께 복원한다.
+  const oldKorean = questionnaire.metadata.previous_ko_by_version?.[draft.version]?.[question.id]
+  const title = language === 'ko' ? (oldKorean ?? question.ko) : question.en
   const selected = draft.answers.find(answer => answer.id === question.id)?.value
   const count = draft.answers.length
   const percent = Math.round(100 * count / questions.length)
@@ -63,7 +66,7 @@ export default function Survey({ draft, questionnaire, onSaved, onComplete, onCo
           <button aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
         </div>
       </div>
-      <h1 id="question-title" className="question-title" lang={language}>{question[language]}</h1>
+      <h1 id="question-title" className="question-title" lang={language}>{title}</h1>
       <div className="response-status" role="status">{busy ? '저장 중…' : selected === undefined ? '미응답' : '응답 저장됨'}</div>
       <fieldset className="answers" aria-labelledby="question-title" disabled={busy}>
         <legend className="sr-only">평소 나와 가까운 응답</legend>

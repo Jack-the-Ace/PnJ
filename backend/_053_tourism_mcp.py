@@ -111,7 +111,17 @@ class SearchFilter(BaseModel):
 
 def read_places(path=None):
     """도구마다 서버가 정한 공개 카탈로그를 읽는다. 호출자는 파일 경로를 지정할 수 없다."""
-    rows = json.loads((path or CATALOG).read_text(encoding="utf-8"))["places"]
+    path = path or CATALOG
+    rows = json.loads(path.read_text(encoding="utf-8"))["places"]
+    # [PnJ 적용] 관악구의 공식 상세 4건을 읽을 때만 덧붙인다. 7·8차 파일과 기존 ID의 출처는 보존한다.
+    if path in (CATALOG, RECOMMENDATION_CATALOG):
+        supplement = Path(__file__).with_name("077_gwanak_places.json")
+        if not supplement.is_file():
+            supplement = CATALOG.with_name("077_gwanak_places.json")
+        if supplement.is_file():
+            original = {row["id"] for row in rows}
+            extra = json.loads(supplement.read_text(encoding="utf-8"))["places"]
+            rows.extend(row for row in extra if row["id"] not in original)
     places = [Place.model_validate(row) for row in rows]
     if len({p.id for p in places}) != len(places):
         raise ValueError("중복 관광 ID가 있습니다.")
@@ -168,8 +178,9 @@ def matches(place, filters, kind):
 
 
 def search(filters, kind):
-    rows = [p.model_dump() for p in read_places() if matches(p, filters, kind)]
-    return {"places": rows[:3], "total": len(rows)}
+    regional = [p for p in read_places() if p.kind == kind and (not filters.district or p.district == filters.district)]
+    rows = [p.model_dump() for p in regional if matches(p, filters, kind)]
+    return {"places": rows[:3], "total": len(rows), "region_count": len(regional)}
 
 
 class CandidateFilter(BaseModel):

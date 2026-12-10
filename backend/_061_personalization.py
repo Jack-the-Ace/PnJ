@@ -350,13 +350,13 @@ def priority(candidate):
     return (int(candidate["conditional"]), unknown, -len(candidate["trace"]["positive_coverage"]["matched"]))
 
 
-def select_diverse(candidates):
+def select_diverse(candidates, limit=3):
     """근거 수준·희망 일치 수가 같은 근접 점수 후보에서 활동 구성과 지역을 다양화한다."""
     pending = sorted(candidates, key=lambda c: (priority(c), -(c["score"] or 0), c["place"]["id"]))
     selected = []
     seen_types = set()
     seen_districts = set()
-    while pending and len(selected) < 3:
+    while pending and len(selected) < limit:
         head = pending[0]
         alternatives = [c for c in pending if priority(c) == priority(head)
                         and (head["score"] or 0) - (c["score"] or 0) <= DIVERSITY_MARGIN]
@@ -379,7 +379,7 @@ def select_diverse(candidates):
 
 
 def rank_candidates(places, mind, filters, profile, similarities=None, mode="combined", today=None,
-                    *, context_emotions=(), independent_semantic=False):
+                    *, context_emotions=(), independent_semantic=False, candidate_limit=3):
     """MCP에서 받은 후보를 한 번씩 평가한다. 자료가 비거나 조건에 맞지 않으면 실제 후보 수를 반환한다."""
     if mode not in MODES:
         raise ValueError("지원하지 않는 비교 방식입니다.")
@@ -411,13 +411,17 @@ def rank_candidates(places, mind, filters, profile, similarities=None, mode="com
         # 검증된 한 곳만 있어도 실내 여부 등 근거가 없는 곳으로 목록을 채우지 않는다.
         rejected["검증된 후보 우선·조건 미확인"] += len(candidates) - len(confirmed)
         candidates = confirmed
-    recommendations = select_diverse(candidates)
+    # 당일 휴관·여러 날 중복을 일정 단계에서 검사할 수 있도록 내부 핵심 후보만 최대 아홉 곳까지 준비한다.
+    recommendations = select_diverse(candidates, candidate_limit)
     count = len(recommendations)
     if count == 0:
         message = "조회한 자료에서 현재 희망과 조건에 맞는 후보를 확인하지 못했어요."
+        if rejected:
+            reason, number = rejected.most_common(1)[0]
+            message += f" 가장 많이 제외된 이유는 ‘{reason}’({number}곳)이에요."
     elif count < 3:
         message = f"조회한 자료에서 현재 희망과 조건에 맞는 후보 {count}곳을 찾았어요."
     else:
-        message = "오늘의 조건을 바탕으로 한 장소씩 방문할 수 있는 후보 세 곳을 골랐어요."
+        message = f"오늘의 조건을 바탕으로 방문할 수 있는 후보 {count}곳을 골랐어요."
     return {"recommendations": recommendations, "eligible_count": len(candidates),
             "excluded_counts": dict(rejected), "message": message}

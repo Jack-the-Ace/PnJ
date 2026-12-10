@@ -41,7 +41,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
     return result
   }
   await page.setViewportSize(mobile)
-  await link('마음 입력하기').click()
+  await page.goto(origin + '/#mind')
   await page.getByLabel('지금의 마음과 여행 희망').fill('오늘은 피곤해.')
   const mood = await propose('바로 여행 코스 찾기', '마음만 입력')
   assert.deepEqual(mood.sent, { text: '오늘은 피곤해.' })
@@ -57,7 +57,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.ok(previous.sent.previous.desired.includes('전시'))
   assert.equal(previous.sent.text, '')
   await home.click()
-  await link('여행 코스 찾기').click()
+  await page.goto(origin + '/#courses')
   await page.getByRole('heading', { name: '여행 코스 찾기', exact: true }).waitFor()
   assert.equal(await page.getByLabel('직전 해석 함께 쓰기').isChecked(), false)
   const wish = page.getByLabel('오늘의 마음과 하고 싶은 일')
@@ -127,6 +127,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.deepEqual(completed.body.course, plan.course)
   await logout(page)
   await login(page, origin)
+  await link('마이페이지').click()
   await link('저장한 여행').click()
   await page.locator('a[href="#plan/' + plan.id + '"]').click()
   await page.locator('[data-guide="J"]').waitFor()
@@ -159,7 +160,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   } finally { await other.close() }
 
   await home.click()
-  await link('여행 코스 찾기').click()
+  await page.goto(origin + '/#courses')
   await wish.fill('덕수궁에 가고 싶어.')
   await page.locator('summary').filter({ hasText: '예약 조건' }).click()
   await page.getByLabel('여행 날짜').fill('2026-12-11')
@@ -206,7 +207,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.equal(finished.progress.status, 'finished')
   assert.ok(Object.values(finished.progress.visits).every(status => status === 'pending'))
   await home.click()
-  await link('마음 입력하기').click()
+  await page.goto(origin + '/#mind')
   await page.getByLabel('지금의 마음과 여행 희망').fill('1박 2일 서울 여행을 가고 싶어.')
   await page.getByRole('button', { name: '해석하기', exact: true }).click()
   await link('이 마음으로 코스 구성하기').click()
@@ -215,7 +216,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.equal(reusedDays.body.status, 'unsupported')
   assert.equal(reusedDays.body.options.length, 0)
   await home.click()
-  await link('여행 코스 찾기').click()
+  await page.goto(origin + '/#courses')
   await wish.fill('수담한정식 다음 맷카페')
   const meal = await propose('코스 조회하기', '식사 다음 카페 · 미확인 주문금액')
   assert.deepEqual(meal.body.options[0].stop_ids, ['kto:2393103', 'kto:2847035'])

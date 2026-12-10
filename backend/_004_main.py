@@ -19,6 +19,7 @@ from ._054_tourism_graph import TourismRequest, run_search
 from ._062_recommendation_graph import run_recommendations
 from . import _068_course_graph as courses
 from . import _069_travel_plans as plans
+from . import _073_travel_chat as chat
 
 DEFAULT_ORIGINS = ",".join(
     f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 8000)
@@ -156,10 +157,28 @@ def course_places(request: Request):
 @app.post("/api/courses/propose")
 async def propose_courses(data: courses.CourseRequest, request: Request):
     """MCP를 기다리는 동안 DB 잠금을 해제하고, 저장 직전에 같은 세션 소유자를 다시 확인한다."""
+    return await member_proposal(data, request, courses.propose)
+
+
+@app.post("/api/travel/mood")
+def chat_mood(data: chat.MoodTurn, request: Request):
+    """기분 입력은 서버에서 해석하고 그 요청에서 마친다. 대화 원문을 DB에 넣지 않는다."""
+    with database() as db:
+        accounts.current_user(db, request)
+    return chat.mood_turn(data.text)
+
+
+@app.post("/api/travel/recommend")
+async def chat_recommendation(data: chat.StyleTurn, request: Request):
+    return await member_proposal(data, request, chat.recommend)
+
+
+async def member_proposal(data, request, build):
+    """같은 세션의 최신 완료 프로필로 여행을 구성하고, 확정 가능한 후보 ID만 소유자에게 발행한다."""
     with database() as db:
         owner = accounts.current_user(db, request)["id"]
         latest = assessments.as_result(db.execute(assessments.HISTORY_SQL + " LIMIT 1", (owner,)).fetchone())
-    result = await courses.propose(data, latest["scores"] if latest else None)
+    result = await build(data, latest["scores"] if latest else None)
     if result["options"]:
         with database(write=True) as db:
             if accounts.current_user(db, request)["id"] != owner:

@@ -32,7 +32,9 @@ class Submission(BaseModel):
 
 def validate_answers(submission, version, complete):
     """목록을 사전으로 바꾸기 전에 중복·미등록 문항을 확인해 데이터 손실을 막는다."""
-    if version != submission.version or version != QUESTIONNAIRE["version"]:
+    # 번역만 바뀐 회차는 같은 ID·채점표를 쓴다. 초안에 기록된 버전과 제출 버전은 반드시 같아야 한다.
+    translations = QUESTIONNAIRE["metadata"]["previous_ko_by_version"]
+    if version != submission.version or (version != QUESTIONNAIRE["version"] and version not in translations):
         raise HTTPException(409, "설문 버전이 일치하지 않습니다. 다시 열어 주세요.")
     answers = {}
     for answer in submission.answers:

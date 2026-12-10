@@ -1,6 +1,6 @@
 # 파일 생성 순서
 
-다음 번호는 **073**이다. 000부터 072까지 프로젝트 전체에서 한 번씩 썼다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
+다음 번호는 **078**이다. 000부터 077까지 프로젝트 전체에서 한 번씩 썼다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
 
 | 번호 | 실제 경로 | 역할과 입출력 | 수업에서 연결한 내용 | 새로 추가한 개념 |
 |---|---|---|---|---|
@@ -77,6 +77,11 @@
 | 070 | `frontend/src/070_Courses.jsx` | 저장된 계획 한 건 → P·P&J·J 화면·지도·진행 동작 | 08/02 langgraph_conditional_edge.py 95–127행 분기, 09/01 github_mcp_client.py 81–98행 응답 순회 | 같은 ID로 세 안내, 위치도·범위·출처 표기 |
 | 071 | `tests/_071_test_travel_plans.py` | 격리 DB·공개 장소 → 계약·예약·회원 격리·경합 검증 | 08/02 langgraph_conditional_edge.py 95–127행 경로별 동작 | 만료·재로그인·지연·의미 중복의 회귀 검사 |
 | 072 | `frontend/tests/072_courses.mjs` | 격리 회원과 Chrome → 세 모드·불가능한 일정·저장 화면 대조 | 09/01 github_mcp_client.py 81–98행 오류·반환 확인 | 화면과 서버 순서 대조, 전환 도중 재추천 감시 |
+| 073 | `backend/_073_travel_chat.py` | 구조화한 기분·기간·최신 스타일·회원 성향 → 날짜별 실코스 최대 3개 | 08/01 langgraph_basic.py 29–66행, 08/02 langgraph_conditional_edge.py 95–127행 상태·노드·조건부 종료 | 대화 턴 병합, 일정 조합의 중복 방문·전체 비용 검사 |
+| 074 | `frontend/src/074_TravelChat.jsx` | 미호와의 대화 → 날짜·스타일 편집, 로딩·오류 복구·후보 선택 | 08/02 위 분기, 09/01 github_mcp_client.py 84–98행 응답·오류 확인 | 한글 조합 중 전송 방지, 요청 취소·중복 방지, 결과 제목으로 초점 이동 |
+| 075 | `frontend/tests/075_travel_chat.mjs` | 격리 브라우저 → 대화·TOP 3·회원별 저장·서버 응답 대조 | 09/01 github_mcp_client.py 73–98행 반환값 확인 | 사진 디코딩·화면 배치·중복 요청 수·재시도 확인 |
+| 076 | `tests/_076_test_travel_chat.py` | 날짜·코스·격리 회원 → 누락·정정·필수 조건·소유권 회귀 | 08/02 langgraph_conditional_edge.py 95–127행 경로 분기 | 날짜 미정·기간 한도·일부 날짜 조회 실패·원문 비저장 검사 |
+| 077 | `backend/077_gwanak_places.json` | 관악구 TourAPI 4개 공식 레코드 → 053에서 지역 조회와 추천에 병합 | 01_Python/02_module.py 19–23행 HTTP 응답 확인을 자료 점검에 적용 | 공식 장소 ID·활동 근거·사진 권리·확인 시점, 미확인 필드 분리 |
 
 
 수업 위치는 기준 경로 `C:\Users\mbc\MBCA\00_Remind`에서 시작한다. **Python 기초**는 `01_Python/01_basic.py`, **Python 모듈**은 `01_Python/02_module.py`, **시각화 노트북**은 `03_데이터분석 및 시각화/02 데이터분석 및 시각화.ipynb`다. 셀 번호는 마크다운 셀을 포함해 위에서부터 1로 센다. 수업의 Python 그래프를 브라우저에 실행하는 방식 대신 축과 값의 대응 원리를 React SVG에서 구현했다.
@@ -104,4 +109,5 @@
 
 가상환경, node_modules, 패키지 캐시, 배포 빌드, 테스트 스크린샷·임시 DB 등 실행 중 생성하는 파일에는 번호를 붙이지 않는다.
 9차 결과 문서 `PHASE9_DATA.md`, `PHASE9_SCHEDULE.md`, `PHASE9_UI.md`, `PHASE9_RESULTS.md`는 근거·계산·화면·검증을 읽기 위한 문서다. 공급자 응답과 컴파일된 그래프 도식도 실행 산출물이다.
+10차의 `PHASE10_DIAGNOSIS.md`, `PHASE10_UI.md`, `PHASE10_RESULTS.md`에는 변경 전후 응답, 회원 비교, 화면 및 검증 결과를 기록했다. 격리 실험 응답·실행 화면·원천 조회 결과에는 번호를 붙이지 않는다.
 외부 원본 GoEmotions 파일은 출처의 파일명을 유지한다. 연구 실행이 출력한 JSON 보고서와 SFT JSONL도 생성물이다.

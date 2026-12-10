@@ -203,8 +203,9 @@ async function submitMind(page, buttonName) {
 }
 
 async function verifyMind(page, originalMember) {
-  const open = action(page, '마음 입력하기')
-  await open.click()
+  // 10차 홈에서 통합한 기능의 기존 URL도 같은 세션으로 회귀 검사한다.
+  const oldMind = new URL('#mind', page.url()).href
+  await page.goto(oldMind)
   const input = page.getByLabel('지금의 마음과 여행 희망')
   const reuse = page.getByRole('checkbox', { name: '직전 해석 함께 쓰기' })
   const panel = page.locator('.mind-result')
@@ -229,7 +230,7 @@ async function verifyMind(page, originalMember) {
   await layout(page)
   await capture(page, '10-mobile-mind-result')
   await action(page, '홈으로').click()
-  await open.click()
+  await page.goto(oldMind)
   assert.equal(await reuse.isChecked(), false)
   await reuse.check()
   const unchanged = await submitMind(page, '직전 해석 사용하기')
@@ -377,6 +378,10 @@ try {
     const { verifyCourses } = await import('./072_courses.mjs')
     notes.push(await verifyCourses(page, { origin, run, desktop, mobile, login, logout }))
   }
+  if (process.argv.includes('--chat')) {
+    const { verifyTravelChat } = await import('./075_travel_chat.mjs')
+    notes.push(await verifyTravelChat(page, { origin, run, desktop, mobile, login, logout }))
+  }
   const otherTab = await context.newPage()
   await otherTab.goto(origin + '/#me')
   await otherTab.getByRole('heading', { name: '브라우저검증', exact: true }).waitFor()
@@ -385,7 +390,7 @@ try {
   assert.equal(await otherTab.getByRole('heading', { name: '브라우저검증', exact: true }).count(), 0)
   await otherTab.close()
   await login(page, origin)
-  await action(page, '마음 입력하기').click()
+  await page.goto(origin + '/#mind')
   await page.getByLabel('지금의 마음과 여행 희망').waitFor()
   assert.equal(await page.getByRole('checkbox', { name: '직전 해석 함께 쓰기' }).count(), 0)
   await action(page, '홈').click()

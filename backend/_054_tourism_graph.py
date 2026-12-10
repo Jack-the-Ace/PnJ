@@ -254,6 +254,8 @@ def validate_results(state: TourState):
         rows, count = data["places"], data["total"]
         if type(count) is not int or count < 0 or not isinstance(rows, list) or len(rows) != min(3, count):
             raise ValueError("객수 불일치")
+        if "region_count" in data and (type(data["region_count"]) is not int or data["region_count"] < count):
+            raise ValueError("자치구 원천 수와 조건 검색 수가 일치하지 않습니다.")
         places = [catalog.Place.model_validate(row) for row in rows]
         if len({p.id for p in places}) != len(places):
             raise ValueError("중복 장소 ID")
@@ -289,6 +291,11 @@ def explain(state: TourState):
     elif not places:
         status = "empty"
         message = f"{scope}에서 요청에 맞는 후보를 확보 자료에서 확인하지 못했습니다."
+        if filters.unknown_query:
+            message = "방문할 지역이나 활동을 한 가지 더 알려 주세요. 해석한 조건으로 후보를 정하기 어려워요."
+        elif filters.district and state["payload"].get("region_count") == 0:
+            kind_label = "행사" if state["kind"] == "event" else "장소"
+            message = f"현재 자료에 {filters.district}의 {kind_label}가 아직 없어요."
         if filters.avoided or filters.required:
             message += " 필수 조건 충족과 회피 여부는 확인된 자료만 사용합니다."
     else:
