@@ -1,0 +1,15 @@
+# API 요청 검증, 로컬 서버, Argon2id 비밀번호 해시, 이메일 문법 검사.
+fastapi==0.121.3
+pydantic==2.12.5
+uvicorn==0.38.0
+argon2-cffi==25.1.0
+email-validator==2.3.0
+# 관광 그래프와 표준 MCP 전송. FastMCP 3은 기존 FastAPI의 Starlette 범위와 호환된다.
+langgraph==1.2.16
+fastmcp==3.0.2
+mcp==1.30.0
+starlette==0.50.0
+# 학습 없이 로컬 다국어 문장 모델로 질의·공개 장소의 코사인 유사도를 계산한다.
+onnxruntime==1.31.0
+tokenizers==0.22.2
+numpy==2.5.5

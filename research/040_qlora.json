@@ -1,0 +1,17 @@
+{
+  "description": "승인된 여행 발화로 Qwen3-1.7B에 적용하는 QLoRA 설정. 07/05 LoRA·QLoRA 수업의 NF4와 정답 토큰 손실을 사용한다.",
+  "base_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "seed": 42,
+  "epochs": 1,
+  "batch_size": 1,
+  "learning_rate": 0.0001,
+  "weight_decay": 0.0,
+  "max_grad_norm": 1.0,
+  "max_length": 1536,
+  "rank": 8,
+  "alpha": 16,
+  "dropout": 0.0,
+  "target_modules": ["q_proj", "v_proj"],
+  "gradient_checkpointing": true,
+  "max_new_tokens": 512
+}

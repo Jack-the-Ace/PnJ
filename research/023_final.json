@@ -1,0 +1,400 @@
+{
+  "version": "scope-final-1",
+  "final": [
+    {
+      "id": "F1",
+      "family": "drained-battery",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "My battery is at one percent after that hike. A café sounds good.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "피로"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [
+            "카페"
+          ],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "피로",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "카페",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F2",
+      "family": "roommate-call",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "룸메이트가 전화로 자기는 외롭대. 나는 지금 설레.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "설렘"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "외로움",
+            "subject": "third_party",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "설렘",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F3",
+      "family": "last-autumn",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "Last autumn I was anxious. These days I'm happy and want to go shopping.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "기쁨"
+          ],
+          "desired": [
+            "쇼핑"
+          ],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "불안",
+            "subject": "self",
+            "time": "past",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "기쁨",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "쇼핑",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F4",
+      "family": "rain-parade",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "비에 표까지 젖다니, 참 행복한 여행이네.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [],
+        "changes": [],
+        "uncertainty": "possible_irony"
+      }
+    },
+    {
+      "id": "F5",
+      "family": "two-stops",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "밥 먹고 나서 전시를 보고 싶어. 쇼핑만은 안 할래.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [
+            "식사",
+            "전시"
+          ],
+          "avoided": [
+            "쇼핑"
+          ],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "activity",
+            "label": "식사",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "전시",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "쇼핑",
+            "subject": "self",
+            "time": "present",
+            "negated": true,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F6",
+      "family": "swap-trail",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "아까 넣은 등산 대신 독서를 할래.",
+      "previous": {
+        "emotions": [],
+        "desired": [
+          "등산"
+        ],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        }
+      },
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [
+            "독서"
+          ],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "activity",
+            "label": "등산",
+            "subject": "self",
+            "time": "present",
+            "negated": true,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "독서",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [
+          {
+            "operation": "replace",
+            "from_value": "등산",
+            "to_value": "독서"
+          }
+        ],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F7",
+      "family": "partners-plan",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "My travel partner hopes to dance tomorrow. I'm not tired; I'd like to walk around.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [
+            "산책"
+          ],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "activity",
+            "label": "춤",
+            "subject": "companion",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "피로",
+            "subject": "self",
+            "time": "present",
+            "negated": true,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "산책",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "F8",
+      "family": "crowded-line",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "줄이 길어 짜증도 나고 혼자라 외로워. 가능하면 조용한 곳이 좋아.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "짜증",
+            "외로움"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [
+            "조용한 환경"
+          ],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "짜증",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "외로움",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    }
+  ]
+}

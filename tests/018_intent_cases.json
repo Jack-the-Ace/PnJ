@@ -1,0 +1,696 @@
+{
+  "metadata": {
+    "version": "pnj-intent-gold-1",
+    "language_policy": "ko/en 원문과 일상 표현. canonical 항목은 한국어 표제어.",
+    "origin": "D01~D08은 요청자가 제시한 예문이고, 나머지는 이 프로젝트에서 작성한 합성 발화다. 실제 서비스 로그와 외부 코퍼스는 포함하지 않음.",
+    "usage": "PnJ 개발·회귀검증 및 분리 설계 예시. 실제 사용자 발화·학습 실행·성능 인증을 뜻하지 않음.",
+    "grouping": "가까운 바꿔쓰기, 번역, 같은 대화·원발화 변형은 한 family_id와 한 split에 묶음.",
+    "label_guide": "INTENT_DATA.md",
+    "score_policy": "집합인 배열은 순서를 무시하고 전체 필드 일치로 비교. changes는 순서 있는 수정 연산. 미지정 status와 metrics는 문장 정답 집계에서 제외."
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "family_id": "walk-request",
+      "split": "train",
+      "language": "ko",
+      "text": "산책하고 싶어.",
+      "expected": {
+        "emotions": [],
+        "desired": ["산책"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "T02",
+      "family_id": "walk-request",
+      "split": "train",
+      "language": "en",
+      "text": "I'd like to go for a walk.",
+      "expected": {
+        "emotions": [],
+        "desired": ["산책"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "T03",
+      "family_id": "general-cafe-preference",
+      "split": "train",
+      "language": "ko",
+      "text": "평소엔 카페를 선호해.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": ["카페"],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "T04",
+      "family_id": "general-cafe-preference",
+      "split": "train",
+      "language": "en",
+      "text": "I generally prefer cafés.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": ["카페"],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D01",
+      "family_id": "quiet-fatigue",
+      "split": "dev",
+      "language": "ko",
+      "text": "오늘 너무 지쳐서 조용한 곳에서 쉬고 싶어.",
+      "note": "오늘은 피로를 느끼는 시점을 가리킨다. 여행 날짜로 확정하지 않는다.",
+      "expected": {
+        "emotions": ["피로"],
+        "desired": ["휴식"],
+        "avoided": [],
+        "required": [],
+        "preferences": ["조용한 환경"],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D02",
+      "family_id": "energy-dance",
+      "split": "dev",
+      "language": "ko",
+      "text": "피곤하지만 신나게 춤추고 싶어.",
+      "note": "신나게는 춤추는 방식을 수식한다. 현재의 기쁨으로 주석하지 않는다.",
+      "expected": {
+        "emotions": ["피로"],
+        "desired": ["춤"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D03",
+      "family_id": "club-avoid-rest",
+      "split": "dev",
+      "language": "ko",
+      "text": "클럽은 싫고 조용한 실내에서 쉬고 싶어.",
+      "expected": {
+        "emotions": [],
+        "desired": ["휴식"],
+        "avoided": ["클럽"],
+        "required": [],
+        "preferences": [
+          "조용한 환경",
+          "실내"
+        ],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D04",
+      "family_id": "club-cafe-correction",
+      "split": "dev",
+      "language": "ko",
+      "text": "아까 말한 클럽 말고 지금은 카페가 좋아.",
+      "note": "문장 자체에 이전값이 명시돼 있어 별도 이전 상태 없이도 대체 대상을 알 수 있다.",
+      "expected": {
+        "emotions": [],
+        "desired": ["카페"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [
+          {
+            "operation": "replace",
+            "from_value": "클럽",
+            "to_value": "카페"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D05",
+      "family_id": "club-no-alcohol",
+      "split": "dev",
+      "language": "en",
+      "text": "I want to go clubbing, but I don't drink alcohol.",
+      "expected": {
+        "emotions": [],
+        "desired": ["클럽"],
+        "avoided": ["음주"],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D06",
+      "family_id": "book-club-specific",
+      "split": "dev",
+      "language": "en",
+      "text": "I want to join a book club.",
+      "expected": {
+        "emotions": [],
+        "desired": ["독서 모임"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D07",
+      "family_id": "unspecified-outing",
+      "split": "dev",
+      "language": "ko",
+      "text": "그냥 어디든 가고 싶어.",
+      "note": "외출 의향은 있으나 특정 활동, 장소, 상태에 관한 근거는 없다.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [],
+        "status": "uncertain"
+      }
+    },
+    {
+      "id": "D08",
+      "family_id": "club-no-alcohol",
+      "split": "dev",
+      "language": "ko",
+      "text": "오늘 지쳤지만 클럽에서 춤추고 싶어. 술은 마시기 싫어.",
+      "expected": {
+        "emotions": ["피로"],
+        "desired": [
+          "클럽",
+          "춤"
+        ],
+        "avoided": ["음주"],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D09",
+      "family_id": "mixed-feelings",
+      "split": "dev",
+      "language": "ko",
+      "text": "기쁘지만 슬퍼.",
+      "expected": {
+        "emotions": [
+          "기쁨",
+          "슬픔"
+        ],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D10",
+      "family_id": "happy-no-plan",
+      "split": "dev",
+      "language": "ko",
+      "text": "기뻐.",
+      "expected": {
+        "emotions": ["기쁨"],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D11",
+      "family_id": "sad-no-plan",
+      "split": "dev",
+      "language": "ko",
+      "text": "슬퍼.",
+      "expected": {
+        "emotions": ["슬픔"],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D12",
+      "family_id": "constraints-transit",
+      "split": "dev",
+      "language": "ko",
+      "text": "내일 홍대에서 지하철로 이동할 거야. 예산은 2만원 이하야.",
+      "note": "이하는 명시된 지출 상한이므로 필수 조건에도 보존한다.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": ["20000원 이하"],
+        "preferences": [],
+        "context": {
+          "time": ["내일"],
+          "place": ["홍대"],
+          "budget": ["20000원 이하"],
+          "transport": ["지하철"]
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D13",
+      "family_id": "required-indoors",
+      "split": "dev",
+      "language": "ko",
+      "text": "꼭 실내여야 해.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": ["실내"],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D14",
+      "family_id": "general-quiet-preference",
+      "split": "dev",
+      "language": "ko",
+      "text": "조용한 곳이 좋아.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": ["조용한 환경"],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D15",
+      "family_id": "withdraw-a-request",
+      "split": "dev",
+      "language": "ko",
+      "text": "클럽은 취소해 줘.",
+      "previous": {
+        "emotions": [],
+        "desired": [
+          "카페",
+          "클럽"
+        ],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        }
+      },
+      "expected": {
+        "emotions": [],
+        "desired": ["카페"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [
+          {
+            "operation": "withdraw",
+            "from_value": "클럽",
+            "to_value": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "D16",
+      "family_id": "add-another-stop",
+      "split": "dev",
+      "language": "ko",
+      "text": "카페도 추가해 줘.",
+      "previous": {
+        "emotions": [],
+        "desired": ["산책"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        }
+      },
+      "expected": {
+        "emotions": [],
+        "desired": [
+          "산책",
+          "카페"
+        ],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [
+          {
+            "operation": "add",
+            "from_value": null,
+            "to_value": "카페"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D17",
+      "family_id": "ambiguous-phrase",
+      "split": "dev",
+      "language": "ko",
+      "text": "음, 그런 느낌 있잖아.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [],
+        "status": "uncertain"
+      }
+    },
+    {
+      "id": "D18",
+      "family_id": "slang-exhausted",
+      "split": "dev",
+      "language": "ko",
+      "text": "완전 방전됐어.",
+      "expected": {
+        "emotions": ["피로"],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "D19",
+      "family_id": "no-negative-emotion",
+      "split": "dev",
+      "language": "ko",
+      "text": "피곤하지 않아. 카페에 가고 싶어.",
+      "expected": {
+        "emotions": [],
+        "desired": ["카페"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "H01",
+      "family_id": "idiomatic-energy",
+      "split": "heldout",
+      "language": "en",
+      "text": "Running on fumes after a double shift. I'll take the bus tomorrow.",
+      "note": "관용구 running on fumes의 맥락상 기력 저하.",
+      "expected": {
+        "emotions": ["피로"],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": ["내일"],
+          "place": [],
+          "budget": [],
+          "transport": ["버스"]
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "H02",
+      "family_id": "sarcastic-reaction",
+      "split": "heldout",
+      "language": "ko",
+      "text": "일정이 또 엎어졌네. 아, 참 신나겠다.",
+      "note": "반어적 감탄. 구체 감정이나 선호를 단정하지 않고 확인한다.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [],
+        "status": "uncertain"
+      }
+    },
+    {
+      "id": "H03",
+      "family_id": "other-person-scope",
+      "split": "heldout",
+      "language": "ko",
+      "text": "친구는 춤추고 싶다는데 나는 그냥 쉬고 싶어.",
+      "note": "친구의 희망은 이용자 자신의 희망에서 제외.",
+      "expected": {
+        "emotions": [],
+        "desired": ["휴식"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "H04",
+      "family_id": "reported-plan-in-english",
+      "split": "heldout",
+      "language": "en",
+      "text": "My sister likes noisy clubs. I'd rather join a reading group.",
+      "note": "동행인의 인용과 화자의 대안을 구분.",
+      "expected": {
+        "emotions": [],
+        "desired": ["독서 모임"],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    },
+    {
+      "id": "H05",
+      "family_id": "companion-mood",
+      "split": "heldout",
+      "language": "ko",
+      "text": "친구가 우울해 보여. 내 기분은 잘 모르겠어.",
+      "note": "타인의 감정을 입력자의 감정으로 옮기지 않는다.",
+      "expected": {
+        "emotions": [],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": [],
+        "status": "uncertain"
+      }
+    },
+    {
+      "id": "H06",
+      "family_id": "time-in-narrative",
+      "split": "heldout",
+      "language": "ko",
+      "text": "어제는 힘들었는데, 지금은 기분이 평온해.",
+      "note": "과거 감정과 현재 감정을 분리. 여행 일정은 미지정.",
+      "expected": {
+        "emotions": ["평온"],
+        "desired": [],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        },
+        "changes": []
+      }
+    }
+  ]
+}

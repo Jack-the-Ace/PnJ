@@ -1,0 +1,26 @@
+{
+  "name": "pnj-travel-profile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "test:e2e": "node tests/014_flow.mjs",
+    "test:tourism": "node tests/014_flow.mjs --tourism",
+    "test:recommendations": "node tests/014_flow.mjs --tourism --recommendations",
+    "test:courses": "node tests/014_flow.mjs --tourism --recommendations --courses"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "eslint": "9.39.2",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "vite": "7.3.1",
+    "playwright-core": "1.55.0"
+  }
+}

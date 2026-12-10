@@ -1,0 +1,535 @@
+{
+  "version": "scope-draft-1",
+  "train": [
+    {
+      "id": "T1",
+      "family": "anchor0",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "야근을 마쳤더니 눈이 저절로 감겨.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "피로"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "피로",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T2",
+      "family": "anchor1",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "합격 소식을 들어서 정말 기뻐.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "기쁨"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "기쁨",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T3",
+      "family": "anchor2",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "낯선 동네에 들어가니 신경이 곤두서.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "불안"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "불안",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T4",
+      "family": "anchor3",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "물소리를 듣고 있으니 마음이 편안해.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "평온"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "평온",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T5",
+      "family": "anchor4",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "소중한 물건을 잃어버려서 슬퍼.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "슬픔"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "슬픔",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T6",
+      "family": "anchor5",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "첫 기차 여행이라 기대돼.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "설렘"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "설렘",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T7",
+      "family": "transit",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "환승은 지하철로 할게.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": [
+              "지하철"
+            ]
+          }
+        },
+        "mentions": [],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T8",
+      "family": "deadline",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "긴장감이 10점 만점에 7점이야.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "불안"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "불안",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": {
+              "value": 7,
+              "evidence": "10점 만점에 7점"
+            }
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "T9",
+      "family": "quiet-trip",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "사촌은 전시를 원하지만 나는 쉬고 싶어.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [
+            "휴식"
+          ],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "activity",
+            "label": "전시",
+            "subject": "companion",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "activity",
+            "label": "휴식",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    }
+  ],
+  "validation": [
+    {
+      "id": "V1",
+      "family": "distant-news",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "뉴스에 나온 사람은 슬펐대. 나는 지금 즐거워.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "기쁨"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "슬픔",
+            "subject": "third_party",
+            "time": "past",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "기쁨",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "V2",
+      "family": "future-exam",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "I'll be anxious tomorrow, but right now I feel calm.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "평온"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "불안",
+            "subject": "self",
+            "time": "future",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "평온",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "V3",
+      "family": "cancel-walk",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "산책은 빼 줘. 실내가 필수야.",
+      "previous": {
+        "emotions": [],
+        "desired": [
+          "산책"
+        ],
+        "avoided": [],
+        "required": [],
+        "preferences": [],
+        "context": {
+          "time": [],
+          "place": [],
+          "budget": [],
+          "transport": []
+        }
+      },
+      "gold": {
+        "state": {
+          "emotions": [],
+          "desired": [],
+          "avoided": [],
+          "required": [
+            "실내"
+          ],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "activity",
+            "label": "산책",
+            "subject": "self",
+            "time": "present",
+            "negated": true,
+            "intensity": null
+          }
+        ],
+        "changes": [
+          {
+            "operation": "withdraw",
+            "from_value": "산책",
+            "to_value": null
+          }
+        ],
+        "uncertainty": "none"
+      }
+    },
+    {
+      "id": "V4",
+      "family": "multiple-feelings",
+      "source": "ai_synthetic",
+      "human_review": "pending",
+      "text": "기차표를 구해서 기쁘면서도 걱정돼.",
+      "previous": null,
+      "gold": {
+        "state": {
+          "emotions": [
+            "기쁨",
+            "불안"
+          ],
+          "desired": [],
+          "avoided": [],
+          "required": [],
+          "preferences": [],
+          "context": {
+            "time": [],
+            "place": [],
+            "budget": [],
+            "transport": []
+          }
+        },
+        "mentions": [
+          {
+            "kind": "emotion",
+            "label": "기쁨",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          },
+          {
+            "kind": "emotion",
+            "label": "불안",
+            "subject": "self",
+            "time": "present",
+            "negated": false,
+            "intensity": null
+          }
+        ],
+        "changes": [],
+        "uncertainty": "none"
+      }
+    }
+  ]
+}

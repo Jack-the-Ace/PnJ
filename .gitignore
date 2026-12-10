@@ -1,0 +1,32 @@
+# 로컬 의존성, 인증 데이터, 브라우저 검증 결과
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.npm-cache/
+.pip-cache/
+dist/
+.env
+.env-*
+.env.*
+!.env.example
+data/
+.verification/
+.dev-run/
+.test-data/
+*.sqlite3*
+*.db
+*.log
+# 로컬 연구 가중치와 체크포인트를 다른 위치에 저장한 경우도 제외한다.
+models/
+checkpoints/
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.joblib
+pytorch_model*.bin
+adapter_model*.bin

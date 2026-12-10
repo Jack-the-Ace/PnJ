@@ -1,0 +1,4 @@
+# API 통합 테스트의 수집기와 TestClient 전송 계층.
+-r requirements.txt
+pytest==9.0.2
+httpx==0.28.1

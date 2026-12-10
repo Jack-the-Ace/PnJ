@@ -1,0 +1,1371 @@
+{
+  "version": "phase9-v1",
+  "checked_at": "2026-12-10T11:28:52+09:00",
+  "description": "장소 ID별 일반 운영 범위·확인 비용·계획 배분 시간 및 공개 대표좌표 사이의 도보 경로 추정. 정규 요일은 월=0.",
+  "zones": {
+    "정동·새문안": [
+      "kto:130071",
+      "kto:126509",
+      "kto:2015800",
+      "kto:1604824",
+      "kto:126484"
+    ],
+    "경복궁·인사동": [
+      "kto:126508",
+      "kto:129811",
+      "kto:130278",
+      "kto:1018855",
+      "kto:127454"
+    ],
+    "선정릉·논현": [
+      "kto:2393103",
+      "kto:2847035"
+    ]
+  },
+  "places": {
+    "kto:130071": {
+      "name": "서울시립미술관 서소문본관",
+      "zone": "정동·새문안",
+      "source_url": "https://sema.seoul.go.kr/kr/visit/seosomun",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            1,
+            2,
+            3
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "20:00",
+          "last_entry": "19:00"
+        },
+        {
+          "weekdays": [
+            4
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "21:00",
+          "last_entry": "20:00"
+        },
+        {
+          "weekdays": [
+            5,
+            6
+          ],
+          "months": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "open": "10:00",
+          "close": "19:00",
+          "last_entry": "18:00"
+        },
+        {
+          "weekdays": [
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "18:00",
+          "last_entry": "17:00"
+        }
+      ],
+      "closed_weekdays": [
+        0
+      ],
+      "fee_won": 0,
+      "fee_basis": "일반 관람 무료. 유료 특별전과 카페 주문은 별도.",
+      "stay": {
+        "min_minutes": 35,
+        "max_minutes": 60,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 전시 한 편과 이동·휴식을 위해 35–60분을 둔다. 관람객 평균치는 미확인."
+      },
+      "calendar_exceptions": true,
+      "closed_dates": [],
+      "on_site_options": [
+        {
+          "name": "관내 카페",
+          "activity": "카페",
+          "basis": "관내 카페와 휴식 공간. 메뉴·당일 영업은 현장 확인.",
+          "source_url": "https://sema.seoul.go.kr/kr/visit/seosomun"
+        }
+      ],
+      "hours_caveat": "1월 1일 휴관. 공휴일에는 주말 관람시간 적용, 공휴일인 월요일에는 개관.",
+      "closed_month_days": [
+        "01-01"
+      ]
+    },
+    "kto:126509": {
+      "name": "덕수궁",
+      "zone": "정동·새문안",
+      "source_url": "https://royal.khs.go.kr/ROYAL/contents/R702000000.do",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "09:00",
+          "close": "21:00",
+          "last_entry": "20:00"
+        }
+      ],
+      "closed_weekdays": [
+        0
+      ],
+      "fee_won": 1000,
+      "fee_basis": "내국인 만 25–64세·외국인 만 19–64세 개인 일반관람. 감면과 특별 프로그램은 별도 확인.",
+      "stay": {
+        "min_minutes": 45,
+        "max_minutes": 60,
+        "status": "planning_estimate",
+        "basis": "덕수궁관리소의 전각해설 약 45분을 기준으로 PnJ가 자유관람 여유 0–15분을 배분."
+      },
+      "calendar_exceptions": true,
+      "fee_source_url": "https://royal.khs.go.kr/ROYAL/contents/R703000000.do",
+      "stay_source_url": "https://royal.khs.go.kr/ROYAL/contents/R706040000.do",
+      "reservation_note": "일반 관람과 석조전은 별도. 석조전 내부는 사전예약 해설 동반으로 운영한다.",
+      "hours_caveat": "정기 휴궁일이 공휴일이면 개방하고 다음 첫 비공휴일에 쉰다. 방문일 개방 공지를 확인해 주세요."
+    },
+    "kto:2015800": {
+      "name": "정동전망대",
+      "zone": "정동·새문안",
+      "source_url": "https://www.seoul.go.kr/storyw/jeongdong/listm.do",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "13:30",
+          "close": "17:30",
+          "last_entry": "17:20"
+        },
+        {
+          "weekdays": [
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "09:00",
+          "close": "17:30",
+          "last_entry": "17:20"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": 0,
+      "fee_basis": "전망대 입장 무료. 실내 카페 주문은 별도.",
+      "stay": {
+        "min_minutes": 15,
+        "max_minutes": 30,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 전망을 보는 시간 15–30분이며 엘리베이터 대기와 카페 주문은 별도."
+      },
+      "calendar_exceptions": true,
+      "fee_source_url": "https://mediahub.seoul.go.kr/archives/2019291",
+      "on_site_options": [
+        {
+          "name": "전망대 카페 다락",
+          "activity": "카페",
+          "basis": "전망대 13층. 음료 주문 마감은 전망대 관람 종료보다 빠르다.",
+          "source_url": "https://mediahub.seoul.go.kr/archives/2019291"
+        }
+      ],
+      "hours_caveat": "공휴일·대체공휴일 휴관. 금·토 야간은 22시까지(동절기 21시). 동절기 적용일 미확인으로 표에는 주간만 반영."
+    },
+    "kto:1604824": {
+      "name": "경희궁공원",
+      "zone": "정동·새문안",
+      "source_url": "https://access.visitkorea.or.kr/ms/detail.do?cotId=78fe951b-76a9-4006-8381-5f0c105f1cb1",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [],
+      "closed_weekdays": [],
+      "fee_won": null,
+      "fee_basis": null,
+      "stay": {
+        "min_minutes": 20,
+        "max_minutes": 35,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 공원 산책로 한 구간과 벤치 휴식에 배정한 자유시간."
+      },
+      "hours_caveat": "공원 개방·폐쇄 시간 및 지정 휴무일 미확인. 궁궐 전각 운영시간은 별도."
+    },
+    "kto:126484": {
+      "name": "경희궁",
+      "zone": "정동·새문안",
+      "source_url": "https://museum.seoul.go.kr/www/intro/annexIntro/annex_20/annex_20_01.jsp?sso=ok",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "09:00",
+          "close": "18:00",
+          "last_entry": "17:30"
+        }
+      ],
+      "closed_weekdays": [
+        0
+      ],
+      "fee_won": 0,
+      "fee_basis": "궁궐 관람 무료.",
+      "stay": {
+        "min_minutes": 30,
+        "max_minutes": 50,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 전각과 마당을 자유롭게 볼 시간을 둔다."
+      },
+      "closed_dates": [],
+      "hours_caveat": "1월 1일 휴관. 내부에 음식·음료를 반입하지 않도록 안내한다.",
+      "closed_month_days": [
+        "01-01"
+      ]
+    },
+    "kto:126508": {
+      "name": "경복궁",
+      "zone": "경복궁·인사동",
+      "source_url": "https://royal.khs.go.kr/ROYAL/contents/R702000000.do",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            11,
+            12
+          ],
+          "open": "09:00",
+          "close": "17:00",
+          "last_entry": "16:00"
+        },
+        {
+          "weekdays": [
+            0,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            3,
+            4,
+            5,
+            9,
+            10
+          ],
+          "open": "09:00",
+          "close": "18:00",
+          "last_entry": "17:00"
+        },
+        {
+          "weekdays": [
+            0,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            6,
+            7,
+            8
+          ],
+          "open": "09:00",
+          "close": "18:30",
+          "last_entry": "17:30"
+        }
+      ],
+      "closed_weekdays": [
+        1
+      ],
+      "fee_won": 3000,
+      "fee_basis": "내국인 만 25–64세·외국인 만 19–64세 개인 일반관람. 감면과 특별 프로그램은 별도 확인.",
+      "stay": {
+        "min_minutes": 60,
+        "max_minutes": 90,
+        "status": "planning_estimate",
+        "basis": "경복궁관리소가 정규해설에 60–90분을 안내한다. 자유관람 계획에 참고한 범위로 해설 참가 예약은 별도."
+      },
+      "calendar_exceptions": true,
+      "fee_source_url": "https://royal.khs.go.kr/ROYAL/contents/R703000000.do",
+      "stay_source_url": "https://royal.khs.go.kr/ROYAL/contents/R706010000.do",
+      "hours_caveat": "정기 휴궁일이 공휴일이면 개방하고 다음 첫 비공휴일에 쉰다. 방문일 개방 공지를 확인해 주세요."
+    },
+    "kto:129811": {
+      "name": "국립고궁박물관",
+      "zone": "경복궁·인사동",
+      "source_url": "https://gogung.go.kr/gogung/main/main.do",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "09:30",
+          "close": "17:30",
+          "last_entry": "17:00"
+        },
+        {
+          "weekdays": [
+            5
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "09:30",
+          "close": "21:00",
+          "last_entry": "20:30"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": 0,
+      "fee_basis": "국립고궁박물관 상설 관람 무료.",
+      "stay": {
+        "min_minutes": 35,
+        "max_minutes": 60,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 왕실 상설 전시실 일부를 선택해 보는 시간."
+      },
+      "closed_dates": [
+        "2026-02-17",
+        "2026-09-25",
+        "2026-12-28"
+      ],
+      "calendar_exceptions": true,
+      "fee_source_url": "https://khs.go.kr/html/HtmlPage.do?mn=NS_01_25&pg=%2Fwatch_info%2FnationalOrntlMuseumGuide.jsp",
+      "hours_caveat": "매월 마지막 월요일(공휴일이면 연휴 다음 날), 1월 1일 및 설·추석 당일 휴관. 마지막 수요일은 21시까지 연장.",
+      "closed_month_days": [
+        "01-01"
+      ]
+    },
+    "kto:130278": {
+      "name": "경인미술관",
+      "zone": "경복궁·인사동",
+      "source_url": "https://korean.visitseoul.net/museum/경인미술관/KOP002011",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "18:00"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": 0,
+      "fee_basis": "갤러리 일반 관람 무료. 전통다원 주문 별도.",
+      "stay": {
+        "min_minutes": 25,
+        "max_minutes": 50,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 개별 전시실과 마당을 선택해 보는 시간."
+      },
+      "closed_dates": [
+        "2026-02-17",
+        "2026-09-25"
+      ],
+      "calendar_exceptions": true,
+      "on_site_options": [
+        {
+          "name": "전통다원",
+          "activity": "카페",
+          "basis": "미술관 안 전통찻집. 찻값과 주문마감 미확인.",
+          "source_url": "https://korean.visitseoul.net/museum/경인미술관/KOP002011"
+        }
+      ],
+      "hours_caveat": "신정·설·추석 휴관. 전통다원의 주문 가능 시간은 별도 확인.",
+      "closed_month_days": [
+        "01-01"
+      ]
+    },
+    "kto:1018855": {
+      "name": "달 카페",
+      "zone": "경복궁·인사동",
+      "source_url": "https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=61a0ff50-f417-4026-82f8-c9a93d06c048",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "17:30"
+        },
+        {
+          "weekdays": [
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "10:00",
+          "close": "18:00"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": null,
+      "fee_basis": "메뉴 가격 미확인.",
+      "stay": {
+        "min_minutes": 20,
+        "max_minutes": 40,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 음료 한 잔과 휴식에 배정한 시간이며 주문 대기는 변동."
+      },
+      "hours_caveat": "한국관광공사 detailIntro2 평일·주말 운영 기준. 주문 마감 미확인."
+    },
+    "kto:127454": {
+      "name": "서울 운현궁",
+      "zone": "경복궁·인사동",
+      "source_url": "https://mediahub.seoul.go.kr/archives/2019958",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "open": "09:00",
+          "close": "19:00",
+          "last_entry": "18:30"
+        },
+        {
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            11,
+            12,
+            1,
+            2,
+            3
+          ],
+          "open": "09:00",
+          "close": "18:00",
+          "last_entry": "17:30"
+        }
+      ],
+      "closed_weekdays": [
+        0
+      ],
+      "fee_won": 0,
+      "fee_basis": "일반 관람 무료. 예약 행사 별도.",
+      "stay": {
+        "min_minutes": 25,
+        "max_minutes": 45,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 전각과 마당 자유 관람 시간."
+      },
+      "calendar_exceptions": true,
+      "additional_source_url": "https://culture.seoul.go.kr/culture/cmmn/file/fileDown.do?atchFileId=3b1c0fa36255441a989094ae2b35bd51&bbsId=&fileSn=2&menuNo=200050",
+      "hours_caveat": "월요일이 공휴일이면 개방. 계절 행사와 연휴의 실제 관람시간은 현장 공지를 확인."
+    },
+    "kto:2393103": {
+      "name": "수담한정식",
+      "zone": "선정릉·논현",
+      "source_url": "https://korean.visitseoul.net/restaurants/수담한정식/KOP018285",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "17:30",
+          "close": "22:00",
+          "last_entry": "20:30"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": null,
+      "fee_basis": "메뉴 금액 미확인.",
+      "stay": {
+        "min_minutes": 50,
+        "max_minutes": 80,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 코스 식사에 둔 시간으로 메뉴별 실제 소요시간과 좌석은 재확인."
+      },
+      "reservation_note": "룸·단체 및 방문 가능 좌석은 운영자에게 별도 문의.",
+      "additional_source_url": "https://sudamkorea.imweb.me/22",
+      "hours_caveat": "15:00–17:30 준비시간. 저녁 주문 마감 20:30. 점심 주문 마감 미확인."
+    },
+    "kto:2847035": {
+      "name": "맷카페",
+      "zone": "선정릉·논현",
+      "source_url": "https://www.data.go.kr/data/15101578/openapi.do",
+      "checked_at": "2026-12-10T11:28:52+09:00",
+      "opening_windows": [
+        {
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "open": "11:00",
+          "close": "21:00"
+        }
+      ],
+      "closed_weekdays": [],
+      "fee_won": null,
+      "fee_basis": "메뉴 금액 미확인.",
+      "stay": {
+        "min_minutes": 20,
+        "max_minutes": 40,
+        "status": "planning_estimate",
+        "basis": "PnJ 계획 배분. 음료 휴식 시간이며 주문 대기는 변동."
+      },
+      "hours_caveat": "한국관광공사 detailIntro2(2847035) 영업시간. 라스트오더 미확인."
+    }
+  },
+  "legs": [
+    {
+      "from_id": "kto:130071",
+      "to_id": "kto:126509",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 7,
+      "max_minutes": 7,
+      "distance_m": 465,
+      "duration_seconds": 371.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:130071",
+      "to_id": "kto:2015800",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 5,
+      "max_minutes": 5,
+      "distance_m": 354.3,
+      "duration_seconds": 283.4,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:126509",
+      "to_id": "kto:130071",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 7,
+      "max_minutes": 7,
+      "distance_m": 465,
+      "duration_seconds": 371.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:126509",
+      "to_id": "kto:2015800",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 7,
+      "max_minutes": 7,
+      "distance_m": 489.7,
+      "duration_seconds": 391.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:2015800",
+      "to_id": "kto:130071",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 5,
+      "max_minutes": 5,
+      "distance_m": 354.3,
+      "duration_seconds": 283.4,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:2015800",
+      "to_id": "kto:126509",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 7,
+      "max_minutes": 7,
+      "distance_m": 489.7,
+      "duration_seconds": 391.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:28.942647+00:00",
+      "raw_file": "jeongdong_foot_table.json"
+    },
+    {
+      "from_id": "kto:1604824",
+      "to_id": "kto:130071",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 13,
+      "max_minutes": 13,
+      "distance_m": 947.1,
+      "duration_seconds": 757.3,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:1604824",
+      "to_id": "kto:126509",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 16,
+      "max_minutes": 16,
+      "distance_m": 1158.9,
+      "duration_seconds": 926.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:1604824",
+      "to_id": "kto:2015800",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 15,
+      "max_minutes": 15,
+      "distance_m": 1068.9,
+      "duration_seconds": 855.1,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126484",
+      "to_id": "kto:130071",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1287.6,
+      "duration_seconds": 1029.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126484",
+      "to_id": "kto:126509",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 20,
+      "max_minutes": 20,
+      "distance_m": 1499.4,
+      "duration_seconds": 1199.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126484",
+      "to_id": "kto:2015800",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 19,
+      "max_minutes": 19,
+      "distance_m": 1409.4,
+      "duration_seconds": 1127.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:130071",
+      "to_id": "kto:1604824",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 13,
+      "max_minutes": 13,
+      "distance_m": 947.1,
+      "duration_seconds": 757.3,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:130071",
+      "to_id": "kto:126484",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1287.6,
+      "duration_seconds": 1029.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126509",
+      "to_id": "kto:1604824",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 16,
+      "max_minutes": 16,
+      "distance_m": 1158.9,
+      "duration_seconds": 926.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126509",
+      "to_id": "kto:126484",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 20,
+      "max_minutes": 20,
+      "distance_m": 1499.4,
+      "duration_seconds": 1199.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:2015800",
+      "to_id": "kto:1604824",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 15,
+      "max_minutes": 15,
+      "distance_m": 1068.9,
+      "duration_seconds": 855.1,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:2015800",
+      "to_id": "kto:126484",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 19,
+      "max_minutes": 19,
+      "distance_m": 1409.4,
+      "duration_seconds": 1127.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:27:28.280737+00:00",
+      "raw_file": "jeongdong_park_foot_table.json"
+    },
+    {
+      "from_id": "kto:126508",
+      "to_id": "kto:129811",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 6,
+      "max_minutes": 6,
+      "distance_m": 383.1,
+      "duration_seconds": 325.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:126508",
+      "to_id": "kto:130278",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 15,
+      "max_minutes": 15,
+      "distance_m": 1089,
+      "duration_seconds": 871.4,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:126508",
+      "to_id": "kto:1018855",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1306.1,
+      "duration_seconds": 1044.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:126508",
+      "to_id": "kto:127454",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 17,
+      "max_minutes": 17,
+      "distance_m": 1220.5,
+      "duration_seconds": 978.6,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:129811",
+      "to_id": "kto:126508",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 6,
+      "max_minutes": 6,
+      "distance_m": 383.1,
+      "duration_seconds": 325.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:129811",
+      "to_id": "kto:130278",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 19,
+      "max_minutes": 19,
+      "distance_m": 1311.4,
+      "duration_seconds": 1080.3,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:129811",
+      "to_id": "kto:1018855",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 21,
+      "max_minutes": 21,
+      "distance_m": 1471.1,
+      "duration_seconds": 1207.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:129811",
+      "to_id": "kto:127454",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 20,
+      "max_minutes": 20,
+      "distance_m": 1442.9,
+      "duration_seconds": 1187.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:130278",
+      "to_id": "kto:126508",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 15,
+      "max_minutes": 15,
+      "distance_m": 1089,
+      "duration_seconds": 871.4,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:130278",
+      "to_id": "kto:129811",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 19,
+      "max_minutes": 19,
+      "distance_m": 1311.4,
+      "duration_seconds": 1080.3,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:130278",
+      "to_id": "kto:1018855",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1349.6,
+      "duration_seconds": 1079.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:130278",
+      "to_id": "kto:127454",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 9,
+      "max_minutes": 9,
+      "distance_m": 602,
+      "duration_seconds": 483.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:1018855",
+      "to_id": "kto:126508",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1306.1,
+      "duration_seconds": 1044.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:1018855",
+      "to_id": "kto:129811",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 21,
+      "max_minutes": 21,
+      "distance_m": 1471.1,
+      "duration_seconds": 1207.9,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:1018855",
+      "to_id": "kto:130278",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 18,
+      "max_minutes": 18,
+      "distance_m": 1349.6,
+      "duration_seconds": 1079.7,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:1018855",
+      "to_id": "kto:127454",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 17,
+      "max_minutes": 17,
+      "distance_m": 1264.9,
+      "duration_seconds": 1011.6,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:127454",
+      "to_id": "kto:126508",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 17,
+      "max_minutes": 17,
+      "distance_m": 1220.5,
+      "duration_seconds": 978.6,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:127454",
+      "to_id": "kto:129811",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 20,
+      "max_minutes": 20,
+      "distance_m": 1442.9,
+      "duration_seconds": 1187.5,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:127454",
+      "to_id": "kto:130278",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 9,
+      "max_minutes": 9,
+      "distance_m": 602,
+      "duration_seconds": 483.8,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:127454",
+      "to_id": "kto:1018855",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 17,
+      "max_minutes": 17,
+      "distance_m": 1264.9,
+      "duration_seconds": 1011.6,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:38.941646+00:00",
+      "raw_file": "palace_insadong_foot_table.json"
+    },
+    {
+      "from_id": "kto:2393103",
+      "to_id": "kto:2847035",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 11,
+      "max_minutes": 11,
+      "distance_m": 821.1,
+      "duration_seconds": 657.1,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:48.946446+00:00",
+      "raw_file": "seonjeongneung_foot_table.json"
+    },
+    {
+      "from_id": "kto:2847035",
+      "to_id": "kto:2393103",
+      "mode": "walk",
+      "status": "route_estimate",
+      "min_minutes": 11,
+      "max_minutes": 11,
+      "distance_m": 821.1,
+      "duration_seconds": 657.1,
+      "basis": "OSM 보행망 경로의 예상 초를 분 단위로 올림. 시설 대표좌표와 가까운 보행망 지점 사이의 값. 신호·대기·건물 내부 이동은 별도.",
+      "source_url": "https://routing.openstreetmap.de/about.html",
+      "checked_at": "2026-12-10T02:25:48.946446+00:00",
+      "raw_file": "seonjeongneung_foot_table.json"
+    }
+  ],
+  "attribution": {
+    "route_provider": "FOSSGIS / OSRM",
+    "map_data": "© OpenStreetMap contributors",
+    "license": "https://www.openstreetmap.org/copyright",
+    "fix_map": "https://www.openstreetmap.org/fixthemap"
+  }
+}

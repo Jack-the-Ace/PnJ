@@ -1,0 +1,15 @@
+# 역할: 한 웹 서비스와 SQLite 영속 볼륨을 연결한다. 수업 외 추가. 설정 입력 → 실행 환경.
+name: pnj
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:${PNJ_PORT:-8080}:8000"
+    environment:
+      PNJ_DB_PATH: /app/data/pnj.sqlite3
+      PNJ_ORIGINS: "${PNJ_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}"
+      PNJ_COOKIE_SECURE: "${PNJ_COOKIE_SECURE:-false}"
+    volumes:
+      - member_data:/app/data
+volumes:
+  member_data:

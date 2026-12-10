@@ -1,0 +1,457 @@
+{
+  "version": "pnj-36-v1",
+  "scoring_version": "pnj-facet-100-v1",
+  "metadata": {
+    "title": "여행 추천을 위한 평소 성향 프로필",
+    "purpose": "평소의 성향을 독립된 12개 축으로 기록하기 위한 개발용 한국어 번역·축약판입니다. 번역·축약에 대한 심리측정 검증은 수행하지 않았습니다.",
+    "role": "프런트 문항 표시와 서버 검증·채점이 함께 사용하는 고정 설문입니다.",
+    "input_output": "응답은 문항 ID별 1~5의 정수입니다. 각 축에는 세 문항의 채점 합을 0~100으로 환산한 결과를 저장합니다.",
+    "class_reference": null,
+    "attribution": "John A. Johnson (2014), IPIP-NEO-120. 각 축의 네 문항에서 세 문항을 선택했습니다. source_position은 해당 특성 원표의 위에서부터 1~4번째 문항을 뜻합니다.",
+    "permission": "IPIP 문항은 퍼블릭 도메인입니다. 영어 문항과 채점 방향은 원표를 따르며 한국어 번역과 36문항 구성, 0~100 환산은 PnJ 개발용입니다."
+  },
+  "sources": {
+    "items": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+    "scoring": "https://ipip.ori.org/newScoringInstructions.htm",
+    "permission": "https://ipip.ori.org/newPermission.htm"
+  },
+  "scale": [
+    {
+      "value": 1,
+      "ko": "전혀 그렇지 않다",
+      "en": "Very inaccurate"
+    },
+    {
+      "value": 2,
+      "ko": "대체로 그렇지 않다",
+      "en": "Moderately inaccurate"
+    },
+    {
+      "value": 3,
+      "ko": "보통이다",
+      "en": "Neither inaccurate nor accurate"
+    },
+    {
+      "value": 4,
+      "ko": "대체로 그렇다",
+      "en": "Moderately accurate"
+    },
+    {
+      "value": 5,
+      "ko": "매우 그렇다",
+      "en": "Very accurate"
+    }
+  ],
+  "traits": [
+    {
+      "id": "E1",
+      "ko": "친화성",
+      "en": "Friendliness",
+      "description": "사람들과 가까워지고 관계 속에서 편안함을 느끼는 정도입니다.",
+      "selection_reason": "새 친구를 사귀는 행동, 사람들 곁에서의 느낌, 관계에서 두는 거리를 함께 살핍니다."
+    },
+    {
+      "id": "E2",
+      "ko": "사교성·어울림",
+      "en": "Gregariousness",
+      "description": "여럿이 어울리는 자리와 혼자 보내는 시간을 얼마나 선호하는지 보여줍니다.",
+      "selection_reason": "큰 모임에 대한 선호, 모임에서의 대화, 혼자 있고 싶은 마음을 각각 담았습니다."
+    },
+    {
+      "id": "E3",
+      "ko": "주도성·자기주장",
+      "en": "Assertiveness",
+      "description": "여럿이 함께할 때 앞장서서 방향을 잡는 경향입니다.",
+      "selection_reason": "일을 맡아 이끄는 행동, 사람들을 이끌려는 시도, 다른 사람이 나설 때까지 기다리는 태도를 살핍니다."
+    },
+    {
+      "id": "E4",
+      "ko": "활동성",
+      "en": "Activity Level",
+      "description": "일상에서 움직이고 활동하는 속도와 분주함의 정도입니다.",
+      "selection_reason": "평소의 움직임, 여가 시간에 하는 활동, 느긋하게 지내려는 선호를 담았습니다."
+    },
+    {
+      "id": "O1",
+      "ko": "상상력",
+      "en": "Imagination",
+      "description": "여러 장면을 머릿속에 그리고 상상이나 생각에 빠져드는 경향입니다.",
+      "selection_reason": "상상의 생생함, 공상에 대한 즐거움, 생각에 잠기는 경험을 고르게 담았습니다."
+    },
+    {
+      "id": "O2",
+      "ko": "예술 관심",
+      "en": "Artistic Interests",
+      "description": "예술과 일상의 아름다움에 관심을 기울이는 경향입니다.",
+      "selection_reason": "예술의 가치에 대한 생각, 일상에서의 미적 감각, 미술관 관람이라는 구체적 경험을 묻습니다."
+    },
+    {
+      "id": "O3",
+      "ko": "정서성·감정 경험",
+      "en": "Emotionality",
+      "description": "자신과 주변 사람의 감정을 느끼고 알아차리는 경향입니다.",
+      "selection_reason": "자기 감정의 강도, 타인의 감정을 함께 느끼는 경험, 자신의 정서 반응에 대한 자각을 담았습니다."
+    },
+    {
+      "id": "O4",
+      "ko": "새로운 경험에 대한 개방성",
+      "en": "Adventurousness",
+      "description": "익숙한 일상과 새로운 변화를 각각 얼마나 편하게 받아들이는지 보여줍니다.",
+      "selection_reason": "다양성과 일상 사이의 선호, 익숙한 것을 계속하려는 마음, 변화에 대한 느낌을 구분합니다."
+    },
+    {
+      "id": "O5",
+      "ko": "지적 호기심·탐구",
+      "en": "Intellect",
+      "description": "어려운 글과 추상적인 생각, 철학적 주제를 접하는 평소 경향입니다.",
+      "selection_reason": "어려운 글에 대한 흥미, 철학적 주제에 대한 접근, 추상적 관념을 대할 때 느끼는 어려움을 선택했습니다."
+    },
+    {
+      "id": "A3",
+      "ko": "이타성·배려",
+      "en": "Altruism",
+      "description": "다른 사람에게 관심을 기울이고 도움과 시간을 나누는 경향입니다.",
+      "selection_reason": "타인에 대한 관심, 돕는 즐거움, 실제로 시간을 내는 행동을 담았습니다."
+    },
+    {
+      "id": "C5",
+      "ko": "자기규율·계획 실행",
+      "en": "Self-Discipline",
+      "description": "할 일을 준비하고 시작해서 계획을 실행하는 평소 경향입니다.",
+      "selection_reason": "준비, 계획 실행, 시작할 때의 어려움이라는 서로 다른 단계를 살핍니다."
+    },
+    {
+      "id": "C6",
+      "ko": "신중함·숙고",
+      "en": "Cautiousness",
+      "description": "행동하거나 결정을 내리기 전에 생각을 가다듬는 경향입니다.",
+      "selection_reason": "생각하기 전에 뛰어드는 행동, 성급한 의사결정, 서두르는 태도를 담았습니다. 공식 풀의 네 문항 모두 역방향입니다."
+    }
+  ],
+  "questions": [
+    {
+      "id": "E1-1",
+      "trait_id": "E1",
+      "en": "Make friends easily.",
+      "ko": "나는 친구를 쉽게 사귄다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "E1-2",
+      "trait_id": "E1",
+      "en": "Feel comfortable around people.",
+      "ko": "나는 사람들과 함께 있을 때 편안하다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "E1-3",
+      "trait_id": "E1",
+      "en": "Keep others at a distance.",
+      "ko": "나는 다른 사람들과 거리를 두는 편이다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "E2-1",
+      "trait_id": "E2",
+      "en": "Love large parties.",
+      "ko": "나는 사람이 많이 모이는 파티를 무척 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "E2-2",
+      "trait_id": "E2",
+      "en": "Talk to a lot of different people at parties.",
+      "ko": "나는 파티에서 여러 사람과 이야기를 나눈다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "E2-3",
+      "trait_id": "E2",
+      "en": "Prefer to be alone.",
+      "ko": "나는 혼자 있는 편을 더 좋아한다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "E3-1",
+      "trait_id": "E3",
+      "en": "Take charge.",
+      "ko": "나는 앞장서서 일을 이끈다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "E3-2",
+      "trait_id": "E3",
+      "en": "Try to lead others.",
+      "ko": "나는 다른 사람들을 이끌려고 한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "E3-3",
+      "trait_id": "E3",
+      "en": "Wait for others to lead the way.",
+      "ko": "나는 다른 사람이 먼저 나서서 이끌기를 기다린다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "E4-1",
+      "trait_id": "E4",
+      "en": "Am always on the go.",
+      "ko": "나는 늘 분주하게 움직인다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "E4-2",
+      "trait_id": "E4",
+      "en": "Do a lot in my spare time.",
+      "ko": "나는 여가 시간에 여러 가지 일을 한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "E4-3",
+      "trait_id": "E4",
+      "en": "Like to take it easy.",
+      "ko": "나는 느긋하게 지내는 것을 좋아한다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "O1-1",
+      "trait_id": "O1",
+      "en": "Have a vivid imagination.",
+      "ko": "나는 상상력이 생생하다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "O1-2",
+      "trait_id": "O1",
+      "en": "Love to daydream.",
+      "ko": "나는 공상하는 것을 무척 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "O1-3",
+      "trait_id": "O1",
+      "en": "Like to get lost in thought.",
+      "ko": "나는 생각에 푹 잠기는 것을 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "O2-1",
+      "trait_id": "O2",
+      "en": "Believe in the importance of art.",
+      "ko": "나는 예술이 중요하다고 생각한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "O2-2",
+      "trait_id": "O2",
+      "en": "See beauty in things that others might not notice.",
+      "ko": "나는 다른 사람들이 놓칠 만한 것에서도 아름다움을 발견한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "O2-3",
+      "trait_id": "O2",
+      "en": "Do not enjoy going to art museums.",
+      "ko": "나는 미술관에 가는 것을 즐기지 않는다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "O3-1",
+      "trait_id": "O3",
+      "en": "Experience my emotions intensely.",
+      "ko": "나는 내 감정을 강하게 느낀다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "O3-2",
+      "trait_id": "O3",
+      "en": "Feel others' emotions.",
+      "ko": "나는 다른 사람이 느끼는 감정을 함께 느낀다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "O3-3",
+      "trait_id": "O3",
+      "en": "Rarely notice my emotional reactions.",
+      "ko": "나는 내 감정이 어떻게 반응하는지 알아차리는 일이 드물다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "O4-1",
+      "trait_id": "O4",
+      "en": "Prefer variety to routine.",
+      "ko": "나는 반복되는 일상보다 다양한 경험을 더 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "O4-2",
+      "trait_id": "O4",
+      "en": "Prefer to stick with things that I know.",
+      "ko": "나는 내가 잘 아는 것을 계속하는 편을 더 좋아한다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "O4-3",
+      "trait_id": "O4",
+      "en": "Dislike changes.",
+      "ko": "나는 변화가 싫다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "O5-1",
+      "trait_id": "O5",
+      "en": "Love to read challenging material.",
+      "ko": "나는 읽기 어려운 글을 읽는 것을 무척 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "O5-2",
+      "trait_id": "O5",
+      "en": "Avoid philosophical discussions.",
+      "ko": "나는 철학적인 주제에 관한 토론을 피한다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "O5-3",
+      "trait_id": "O5",
+      "en": "Have difficulty understanding abstract ideas.",
+      "ko": "나는 추상적인 생각을 이해하는 데 어려움을 느낀다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    },
+    {
+      "id": "A3-1",
+      "trait_id": "A3",
+      "en": "Am concerned about others.",
+      "ko": "나는 다른 사람들의 안위를 걱정한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "A3-2",
+      "trait_id": "A3",
+      "en": "Love to help others.",
+      "ko": "나는 다른 사람을 돕는 것을 무척 좋아한다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "A3-3",
+      "trait_id": "A3",
+      "en": "Take no time for others.",
+      "ko": "나는 다른 사람을 위해 시간을 내지 않는다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "C5-1",
+      "trait_id": "C5",
+      "en": "Am always prepared.",
+      "ko": "나는 늘 준비가 되어 있다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "C5-2",
+      "trait_id": "C5",
+      "en": "Carry out my plans.",
+      "ko": "나는 세운 계획을 실행에 옮긴다.",
+      "reverse": false,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "C5-3",
+      "trait_id": "C5",
+      "en": "Have difficulty starting tasks.",
+      "ko": "나는 할 일을 시작하는 데 어려움을 느낀다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 4
+    },
+    {
+      "id": "C6-1",
+      "trait_id": "C6",
+      "en": "Jump into things without thinking.",
+      "ko": "나는 생각해 보지 않고 일에 뛰어든다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 1
+    },
+    {
+      "id": "C6-2",
+      "trait_id": "C6",
+      "en": "Make rash decisions.",
+      "ko": "나는 성급하게 결정을 내린다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 2
+    },
+    {
+      "id": "C6-3",
+      "trait_id": "C6",
+      "en": "Rush into things.",
+      "ko": "나는 서둘러 일을 시작한다.",
+      "reverse": true,
+      "source": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+      "source_position": 3
+    }
+  ]
+}

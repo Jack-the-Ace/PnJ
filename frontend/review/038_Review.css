@@ -1,0 +1,158 @@
+/* 개발자 검수 화면의 상태·폼·모바일 배치. 수업 외 CSS, 입력은 037의 클래스와 뷰포트다. */
+:root {
+  font-family: "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+  color: #24352f;
+  background: #f5f5ef;
+  font-synthesis: none;
+  --green: #225846;
+  --line: #d8dcd2;
+  --muted: #576a60;
+}
+* {box-sizing:border-box}
+body {margin:0}
+button,input,select,textarea {font:inherit}
+button {color:inherit;cursor:pointer}
+button:disabled,fieldset:disabled {cursor:default}
+button:disabled {opacity:.48}
+:focus-visible {outline:3px solid #cb863b;outline-offset:2px}
+.top {display:flex;align-items:center;gap:18px;height:66px;background:#183b30;color:#f6f5e9;padding:0 clamp(18px,3.8vw,72px);font-size:15px;font-weight:650}
+.wordmark {font: bold 32px Georgia,serif;letter-spacing:-2px}
+.top i {border-left:1px solid #719082;height:19px}
+.local {margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#d7e9d9}
+.local b {width:7px;height:7px;border-radius:50%;background:#9bd5ac}
+.layout {max-width:1790px;min-height:calc(100vh - 66px);margin:auto;display:grid;grid-template-columns:198px minmax(0,1fr)}
+aside {padding:35px 17px 35px 21px;border-right:1px solid var(--line);background:#edeee6}
+aside h2 {font-size:13px;color:var(--muted);margin:0 10px 15px}
+nav {display:flex;flex-direction:column;gap:4px}
+nav button {width:100%;background:transparent;border:0;text-align:left;border-radius:6px;padding:12px 11px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:7px;font-weight:620}
+nav button span {font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+nav button:hover,.tabs button:hover {background:#e0e5da}
+nav button[aria-current="page"] {background:#d8e4d8;color:#174d36;box-shadow:inset 3px 0 #286347}
+.progress-card {border-top:1px solid #cdd2c6;margin:26px 8px;padding-top:21px;display:grid;gap:10px;color:var(--muted);font-size:12px}
+.progress-card h2 {margin:0}
+.progress-card strong {color:#264c3b;font-family:Georgia,serif;font-size:29px}
+.progress-card small {font-size:16px;margin-left:2px}
+progress {width:100%;height:7px;border:0;border-radius:4px;overflow:hidden;background:#d4dacd}
+progress::-webkit-progress-bar {background:#d4dacd}
+progress::-webkit-progress-value {background:#347453}
+progress::-moz-progress-bar {background:#347453}
+main {padding:31px clamp(18px,3.3vw,60px) 50px;min-width:0}
+.heading,.editor-head,.source-head,.seal {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.crumb {font-size:12px;color:var(--muted);margin-bottom:6px}
+h1 {margin:0;line-height:1.35;font-size:clamp(24px,2.4vw,34px);letter-spacing:-1.5px}
+h2 {margin:0;font-size:18px;letter-spacing:-.6px}
+.steps {display:flex;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.steps button,.buttons button,.seal button,.add,.alert button {background:#fffefa;border:1px solid #bac6b9;border-radius:6px;padding:8px 13px;font-weight:650}
+.steps>button {font-size:23px;line-height:1;min-width:34px;padding:5px}
+.steps form {display:flex;align-items:center;gap:3px}
+.steps input {padding:4px;width:48px;height:32px;text-align:center;border:1px solid #c9d1c3;border-radius:5px;background:#fffefa;appearance:textfield}
+.steps input::-webkit-inner-spin-button {appearance:none}
+.steps button.jump {padding:5px 3px;border:0;font-size:12px;background:transparent}
+.status-strip {display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px;padding:13px 0 17px;font-size:12px;color:var(--muted)}
+.status-strip b {color:#234b3c;font-variant-numeric:tabular-nums}
+.workspace {display:grid;grid-template-columns:minmax(240px,.82fr) minmax(360px,1.35fr);gap:clamp(15px,1.9vw,32px);align-items:start}
+.panel {background:#fffefa;border:1px solid var(--line);border-radius:12px;min-width:0}
+.source {position:sticky;top:16px;overflow:hidden}
+.source-head {padding:20px 21px 0}
+.lang {font-size:12px;color:var(--muted)}
+blockquote {border-left:3px solid #90aa89;background:#edf2e9;margin:17px 17px 11px;padding:15px 16px;font-size:clamp(17px,1.5vw,22px);font-weight:600;line-height:1.65;letter-spacing:-.65px;overflow-wrap:anywhere;white-space:pre-line}
+.identifier {margin:0 19px 18px;font:11px/1.5 ui-monospace,monospace;color:#617568;overflow-wrap:anywhere}
+details {border-top:1px solid var(--line);padding:0 20px}
+summary {cursor:pointer;padding:14px 0;font-size:14px;font-weight:650}
+.summary {padding-bottom:12px;font-size:13px;overflow-wrap:anywhere}
+.summary dl {display:grid;gap:7px;margin:0 0 9px}
+.summary dl>div {display:grid;grid-template-columns:minmax(70px,.8fr) minmax(100px,1.4fr);gap:8px}
+.summary dt,.quiet {color:var(--muted)}
+.summary dd {margin:0}
+.summary-detail {border-top:1px dotted #d7dfd3;padding-top:8px;margin:8px 0 0;color:#425a4a;line-height:1.65}
+.summary-detail ul {margin:4px 0 0;padding-left:18px}
+.editor {overflow:hidden}
+.editor-head {padding:19px 21px 14px}
+.badge {border:1px solid #c7d0c3;background:#f1f3eb;color:#52634e;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:650;white-space:nowrap}
+.badge.approved {background:#e0f1de;color:#245c35}
+.badge.deferred,.badge.stale,.dirty {color:#7d4f1e}
+.badge.excluded {background:#f4eae2}
+.reviewer {margin:0 21px 8px;font-size:12px}
+.tabs {display:flex;gap:2px;margin:0 18px;border-bottom:1px solid var(--line)}
+.tabs button {border:0;border-bottom:3px solid transparent;background:transparent;padding:11px 9px;font-size:13px;color:var(--muted);font-weight:680}
+.tabs button[aria-pressed="true"] {border-bottom-color:#286347;color:#134f36}
+fieldset {min-width:0}
+.form-area {margin:0;border:0;padding:13px 20px 19px}
+.field-help {margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.6}
+.slots,.controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.slot {position:relative}
+.control,.slot label {display:grid;gap:5px;min-width:0}
+.slot label span,.control span {font-weight:620;font-size:12px}
+input:not([type=checkbox]),select,textarea {color:inherit}
+.slot input,.control input,.control select,textarea {border:1px solid #c2ccbf;border-radius:5px;background:white;padding:8px 10px;min-width:0;width:100%;font-size:13px;line-height:1.5}
+.slot:has(.slot-picker) input {padding-right:57px}
+.slot-picker {position:absolute;right:3px;bottom:3px;max-width:50px;min-height:30px;border:0;border-left:1px solid #dfe5da;background:#f4f6ef;color:#466341;font-size:11px;border-radius:0 3px 3px 0}
+input::placeholder,textarea::placeholder {color:#748478}
+textarea {resize:vertical}
+.subhead {margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.record {border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:4px 0 11px;background:#f8faf4}
+.record legend {font-size:13px;font-weight:650;padding:0 5px;color:#365a43}
+.checks {display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;font-size:13px}
+.checks label {display:flex;align-items:center;gap:4px}
+input[type=checkbox] {accent-color:var(--green);width:16px;height:16px}
+.text-btn {margin-top:7px;border:0;background:transparent;color:#785a44;font-size:12px;text-decoration:underline}
+.add {font-size:13px;color:var(--green)}
+.uncertainty {margin-top:18px}
+.decision {border-top:1px solid var(--line);background:#f7f8f2;padding:14px 20px 19px;display:grid;gap:10px}
+.decision .control:nth-child(2) {max-width:250px}
+.buttons {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.buttons button,.seal button {font-size:13px;min-height:36px}
+.buttons .primary {margin-left:auto;background:var(--green);border-color:var(--green);color:white;min-width:70px}
+.buttons button:hover:not(:disabled),.steps>button:hover:not(:disabled),.seal button:hover:not(:disabled),.add:hover {box-shadow:0 0 0 1px #749784}
+.ack,.dirty {font-size:12px;margin:0}
+.alert,.notice,.scope,.seal {padding:10px 14px;border-radius:7px;font-size:13px;line-height:1.6}
+.alert {position:sticky;top:4px;z-index:2;background:#f8ece6;border:1px solid #c79578;color:#723a25;overflow-wrap:anywhere}
+.alert button {padding:4px 9px;color:#663a24}
+.notice {margin:8px 0;background:#e2eee0;color:#255636}
+.scope,.seal {margin:0 0 14px;background:#e9eee3;color:#345841}
+.scope a {color:#255439;text-underline-offset:3px}
+.experiment {margin:15px 0;padding:14px 17px}
+.experiment h2 {font-size:15px}
+.experiment .status-strip {padding:7px 0 10px}
+.experiment details {padding:0}
+.experiment summary {padding:9px 0 0;color:var(--green)}
+.experiment ul {padding:0;list-style:none;max-height:20rem;overflow:auto}
+.experiment li {display:flex;align-items:start;gap:10px;border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+.experiment li button {flex:none;border:1px solid var(--line);border-radius:4px;background:#f7f8f2;padding:6px}
+.experiment li p,.codex-decision p {line-height:1.6;margin:5px 0;font-size:13px;overflow-wrap:anywhere}
+.codex-decision {background:#f6f8f1}
+.codex-decision .add {margin-bottom:14px}
+.seal {margin-top:15px;flex-wrap:wrap}
+@media(max-width:1060px) {
+  .layout {grid-template-columns:150px minmax(0,1fr)}
+  aside {padding-left:10px;padding-right:10px}
+  main {padding:24px 17px 40px}
+  .workspace {grid-template-columns:minmax(200px,.78fr) minmax(310px,1.22fr);gap:12px}
+  .form-area,.decision {padding-left:13px;padding-right:13px}
+}
+@media(max-width:760px) {
+  .layout {display:block}
+  aside {padding:10px 14px 8px;border-right:0;border-bottom:1px solid var(--line)}
+  aside>h2 {display:none}
+  nav {flex-direction:row;flex-wrap:wrap;gap:4px}
+  nav button {width:auto;padding:7px 9px;font-size:12px;gap:5px;min-height:36px}
+  nav button[aria-current="page"] {box-shadow:inset 0 -2px #286347}
+  .progress-card {display:flex;align-items:center;gap:7px;border:0;margin:5px 2px 0;padding:0;min-height:27px}
+  .progress-card h2,.progress-card strong,.progress-card small {font:inherit}
+  .progress-card progress {width:65px}
+  main {padding:17px 13px 35px}
+  .workspace {grid-template-columns:minmax(0,1fr)}
+  .source {position:static}
+  .heading {flex-wrap:wrap}
+  .top {height:55px}
+  .source-head,.editor-head {padding:15px 15px 9px}
+  .source blockquote {margin:3px 13px 9px}
+  .tabs {margin:0 12px}
+  .status-strip {gap:3px 9px}
+  .steps>button,.steps input {min-height:37px}
+  .buttons button,.slot input,.control select,.control input,.add {min-height:40px}
+}
+@media(max-width:375px) {
+  .slots {grid-template-columns:1fr}
+  .tabs button {padding:9px 6px}
+}
