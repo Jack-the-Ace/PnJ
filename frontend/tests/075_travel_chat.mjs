@@ -25,7 +25,7 @@ async function postFromScreen(page, pathname, act) {
 async function openConversation(page) {
   await link(page, '홈').click()
   await link(page, '미호와 여행 찾기').click()
-  await page.getByText('오늘은 어떤 기분이야? 편하게 이야기해 줘!', { exact: true }).waitFor()
+  await page.getByText('오늘은 어떤 기분이에요? 편하게 이야기해 주세요.', { exact: true }).waitFor()
 }
 
 async function enterMood(page, text) {
@@ -34,7 +34,7 @@ async function enterMood(page, text) {
   const { body } = await postFromScreen(page, moods, () => editor.press('Enter'))
   assert.ok(body.empathy && body.state)
   await page.getByText(body.empathy, { exact: false }).waitFor()
-  await page.getByText('여행을 떠난다면 언제부터 언제까지 가능해?', { exact: false }).waitFor()
+  await page.getByText('여행은 언제부터 언제까지 가능하세요?', { exact: false }).waitFor()
   return body.state
 }
 
@@ -56,9 +56,18 @@ async function chooseDates(page, start, end, useEnter = false) {
 async function compareCards(page, body) {
   const panel = results(page)
   await panel.waitFor()
-  const cards = panel.locator('article[data-option]')
+  const cards = panel.locator(':scope > .chat-course-grid article[data-option]')
   assert.equal(await cards.count(), body.options.length)
   assert.ok(body.options.length > 0 && body.options.length <= 3)
+  // 점수가 없는 후보는 측정값이 있는 후보 뒤에 온다. 동점을 허용하고 0점도 실제 수치로 비교한다.
+  let previousScore = Infinity
+  for (const { personalization: { score } } of body.options) {
+    assert.ok(score === null || Number.isFinite(score), '코스의 적합도는 숫자 또는 미정')
+    const current = score ?? -Infinity
+    assert.ok(previousScore >= current, '추천 코스는 서버 적합도 내림차순')
+    previousScore = current
+  }
+  assert.deepEqual(body.forecasts, [], '격리 브라우저 회귀는 외부 예보를 호출하지 않는다')
   assert.ok(body.retrieval.some(c => c.tool === 'recommendation_candidates' && !c.failure && c.count > 0))
   assert.ok(body.retrieval.some(c => c.tool === 'course_neighborhoods' && !c.failure))
   for (const [i, option] of body.options.entries()) {
@@ -66,6 +75,8 @@ async function compareCards(page, body) {
     const label = await card.innerText()
     assert.equal(option.rank, i + 1)
     assert.ok(label.includes('TOP ' + option.rank))
+    assert.equal(await card.locator('.chat-fit strong').innerText(), fitLabel(option))
+    if (option.match_reason) assert.ok(label.includes(option.match_reason))
     assert.ok(label.includes(option.concept))
     assert.ok(label.includes(option.personalization.profile_reason))
     assert.ok(label.includes(option.personalization.mood_reason))
@@ -80,7 +91,33 @@ async function compareCards(page, body) {
     }
     await card.getByRole('button', { name: 'TOP ' + option.rank + ' 코스 선택', exact: true }).waitFor()
   }
+  assert.equal(await panel.locator('.chat-shortage').count(), body.options.length < 3 ? 1 : 0)
+  assert.ok((await panel.locator('.chat-fit-note').innerText()).includes('알고리즘 점수'))
+  const seen = new Set(body.options.flatMap(course => course.stop_ids))
+  for (const [key, title] of [['related', '또 다른 선택'], ['discovery', '뜻밖의 발견']]) {
+    const extra = body[key]
+    assert.ok(Array.isArray(extra) && extra.length <= 2, title + '은 최대 두 코스')
+    const region = panel.getByRole('region', { name: title, exact: true })
+    assert.equal(await region.count(), extra.length ? 1 : 0)
+    for (const course of extra) {
+      for (const id of course.stop_ids) {
+        assert.ok(!seen.has(id), title + '에 앞서 표시한 장소 중복: ' + id)
+        seen.add(id)
+      }
+      const card = region.locator('article[data-option="' + course.option_id + '"]')
+      assert.equal(await card.locator('.chat-fit strong').innerText(), fitLabel(course))
+      assert.equal(await card.locator('.chat-rank').count(), 0)
+      if (course.match_reason) assert.ok((await card.innerText()).includes(course.match_reason))
+      const anchor = course.days.flatMap(day => day.stops).find(stop => stop.role === 'anchor')
+      await card.getByRole('button', { name: title + ' · ' + anchor.place.name_ko + ' 코스 선택' }).waitFor()
+    }
+  }
   return cards
+}
+
+function fitLabel(course) {
+  const score = course.personalization.score
+  return score == null ? '미산출' : (score * 100).toFixed(2) + '%'
 }
 
 export async function verifyTravelChat(page, { origin, run, desktop, mobile, login, logout }) {
@@ -104,6 +141,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   await capture(page, run, '19-mood-desktop')
   const mind = await enterMood(page, '오늘 많이 피곤해.')
   assert.ok(mind.emotions.includes('피로'))
+  await page.getByText('천천히 이야기 나눠도 좋아요.', { exact: false }).waitFor()
   await capture(page, run, '20-dates-desktop')
   await page.getByLabel('시작일', { exact: true }).fill('2026-12-12')
   await page.getByLabel('종료일', { exact: true }).fill('2026-12-11')
@@ -111,7 +149,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   assert.equal(await page.getByLabel('원하는 여행 스타일', { exact: true }).isVisible(), false)
   await page.getByRole('alert').filter({ hasText: '종료일' }).waitFor()
   await chooseDates(page, '2026-12-12', '2026-12-12', true)
-  await page.getByText('원하는 여행 스타일에 대해 구체적으로 말해봐!', { exact: true }).waitFor()
+  await page.getByText('어떤 여행을 하고 싶으세요? 하고 싶은 일이나 피하고 싶은 것을 말씀해 주세요.', { exact: true }).waitFor()
   const editor = page.getByLabel('원하는 여행 스타일', { exact: true })
   const styleText = '전시를 보고 싶어.'
   await editor.fill(styleText)
@@ -129,7 +167,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     await route.fulfill({ status: 503, json: { detail: '브라우저 검증용 일시 장애' } })
   }, { times: 1 })
   await editor.press('Enter')
-  const waiting = page.getByText('너에게 어울리는 여행을 찾고 있어...', { exact: true })
+  const waiting = page.getByText('잘 어울리는 여행을 찾고 있어요…', { exact: true })
   const retry = send(page, '다시 시도')
   await retry.waitFor()
   assert.equal(failedPayload.text, styleText)
@@ -142,9 +180,13 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   let pick
   const evidence = []
   function note(name, body) {
+    function summary(o) {
+      return { rank: o.rank, score: o.personalization.score, displayed: fitLabel(o), match_kind: o.match_kind,
+        match_reason: o.match_reason, concept: o.concept, days: o.days.map(d => ({ date: d.date, stops: d.stops.map(s => s.place.name_ko) })),
+        profile: o.personalization.profile_reason, mood: o.personalization.mood_reason }
+    }
     evidence.push({ name, status: body.status, message: body.message, calls: body.retrieval,
-      options: body.options.map(o => ({ rank: o.rank, concept: o.concept, days: o.days.map(d => ({ date: d.date,
-        stops: d.stops.map(s => s.place.name_ko) })), profile: o.personalization.profile_reason, mood: o.personalization.mood_reason })) })
+      options: body.options.map(summary), related: (body.related || []).map(summary), discovery: (body.discovery || []).map(summary) })
   }
   try {
     const response = responseFor(page, recommend)
@@ -176,9 +218,13 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     await capture(page, run, '23-top3-desktop')
     await page.setViewportSize(mobile)
     await capture(page, run, '24-top3-mobile')
-    const selected = await postFromScreen(page, '/api/plans', () => send(page, 'TOP 1 코스 선택').click())
-    assert.equal(selected.sent.option_id, body.options[0].option_id)
+    assert.ok(body.related.length && body.discovery.length, '전시 요청의 연관·발견 영역이 각각 표시되어야 한다')
+    const alternative = body.related[0]
+    const selected = await postFromScreen(page, '/api/plans', () => page.getByRole('region', { name: '또 다른 선택', exact: true })
+      .locator('[data-option="' + alternative.option_id + '"] button').click())
+    assert.equal(selected.sent.option_id, alternative.option_id)
     pick = selected.body
+    assert.deepEqual(pick.course.stop_ids, alternative.stop_ids)
     assert.ok(!JSON.stringify(pick.course).includes(styleText))
     await page.waitForURL('**/#plan/' + pick.id)
     for (const mode of ['P&J', 'P', 'J']) {
@@ -192,6 +238,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
       assert.deepEqual(actual.progress, pick.progress)
     }
     assert.equal(calls.length, 1)
+    evidence.push({ selection: '또 다른 선택', ids: pick.course.stop_ids, styles: ['P&J', 'P', 'J'], recommendationRequests: calls.length })
   } finally { page.off('request', watch) }
   await logout(page)
   await login(page, origin)
@@ -199,6 +246,18 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   await link(page, '저장한 여행').click()
   await page.locator('a[href="#plan/' + pick.id + '"]').click()
   await page.locator('[data-guide="J"]').first().waitFor()
+
+  const other = await page.context().browser().newContext()
+  try {
+    const headers = { Origin: origin }
+    const password = 'PnJ-browser-extra-2026'
+    const created = await other.request.post(origin + '/api/register', { headers, data: { nickname: '검증동행',
+      email: 'extra-' + Date.now() + '@example.com', password, password_confirm: password } })
+    assert.equal(created.status(), 201)
+    assert.equal((await other.request.get(origin + '/api/plans/' + pick.id)).status(), 404)
+    assert.equal((await other.request.patch(origin + '/api/plans/' + pick.id + '/style', { headers, data: { style: 'P' } })).status(), 404)
+    evidence.push({ selection: '또 다른 선택', relogin: 'J', otherMemberRead: 404, otherMemberWrite: 404 })
+  } finally { await other.close() }
 
   await openConversation(page)
   await enterMood(page, '피곤해.')
@@ -240,17 +299,86 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     assert.ok(stops.every(s => s.place.district === '관악구'))
     assert.ok(stops.some(s => s.place.activities.includes('산책')))
   }
-  assert.ok(district.body.options.some(c => c.stop_ids.includes('kto:756594')))
+  // 확충 전의 호수공원도 계속 조회되지만 산책 근거가 있는 새 공원도 TOP 3에 들 수 있다.
+  assert.ok((await get('/api/courses/places')).places.some(p => p.id === 'kto:756594' && p.district === '관악구'))
+  assert.ok(district.body.options.length > 0)
   note('관악구 산책 · 지역 안의 실제 근거', district.body)
   await send(page, '여행 스타일 수정').filter({ visible: true }).click()
   await editor.fill('관악구에서 춤을 추고 싶어. 술은 마시기 싫어.')
   const sparse = await postFromScreen(page, recommend, () => editor.press('Enter'))
-  assert.equal(sparse.body.status, 'empty')
-  assert.equal(sparse.body.options.length, 0)
+  assert.ok(['ok', 'empty'].includes(sparse.body.status))
+  if (sparse.body.options.length) {
+    await compareCards(page, sparse.body)
+    for (const course of [...sparse.body.options, ...sparse.body.related, ...sparse.body.discovery]) {
+      assert.ok(course.days.flatMap(d => d.stops).every(s => s.place.district === '관악구' && !s.place.activities.includes('음주')))
+    }
+  }
+  if (sparse.body.options.length < 3) await results(page).getByRole('button', { name: '희망 활동·지역 조정' }).waitFor()
   await results(page).getByRole('status').filter({ hasText: sparse.body.message }).waitFor()
   assert.deepEqual(sparse.sent.mood, district.sent.mood)
-  note('스타일 정정 · 관악구 춤과 음주 회피 · 적합한 후보 없음', sparse.body)
+  note('스타일 정정 · 관악구 춤과 음주 회피', sparse.body)
+  await openConversation(page)
+  await send(page, '기분 생략').click()
+  await send(page, '아직 미정').click()
+  await editor.fill('술 없이 춤추고 싶어.')
+  const sober = await postFromScreen(page, recommend, () => editor.press('Enter'))
+  await compareCards(page, sober.body)
+  assert.equal(sober.body.options.length, 3)
+  const close = sober.body.options.filter(course => course.match_kind === 'nearby')
+  assert.ok(close.length > 0 && close.every(c => c.match_reason), '직접 춤과 가까운 활동의 차이를 설명')
+  for (const course of [...sober.body.options, ...sober.body.related, ...sober.body.discovery]) {
+    assert.ok(course.days.flatMap(d => d.stops).every(s => !s.place.activities.includes('음주')))
+  }
+  await capture(page, run, '26-sober-alternative-mobile')
+  note('술 없이 춤 · 직접 참여와 근접 경험', sober.body)
+  await openConversation(page)
+  await enterMood(page, '오늘 많이 피곤해.')
+  await chooseDates(page, '2026-12-12', '2026-12-12')
+  await editor.fill(styleText)
+  const another = await postFromScreen(page, recommend, () => editor.press('Enter'))
+  await compareCards(page, another.body)
+  const surprise = another.body.discovery[0]
+  assert.ok(surprise)
+  const discovered = await postFromScreen(page, '/api/plans', () => page.getByRole('region', { name: '뜻밖의 발견', exact: true })
+    .locator('[data-option="' + surprise.option_id + '"] button').click())
+  assert.equal(discovered.sent.option_id, surprise.option_id)
+  assert.deepEqual(discovered.body.course.stop_ids, surprise.stop_ids)
+  await page.waitForURL('**/#plan/' + discovered.body.id)
+  for (const mode of ['P&J', 'P', 'J']) {
+    if (mode !== 'P&J') await send(page, mode).click()
+    await page.locator('[data-guide="' + mode + '"]').first().waitFor()
+    const current = await get('/api/plans/' + discovered.body.id)
+    assert.equal(current.style, mode)
+    assert.deepEqual(current.course, discovered.body.course)
+    assert.equal(current.version, discovered.body.version)
+  }
+  evidence.push({ selection: '뜻밖의 발견', ids: surprise.stop_ids, styles: ['P&J', 'P', 'J'] })
+  await openConversation(page)
+  await enterMood(page, '설레.')
+  await chooseDates(page, '2026-12-11', '2026-12-12')
+  await editor.fill('술을 마시며 춤추고 사람들과 어울리고 싶어.')
+  const night = await postFromScreen(page, recommend, () => editor.press('Enter'))
+  await compareCards(page, night.body)
+  for (const option of night.body.options) {
+    assert.equal(option.days.filter(day => day.free_day).length, 1)
+    const core = option.days.flatMap(day => day.stops).find(stop => stop.role === 'anchor')
+    assert.ok(['자유 댄스', '음주'].every(activity => core.place.activities.includes(activity)))
+  }
+  note('음주·춤·교류 · 밤 문화 방문과 자유 일정', night.body)
+  const nightPick = await postFromScreen(page, '/api/plans', () => send(page, 'TOP 1 코스 선택').click())
+  await page.waitForURL('**/#plan/' + nightPick.body.id)
+  for (const mode of ['P&J', 'P', 'J']) {
+    if (mode !== 'P&J') await send(page, mode).click()
+    await page.locator('[data-guide="' + mode + '"]').first().waitFor()
+    await page.getByText('자유 일정 · 정해 둔 방문 장소가 없어요.').waitFor()
+  }
   assert.deepEqual((await get('/api/me')).latest, me.latest)
+  await page.setViewportSize(mobile)
+  await openConversation(page)
+  const bilingual = await enterMood(page, "I'm tired but I want to dance.")
+  assert.ok(bilingual.emotions.includes('피로') && bilingual.desired.includes('춤'))
+  await page.getByText("dancing still appeals to you", { exact: false }).waitFor()
+  await capture(page, run, '27-empathy-mobile-en')
   assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length))
   await writeFile(path.join(run, 'travel-chat-browser.json'), JSON.stringify(evidence, null, 2), 'utf8')
   await link(page, '홈').click()

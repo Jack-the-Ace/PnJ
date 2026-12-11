@@ -43,17 +43,31 @@ def write_json(path, data):
         pending.unlink(missing_ok=True)
 
 
-def configured_key():
-    """지정한 키 하나만 읽는다. 출력·원천 캐시·오류 기록에는 값을 쓰지 않는다."""
-    if value := os.environ.get("KOREA_TOUR_KEY"):
-        return unquote(value.strip())
+def server_setting(name):
+    """서버 환경을 우선하고 값이 지정되지 않았으면 프로젝트 .env의 해당 설정을 읽는다."""
+    value = os.environ.get(name)
     path = ROOT / ".env"
-    if path.exists():
-        for line in path.read_text(encoding="utf-8-sig").splitlines():
-            name, sep, raw = line.partition("=")
-            if sep and name.strip() == "KOREA_TOUR_KEY":
-                return unquote(raw.strip().strip("\"'"))
-    return None
+    if value is None and path.is_file():
+        try:
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeError):
+            return None
+        for line in lines:
+            field, sep, raw = line.partition("=")
+            if sep and field.strip() == name:
+                value = raw.strip().strip("\"'")
+                break
+    if not value or not value.strip():
+        return None
+    return value.strip()
+
+
+def configured_key(name="KOREA_TOUR_KEY"):
+    """공공데이터포털에서 복사한 인코딩 서비스키만 URL 조립 전에 한 번 복원한다."""
+    value = server_setting(name)
+    if value and name in {"KOREA_TOUR_KEY", "KMA_WEATHER_KEY"}:
+        return unquote(value)
+    return value
 
 
 def download(url):

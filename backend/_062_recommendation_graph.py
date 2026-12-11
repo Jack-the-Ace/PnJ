@@ -17,6 +17,7 @@ from . import _053_tourism_mcp as catalog
 from . import _054_tourism_graph as tourism
 from . import _060_semantic_search as embedding
 from . import _061_personalization as ranking
+from . import _081_experience_intent as experience
 from ._015_intent import MindState, analyze
 
 
@@ -41,6 +42,9 @@ class RecommendationState(TypedDict, total=False):
     named_places: dict
     candidate_limit: int
     earlier_turn: dict
+    experience_intent: dict
+    core_activities: list[str]
+    expanded: bool
 
 
 # 015의 감정 계약은 그대로 두고, 관광 원천이 뒷받침하는 활동 어휘만 보충한다.
@@ -50,6 +54,9 @@ ACTIVITY_HINTS = {
     "역사": r"역사|\bhistor(?:y|ic|ical)\b", "전통문화": r"전통문화|전통\s*문화|\btraditional culture\b",
     "자연": r"자연|\bnature\b", "시장": r"시장|\bmarkets?\b",
     "야경": r"야경|\bnight views?\b", "K-POP": r"케이팝|k[ -]?pop",
+    "스포츠": r"스포츠|체육\s*활동|\b(?:play|try) sports\b",
+    "캠핑": r"캠핑|야영|\bcamping\b", "전망": r"전망을?\s*(?:보고|감상)|전망대|\bobservation deck\b",
+    "자전거": r"자전거(?:를)?\s*(?:타고\s*싶|타기|타자|즐기)|\bgo cycling\b",
     "휴식": r"숨(?:을)?\s*돌리|머리(?:를)?\s*식히|\bunwind\b|\btake a breather\b",
 }
 ASPECTS = {
@@ -165,13 +172,41 @@ def prepare_request(state):
             elif replacement and any(re.search(pattern, before, re.I) for pattern in ACTIVITY_HINTS.values()):
                 mind = analyze(replacement, mind).state
     earlier_turn = state.get("earlier_turn", {})
+    latest = experience.extract_experience(request.text)
+    replacing = bool(latest.primary and re.search(r"말고|대신|정정|바꿔|instead", request.text, re.I))
+    intent = experience.merge_experience(earlier_turn.get("experience"), latest, replacing=replacing)
+    # 일반 춤과 음주의 부정 범위는 기존 015도 확인한다. 공연 관람의 '춤'을 직접 추는 희망으로 더하지 않는다.
+    for label in {"춤", "음주", "클럽"} & set(mind.avoided):
+        if label in intent.primary:
+            intent.primary.remove(label)
+        if label not in intent.avoided:
+            intent.avoided.append(label)
+    core = experience.core_evidence(intent)
+    if latest.required:
+        # '술은 꼭 마시고 춤추고 싶어'에서 '꼭'을 016이 두 명사 모두에 적용한 경우,
+        # 관광 해석에서는 바로 붙은 요구만 필수로 남기고 춤은 희망으로 처리한다.
+        local_wishes = set(latest.primary + latest.preferred)
+        mind = mind.model_copy(update={"required": [v for v in mind.required if v not in local_wishes]})
+    # 016의 일반 활동과 관광 자료의 세부 활동을 정리해 같은 '사교'에 점수를 두 번 주지 않는다.
+    if "교류 프로그램" in intent.primary + intent.preferred + intent.required + intent.avoided:
+        wanted = [label for label in wanted if label != "사교"]
+    if intent.preferred or intent.avoided:
+        # '가능하면 술도'는 없으면 탈락하는 주활동이 아니다. 세부 해석과 중복된 기존 희망을 정리한다.
+        secondary = set(intent.preferred + intent.avoided)
+        mind = mind.model_copy(update={"desired": [v for v in mind.desired if v not in secondary]})
+        wanted = [v for v in wanted if v not in secondary]
+    # 동행자의 입장 자격은 지역 관광 검색 태그가 아니다. 회원 요청 안에서 필수 조건만 검사한다.
+    wanted.extend(v for v in intent.primary + intent.required if v != "미성년 입장")
+    avoided.extend(intent.avoided)
+    soft.extend("사교" if label == "교류 프로그램" and set(core) & {"클럽", "자유 댄스"} else label
+                for label in intent.preferred)
     energy = earlier_turn.get("energetic", False) or any(
         positive_mention(clause, m) for clause in clauses for m in ENERGY.finditer(clause))
     extras = ["활기"] if energy else []
     # 기분만 쓴 경우와 희망을 해석하지 못한 경우를 구분한다. 낯선 활동을 일반 탐색으로 바꾸지 않는다.
     has_unresolved_wish = rules.WANT.search(request.text) and not (wanted or mind.desired or mind.preferences)
     browse = re.fullmatch(r"(?:그냥\s*)?어디든(?:지)?(?:\s*가고\s*싶[어다]요?)?[.!\s]*", request.text)
-    recognized = bool(browse or UNDECIDED.fullmatch(request.text.strip()) or
+    recognized = bool(browse or intent.required or UNDECIDED.fullmatch(request.text.strip()) or
                       (not has_unresolved_wish and (mind.emotions or extras)) or not request.text.strip())
     parsed = tourism.classify_filters(
         {"request": request, "mind": mind}, activities_hint=wanted, avoided_hint=avoided,
@@ -202,6 +237,11 @@ def prepare_request(state):
     if not request.date and not tourism.ISO_DAY.search(request.text) and not relative:
         filters = filters.model_copy(update={"day": None})
     required = [label for label in filters.required if label not in optional + avoided]
+    required.extend(intent.required)
+    # '춤만', '전시만'은 그 활동을 직접 할 수 있어야 한다. 일반 희망은 가까운 대안 탐색에 열어 둔다.
+    for tag in filters.activities:
+        if re.search(re.escape(tag) + r"(?:에서|으로)?만(?:을|은|\s|$)", request.text):
+            required.append(tag)
     for label, pattern in (("실내", r"실내에서|indoors? only"), ("야외", r"야외에서|outdoors? only")):
         if re.search(pattern, request.text, re.I) and label not in filters.avoided + optional and label not in required:
             required.append(label)
@@ -217,7 +257,8 @@ def prepare_request(state):
             else:
                 soft.append(label)
         # 알 수 없는 필수 조건만 있는 절은 일반 여행 요청으로 삼키지 않는다.
-        if (not matched_facility and not optional and re.search(r"필수|반드시|\bmust\b|\brequired\b", clause)
+        if (not matched_facility and not optional and not experience.MINOR_ADMISSION.search(clause)
+                and re.search(r"필수|반드시|\bmust\b|\brequired\b", clause)
                 and not rules.mentions(clause, {**rules.ACTIVITIES, **rules.CONDITIONS})
                 and not any(label in clause for label in required + wanted) and not rules.MONEY.search(clause)):
             required.append("추가 필수 조건")
@@ -232,6 +273,7 @@ def prepare_request(state):
     # 활동 명칭을 점수에 두 번 더하지 않는다. 독립적인 관심 주제가 있을 때만 코사인 점수를 더한다.
     query = " · ".join(dict.fromkeys(aspects or tags or filters.terms))
     return {"mind": mind, "filters": filters, "public_filter": public_filter, "extras": extras, "soft_conditions": soft,
+            "experience_intent": intent.model_dump(), "core_activities": core,
             "scope": "tagged" if tags else "full", "semantic_query": query, "independent": bool(aspects),
             "calls": [], "places": [], "failure": None, "semantic_status": "unused"}
 
@@ -275,7 +317,9 @@ async def rank_results(state):
         mind = mind.model_copy(update={"preferences": list(dict.fromkeys([*mind.preferences, *state["soft_conditions"]]))})
     result = ranking.rank_candidates(places, mind, state["filters"], state["profile"], similarities,
                                      mode=state["mode"], context_emotions=state["extras"],
-                                     independent_semantic=state["independent"], candidate_limit=state.get("candidate_limit", 3))
+                                     core_activities=state.get("core_activities", []),
+                                     independent_semantic=state["independent"], candidate_limit=state.get("candidate_limit", 3),
+                                     expanded=state.get("expanded", False))
     if not places and state["scope"] == "full" and state["public_filter"].district and not state.get("named_places"):
         kind_label = {"event": "행사", "place": "장소", None: "관광 후보"}[state["public_filter"].kind]
         result["message"] = f"현재 자료에 {state['public_filter'].district}의 {kind_label}가 아직 없어요."
@@ -288,7 +332,7 @@ def next_lookup(state):
     if state["failure"] in {"connection", "invalid_result"} and same_scope < 2:
         return "retry"
     if (not state["failure"] and not state["filters"].unknown_query and state["scope"] == "tagged"
-            and state["ranked"]["eligible_count"] < state.get("candidate_limit", 3)):
+            and (state.get("expanded") or state["ranked"]["eligible_count"] < state.get("candidate_limit", 3))):
         return "expand"
     return "finish"
 
@@ -313,13 +357,14 @@ builder.add_edge("expand_lookup", "fetch_candidates")
 GRAPH = builder.compile()
 
 
-async def recommendation_state(request, profile, mode="combined", named_places=None, *, candidate_limit=3, earlier_turn=None):
+async def recommendation_state(request, profile, mode="combined", named_places=None, *, candidate_limit=3,
+                               earlier_turn=None, expanded=False):
     """062 결과와 검사 조건을 같은 실행에서 얻어 9차 주변 장소에 동일한 제약을 적용한다."""
-    if not 1 <= candidate_limit <= 9:
-        raise ValueError("핵심 후보 수는 1~9곳이어야 합니다.")
+    if candidate_limit < 1 or (not expanded and candidate_limit > 9):
+        raise ValueError("핵심 후보 수의 범위를 확인해 주세요.")
     with tracing_context(enabled=False):
         state = await GRAPH.ainvoke({"request": request, "profile": profile, "mode": mode, "named_places": named_places or {},
-                                     "candidate_limit": candidate_limit, "earlier_turn": earlier_turn or {}},
+                                     "candidate_limit": candidate_limit, "earlier_turn": earlier_turn or {}, "expanded": expanded},
                                     config={"recursion_limit": 16})
     result = state["ranked"]
     if state["failure"] and state.get("earlier", {}).get("recommendations"):
@@ -332,5 +377,6 @@ async def run_recommendations(request, profile, mode="combined"):
     state = await recommendation_state(request, profile, mode)
     result = state["ranked"]
     return {**result, "status": "ok" if result["recommendations"] else ("unavailable" if state["failure"] else "empty"),
+            "experience_intent": state["experience_intent"], "core_activities": state["core_activities"],
             "mind": state["mind"].model_dump(), "profile_used": bool(profile) and mode != "current",
             "retrieval": state["calls"], "failure": state["failure"], "semantic_status": state["semantic_status"]}

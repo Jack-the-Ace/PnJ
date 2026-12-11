@@ -8,6 +8,8 @@
 import os
 import re
 import sys
+from contextlib import AsyncExitStack, asynccontextmanager
+from contextvars import ContextVar
 from datetime import date as Date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -212,12 +214,47 @@ def tourism_transport():
                           cwd=str(script.parent), env=env, keep_alive=False)
 
 
+_request_session = ContextVar("tourism_request_session", default=None)
+
+
+@asynccontextmanager
+async def course_lookup_session():
+    """[추가 개념] 한 여행 요청의 그래프 노드들이 같은 stdio 서버를 쓰고 요청 종료 시 함께 닫는다.
+
+    ContextVar는 동시 회원 요청의 연결을 나누며 회원 정보는 담지 않는다. 첫 실제 조회 때만 서버를 띄운다.
+    """
+    async with AsyncExitStack() as cleanup:
+        token = _request_session.set({"cleanup": cleanup, "client": None})
+        try:
+            yield
+        finally:
+            _request_session.reset(token)
+
+
+@asynccontextmanager
+async def lookup_client():
+    scope = _request_session.get()
+    if scope is None:
+        async with Client(tourism_transport(), timeout=15, init_timeout=20) as client:
+            yield client
+        return
+    if scope["client"] is None:
+        client = Client(tourism_transport(), timeout=15, init_timeout=20)
+        scope["client"] = await scope["cleanup"].enter_async_context(client)
+    try:
+        yield scope["client"]
+    except Exception:
+        # 다음 재시도는 새 연결에서 한다. 이전 연결 정리는 이 요청의 AsyncExitStack이 맡는다.
+        scope["client"] = None
+        raise
+
+
 async def request_mcp(state, tool_name):
     """수업의 list_tools → 스키마 → call_tool → 구조화 결과 순서. 장애 메시지는 비밀이나 원문을 노출하지 않는다."""
     updates = {"attempts": state["attempts"] + 1, "tool": tool_name, "payload": {}, "failure": None}
     stage = "connection"
     try:
-        async with Client(tourism_transport(), timeout=15, init_timeout=20) as client:
+        async with lookup_client() as client:
             tools = await client.list_tools()
             tool = next((item for item in tools if item.name == tool_name), None)
             if tool is None:

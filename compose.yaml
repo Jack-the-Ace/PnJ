@@ -9,6 +9,8 @@ services:
       PNJ_DB_PATH: /app/data/pnj.sqlite3
       PNJ_ORIGINS: "${PNJ_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}"
       PNJ_COOKIE_SECURE: "${PNJ_COOKIE_SECURE:-false}"
+      KMA_WEATHER_KEY: "${KMA_WEATHER_KEY:-}"
+      PNJ_WEATHER_ENABLED: "${PNJ_WEATHER_ENABLED:-1}"
     volumes:
       - member_data:/app/data
 volumes:

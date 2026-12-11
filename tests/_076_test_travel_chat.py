@@ -79,10 +79,44 @@ def test_no_wish_and_meals():
 
 
 def test_day_specific_wishes_are_not_silently_reassigned():
-    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date="2026-12-17",end_date="2026-12-18",
-                        text="첫날은 춤추고 둘째 날은 전시를 보고 싶어"),None))
-    assert result["status"] == "clarify" and not result["retrieval"] and not result["options"]
-    assert "하루씩" in result["message"]
+    result = chat.merge_turns({"turn": chat.StyleTurn(start_date="2026-12-17",end_date="2026-12-18",
+                        text="첫날은 춤추고 둘째 날은 전시를 보고 싶어")})
+    assert result["status"] == "ready"
+    assert [s["mind"]["desired"] for s in result["segments"]] == [["춤"], ["전시"]]
+    outside = chat.merge_turns({"turn":chat.StyleTurn(text="둘째 날은 춤추고 싶어")})
+    assert outside["status"] == "clarify"
+
+
+def test_unscoped_mixed_wishes_share_constraints_without_making_every_day_a_club():
+    mood = chat.mood_turn("피곤해. 계단은 피해줘.")["state"]
+    turn = chat.StyleTurn(mood=mood, start_date="2026-12-17", end_date="2026-12-19",
+                          text="클럽에서 춤추고 싶어. 그리고 박물관에서 전시도 보고 싶어. "
+                               "용산구에서 여행할 거야. 미성년자도 입장 가능해야 해. 전체 예산은 3만원 이하.")
+    result = chat.merge_turns({"turn": turn})
+    assert result["status"] == "ready" and result["budget"] == 30000
+    club, museum, free = result["segments"]
+    assert free is None
+    for segment in (club, museum):
+        ranked = chat.ranking.prepare_request({
+            "request": chat.courses.CourseRequest(text=segment["text"], previous=segment["previous"]),
+            "earlier_turn": segment["earlier_turn"],
+        })
+        assert ranked["filters"].district == "용산구" and "미성년 입장" in ranked["filters"].required
+        assert "계단" in ranked["filters"].avoided and "피로" in ranked["mind"].emotions
+        assert segment["budget"] == 30000
+        if segment is club:
+            assert "클럽" in ranked["core_activities"] and "전시" not in ranked["mind"].desired
+        else:
+            assert not ranked["core_activities"] and "전시" in ranked["mind"].desired
+    for text in ("술을 마시며 춤추고 사람들과 어울리고 싶어.", "술을 마시고 싶어. 그리고 춤추고 싶어."):
+        combined = chat.merge_turns({"turn": turn.model_copy(update={"text": text})})
+        assert combined["flexible"] and "segments" not in combined
+    for text in ("클럽에서 춤추고 싶어. 같은 날 박물관에서 전시도 보고 싶어.",
+                 "클럽에서 춤추고 싶어. 스카이다이빙도 하고 싶어.",
+                 "클럽에서 춤추고 싶어. 박물관에서 전시도 보고 싶어. 스카이다이빙도 하고 싶어."):
+        assert chat.merge_turns({"turn": turn.model_copy(update={"text": text})})["status"] == "clarify"
+    repeated = chat.merge_turns({"turn": turn.model_copy(update={"text": "매일 " + turn.text})})
+    assert not repeated["flexible"] and "segments" not in repeated
 
 
 def part(ident, day, score, price=1000):
@@ -107,6 +141,88 @@ def test_select_only_complete_distinct_courses_within_total_budget():
     assert not chat.select_trips({"daily":[[first[0]],[second[0]]],"budget":None})["options"]
 
 
+def test_trip_budget_at_end_applies_to_all_days_and_total():
+    dates = ["2026-12-17", "2026-12-18"]
+    request = chat.StyleTurn(start_date=dates[0], end_date=dates[1],
+                             text="첫날은 춤추고 둘째 날은 전시를 보고 싶어. 전체 예산은 3만원 이하")
+    state = chat.merge_turns({"turn": request})
+    assert state["budget"] == 30000 and [s["budget"] for s in state["segments"]] == [30000, 30000]
+    state["daily"] = [[part("A", dates[0], .8, 20000)], [part("B", dates[1], .8, 15000)]]
+    assert not chat.select_trips(state)["options"]
+    state["daily"][1] = [part("B", dates[1], .8, 10000)]
+    assert chat.select_trips(state)["options"][0]["cost"]["known_won"] == 30000
+    local = chat.merge_turns({"turn":request.model_copy(update={"text":"첫날은 춤추고 둘째 날은 예산 3만원 이하로 전시를 보고 싶어"})})
+    assert local["budget"] is None and [s["budget"] for s in local["segments"]] == [None,30000]
+
+
+def test_all_course_ranks_follow_fit_and_missing_days_have_no_score_penalty():
+    first = [part("A", "2026-12-12", .90), part("B", "2026-12-12", .89), part("C", "2026-12-12", .88)]
+    first[2]["personalization"]["priority"] = [0, 0, -3]
+    unknown = part("X", "2026-12-13", 0)
+    unknown["personalization"]["score"] = None
+    chosen = chat.select_trips({"daily": [first, [unknown]], "budget": None})["options"]
+    assert [p["stop_ids"][0] for p in chosen] == ["A", "B", "C"]
+    assert [p["personalization"]["score"] for p in chosen] == [.90, .89, .88]
+
+
+def test_latest_frequency_and_free_day_keep_requested_period():
+    dates = ["2026-12-17", "2026-12-18"]
+    mood = chat.mood_turn("매일 전시를 보고 싶어")["state"]
+    request = chat.StyleTurn(start_date=dates[0], end_date=dates[1], mood=mood, text="매일 말고 한 번만")
+    state = chat.merge_turns({"turn": request})
+    assert state["flexible"] and state["mind"]["desired"] == ["전시"]
+    assert not chat.merge_turns({"turn": request.model_copy(update={"text":"한 번만 말고 매일"})})["flexible"]
+    state["daily"] = [[], [part("B", dates[1], .8)]]
+    choice = chat.select_trips(state)["options"][0]
+    assert choice["stop_ids"] == ["B"] and [day["date"] for day in choice["days"]] == dates
+    assert choice["days"][0]["free_day"] and not choice["days"][0]["stops"]
+
+
+def test_extra_trips_preserve_budget_period_and_keep_all_stops_separate():
+    dates = ["2026-12-11", "2026-12-12"]
+    main = [part(x, dates[0], .95) for x in "ABC"]
+    other = {**part("D", dates[0], .56), "match_kind": "nearby", "match_reason": "음악을 들을 수 있어요."}
+    discover = {**part("E", dates[0], .4), "match_kind": "discovery", "match_reason": "예술 관심을 반영했어요."}
+    expensive = {**part("F", dates[0], 1, 30000), "match_kind": "discovery"}
+    state = {"daily": [main[::-1], [None]], "dates": dates, "budget": 10000,
+             "daily_extras": [{"related": [main[0], other], "discovery": [other, discover, expensive]}, {}]}
+    result = chat.select_trips(state)
+    assert [c["stop_ids"] for c in result["options"]] == [["A"], ["B"], ["C"]]
+    assert [(name, c["stop_ids"], c["days"][1]["free_day"]) for name in ("related","discovery")
+            for c in result[name]] == [("related", ["D"], True), ("discovery", ["E"], True)]
+
+
+def test_similarity_only_fills_missing_trips_and_keeps_its_real_score():
+    day = "2026-12-15"
+    direct = [part(key, day, score) for key, score in (("A", .9), ("B", .7), ("C", .6))]
+    adjacent = {**part("D", day, .8), "match_kind": "nearby"}
+    result = chat.select_trips({"budget": None, "daily": [[adjacent, *direct]]})
+    assert [c["stop_ids"] for c in result["options"]] == [["A"], ["B"], ["C"]]
+    result = chat.select_trips({"budget": None, "daily": [[adjacent, *direct[:2]]]})
+    assert [c["stop_ids"] for c in result["options"]] == [["A"], ["D"], ["B"]]
+    assert [c["personalization"]["score"] for c in result["options"]] == [.9, .8, .7]
+
+
+def test_budget_shortage_searches_beyond_first_nine_anchors_and_past_dates_stop(monkeypatch):
+    calls = []
+    async def daily(request, profile, *, candidate_limit, **kwargs):
+        calls.append(candidate_limit)
+        places = [part(f"{request.date}_{i}", request.date, .90, 9000) for i in range(9)]
+        if candidate_limit > 9:
+            places += [part(f"{request.date}_9", request.date, .7, 1000)]
+        return {"status": "ok", "options": places, "retrieval": [],
+                "remaining_by_kind": {"direct": int(candidate_limit == 9)}, "remaining_best_fit": {"direct": .7}}
+    monkeypatch.setattr(chat.courses, "propose", daily)
+    monkeypatch.setenv("PNJ_WEATHER_ENABLED", "0")
+    future = (datetime.now(chat.KST).date() + timedelta(days=10))
+    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date=future.isoformat(), end_date=(future+timedelta(days=1)).isoformat(),
+                                                       text="매일 전시를 보고 싶어. 전체 예산은 1만원 이하."), {}))
+    assert calls == [9, 9, 10, 10] and len(result["options"]) == 3
+    assert all(course["cost"]["known_won"] <= 10000 for course in result["options"])
+    past = asyncio.run(chat.recommend(chat.StyleTurn(start_date="2000-01-01", end_date="2000-01-01"), {}))
+    assert past["status"] == "unsupported" and len(calls) == 4
+
+
 def test_unsupported_and_failed_mcp_never_return_partial_trip(monkeypatch):
     calls=[]
     async def daily(request, profile, **kwargs):
@@ -128,7 +244,8 @@ def test_conversation_server_ownership_and_raw_boundaries(tmp_path,monkeypatch):
     received=[]
     async def daily(request, profile, **kwargs):
         received.append((request.text,profile))
-        return {"status":"ok","options":[part("demo",request.date,.5)],"retrieval":[]}
+        extra = {**part("extra", request.date, .2), "match_kind": "discovery"}
+        return {"status":"ok","options":[part("demo",request.date,.5)],"discovery":[extra],"retrieval":[]}
     monkeypatch.setattr(chat.courses,"propose",daily)
     origin = {"Origin":"http://localhost:5173"}
     with TestClient(app,headers=origin) as member, TestClient(app,headers=origin) as stranger:
@@ -148,6 +265,9 @@ def test_conversation_server_ownership_and_raw_boundaries(tmp_path,monkeypatch):
         assert len(received)==1 and received[0][1] is None and secret not in json.dumps(r,ensure_ascii=False)
         choice={"option_id":r["options"][0]["option_id"],"style":"P&J"}
         assert stranger.post("/api/plans",json=choice).status_code==404
+        addition = {"option_id": r["discovery"][0]["option_id"], "style": "P"}
+        assert stranger.post("/api/plans", json=addition).status_code == 404
+        assert member.post("/api/plans", json=addition).json()["course"]["stop_ids"] == ["extra"]
         plan=member.post("/api/plans",json=choice).json()
         assert member.patch("/api/plans/"+plan["id"]+"/style",json={"style":"J"}).json()["course"]==plan["course"]
         with database() as conn:

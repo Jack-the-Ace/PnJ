@@ -57,6 +57,56 @@ def test_previous_multiday_and_replacement():
     assert courses.trip_span("12월 12일 여행") is None
 
 
+def test_expanded_course_checks_admission_and_avoidance_at_every_stop():
+    public = ROWS[MUSEUM]
+    member = public.model_copy(update={"reservation": "이용 자격 확인 필요"})
+    ctx = ([], [], ["음주"], [])
+    assert not schedule.neighbor_allowed(member, {}, ([], [], [], []), catalog.SearchFilter(),
+                                         None, False, strict=True)
+    assert not schedule.neighbor_allowed(public, {}, ctx, catalog.SearchFilter(),
+                                         None, True, strict=True)
+    sober = public.model_copy(update={"activities": ["음주 없는 활동"], "activity_basis": "격리 예시"})
+    assert schedule.neighbor_allowed(sober, {}, ctx, catalog.SearchFilter(), None, True, strict=True)
+
+
+def test_daily_pools_keep_direct_slots_and_resume_after_schedule_rejection():
+    def anchor(ident, kind):
+        return {"place": {"id": ident}, "match_kind": kind, "discovery_basis": "활동성 응답"}
+    high_near = anchor("높은 근접", "nearby")
+    first_direct = anchor("첫 직접", "direct")
+    next_direct = anchor("다음 직접", "direct")
+    surprise = anchor("발견", "discovery")
+    state = {"ranking": {"ranked": {"recommendations": [high_near, first_direct, next_direct],
+                                    "discovery": [surprise]}}, "daily_segment": True,
+             "candidate_limit": 1, "proposals": [], "discovery": [], "checked_ids": []}
+    batch = courses.pending_anchors(state)
+    assert [r["place"]["id"] for r in batch] == ["첫 직접", "높은 근접"]
+    # 첫 직접 후보가 약속·휴무에 걸렸다면 다음 직접 후보를 먼저 검사한다.
+    state.update(checked_ids=["첫 직접", "높은 근접"], proposals=[high_near])
+    assert courses.pending_anchors(state) == [next_direct]
+    state["checked_ids"].append("다음 직접")
+    state["proposals"].append(next_direct)
+    assert [r["place"]["id"] for r in courses.pending_anchors(state)] == ["발견"]
+
+
+def test_extra_lookup_failure_keeps_completed_main_courses(monkeypatch):
+    async def unavailable(state, ids):
+        return {"calls": [{"tool": "course_neighborhoods", "failure": "connection"}],
+                "areas": {}, "status": "unavailable", "message": "조회 실패"}
+    monkeypatch.setattr(courses, "neighborhood_batch", unavailable)
+    complete, _ = example()
+    complete.update(match_kind="direct", personalization={"score": .7, "priority": [0, 0, -1]})
+    discovery = {"place": {"id": "발견"}, "match_kind": "discovery", "discovery_basis": "성향 근거"}
+    state = {"daily_segment": True, "ranking": {"ranked": {"recommendations": [], "discovery": [discovery]}},
+             "calls": [], "settings": {"fixed_place_id": None, "requested_stop_ids": []},
+             "proposals": [complete], "discovery": [], "rejected": []}
+    partial = asyncio.run(courses.fetch_neighbors(state))
+    assert partial["lookup_stopped"] and not partial["batch"]
+    result = courses.check_courses({**state, **partial})
+    assert result["status"] == "ok" and result["proposals"] == [complete]
+    assert "조회하지 못해" in result["message"]
+
+
 def test_fatigue_does_not_name_unrequested_dance():
     mind = MindState(emotions=["피로"])
     p = ROWS["kto-guide:8b6e4076"]
@@ -106,6 +156,42 @@ def test_unknown_time_and_free_time_are_separate():
     assert day["legs"][0]["status"] == "unknown" and day["legs"][0]["max_minutes"] is None
     assert day["stops"][1]["arrival"]["earliest"] is None and day["elapsed_max_minutes"] is None
     assert day["free_minutes"] > 0 and day["buffer_minutes"] > 0
+
+
+def test_published_club_hours_span_business_and_calendar_days():
+    club = ROWS["seoul-guide:nb2"]
+    def visit(day, clock):
+        return schedule.travel_day([club], club, {"date":day, "start_time":clock, "origin_id":club.id},
+                                   {"places":{}, "legs":[]}, {club.id:club})
+    friday, problem = visit("2026-12-11", "23:50")
+    assert not problem and friday["stops"][0]["departure"]["earliest"].startswith("다음 날")
+    saturday, problem = visit("2026-12-12", "01:00")
+    assert not problem and saturday["stops"][0]["arrival"]["earliest"] == "01:00"
+    assert "전날" in saturday["stops"][0]["hours"]
+    for fixed in ({}, {"fixed_place_id": club.id, "fixed_time": "01:00"}):
+        undated, problem = schedule.travel_day([club], club, {"start_time": "01:00", "origin_id": club.id, **fixed},
+                                              {"places": {}, "legs": []}, {club.id: club})
+        assert not problem and undated["date"] is None
+        stop = undated["stops"][0]
+        assert stop["arrival"]["earliest"] == "01:00" and stop["arrival"]["offset_min"] == 0
+        assert any("방문일을 확인" in check for check in stop["checks"])
+
+
+def test_published_event_last_join_does_not_imply_program_end():
+    event = ROWS["seoul-guide:pubcrawl-2469419"]
+    # 입장 시간 계산은 행사 종료 후에도 같은 날짜 조건에서 재현하도록 계산 함수로 분리한다.
+    from unittest.mock import patch
+    def visit(clock):
+        with patch.object(schedule, "calendar_conflict", return_value=False):
+            return schedule.travel_day([event], event, {"date":event.event_start, "start_time":clock,
+                    "origin_id":event.id}, {"places":{}, "legs":[]}, {event.id:event})
+    late, reason = visit("21:41")
+    assert late is None and "집결" in reason
+    joined, reason = visit("20:00")
+    stop = joined["stops"][0]
+    assert not reason and stop["arrival"]["earliest"] == "20:30"
+    assert stop["stay"]["status"] == "unknown" and stop["departure"]["earliest"] is None
+    assert joined["elapsed_max_minutes"] is None
 
 
 def test_neighborhood_validates_public_results_and_stops(monkeypatch):

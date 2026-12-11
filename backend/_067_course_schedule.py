@@ -10,7 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from ._053_tourism_mcp import Place, separation_km
-from ._061_personalization import calendar_conflict, evidence, features, geographic_match, request_context, site_text
+from ._061_personalization import (ADMISSION_QUALIFICATION, calendar_conflict, evidence, features,
+                                   geographic_match, request_context, site_text)
 
 
 FREE_MINUTES = 15
@@ -94,17 +95,30 @@ def fee_for(place, detail):
     return None, detail.get("fee_basis") or place.cost
 
 
-def dated_windows(place, detail, day):
+def dated_windows(place, detail, day, arrival=None):
     """요일·계절·발권 마감을 구조화한 경우만 계산하며 임시 휴관은 별도 안내로 남긴다."""
-    windows = detail.get("opening_windows", [])
-    if windows and day:
-        return [w for w in windows if day.weekday() in w["weekdays"] and day.month in w["months"]]
+    windows = detail.get("opening_windows", []) or [w.model_dump() for w in place.opening_windows]
     if windows:
-        # 날짜가 없을 때 모든 정규 구간에서 불가능한 시각은 걸러 낼 수 있다. 실제 개방일은 별도 확인한다.
-        return list({(w["open"], w["close"], w.get("last_entry")): w for w in windows}.values())
+        if day:
+            selected = [w for w in windows if day.weekday() in w["weekdays"] and day.month in w["months"]]
+            yesterday = day - timedelta(days=1) if day > date.min else None
+            prior = [w for w in windows if yesterday and yesterday.weekday() in w["weekdays"]
+                     and yesterday.month in w["months"]]
+        else:
+            # 여행일 미정이면 모든 정규 영업일이 후보이며, 날짜를 정할 때 운영 여부를 다시 확인한다.
+            selected = list({(w["open"], w["close"], w.get("last_entry")): w for w in windows}.values())
+            prior = selected.copy()
+        # 예를 들어 01시 입장은 전날부터 영업 중인 플로어일 수 있으므로 저녁 개장까지 기다리지 않는다.
+        if arrival is not None:
+            selected.extend({**w, "previous_evening": True} for w in prior
+                            if minutes(w["open"]) > minutes(w["close"]) > arrival)
+        return selected
     match = re.fullmatch(r"(\d{1,2}:\d{2})\s*[~–-]\s*(\d{1,2}:\d{2})", (place.hours or "").strip())
-    if match and minutes(match[1]) < minutes(match[2]):
-        return [{"open": match[1], "close": match[2]}]
+    if match and minutes(match[1]) != minutes(match[2]):
+        window = {"open": match[1], "close": match[2]}
+        if arrival is not None and minutes(match[1]) > minutes(match[2]) > arrival and not place.closed:
+            return [{**window, "previous_evening": True}, window]
+        return [window]
     return []
 
 
@@ -133,13 +147,18 @@ def make_stop(place, role, detail, fixed_time):
         checks.append(detail["hours_caveat"])
     if place.reservation:
         checks.append(place.reservation)
+    # 공식 좌표가 있으면 키를 보내지 않는 카카오맵 위치 링크를 만든다. 방문자가 누를 때 열린다.
+    if place.lat is not None and place.lon is not None:
+        map_url = f"https://map.kakao.com/link/map/{place.lat},{place.lon}"
+    else:
+        map_url = "https://www.google.com/maps/search/?" + urlencode({"api": "1", "query": map_query(place)})
     return {"place": place.model_dump(), "role": role, "stay": stay, "fixed_time": fixed_time,
             "hours": detail.get("hours_text") or place.hours, "cost": cost, "fee_won": fee, "checks": checks,
             "on_site_options": detail.get("on_site_options", []),
             "detail_source_url": detail.get("source_url") or place.operator_url or place.source_url,
             "fee_source_url": detail.get("fee_source_url") or detail.get("source_url") or place.source_url,
             "checked_at": detail.get("checked_at") or place.retrieved_at,
-            "map_url": "https://www.google.com/maps/search/?" + urlencode({"api": "1", "query": map_query(place)})}
+            "map_url": map_url}
 
 
 def constrain_visit(windows, stay, fixed, earliest, latest):
@@ -154,9 +173,15 @@ def constrain_visit(windows, stay, fixed, earliest, latest):
     if not windows:
         checks.append("해당 날짜의 개방·입장 마감 시각을 일정과 대조할 수 없어요.")
         return earliest, latest, None, checks, None
-    for window in sorted(windows, key=lambda w: (minutes(w["open"]), -minutes(w["close"]))):
+    for window in sorted(windows, key=lambda w: (not w.get("previous_evening"), minutes(w["open"]))):
         opens, closes = minutes(window["open"]), minutes(window["close"])
+        if closes < opens:
+            closes += 1440
         admission = minutes(window.get("last_entry")) if window.get("last_entry") else closes
+        if admission < opens and closes >= 1440:
+            admission += 1440
+        if window.get("previous_evening"):
+            opens, closes, admission = opens - 1440, closes - 1440, admission - 1440
         if admission < opens or closes <= opens:
             continue
         last_start = min(admission, closes - stay["min_minutes"])
@@ -224,20 +249,39 @@ def travel_day(order, core, options, facts, places):
                 clock_high = None if clock_high is None else clock_high + leg["max_minutes"]
             if mode != "walk":
                 unknown_costs += 1
-        windows = dated_windows(place, detail, day)
+        windows = dated_windows(place, detail, day, minutes(fixed_time) if fixed_time else clock_low)
+        if day and place.opening_windows and not windows:
+            return None, f"{place.name_ko}의 확인된 주간 운영표에 해당 방문 시간대가 없어요."
         if day and day.isoformat() in detail.get("open_dates", []):
             stop["checks"].append("이 날짜의 예외 개관을 반영했어요. 특별 운영시간과 입장 마감을 확인해 주세요.")
         old_low, old_high = clock_low, clock_high
+        unknown_program_end = bool(place.meeting_start and place.duration_minutes is None)
+        if place.meeting_start:
+            # 집결 종료는 투어 종료가 아니다. 늦어도 합류할 수 있는지만 검사한다.
+            begins, cutoff = minutes(place.meeting_start), minutes(place.last_join)
+            if ((clock_low is not None and clock_low > cutoff)
+                    or (fixed_time and not begins <= minutes(fixed_time) <= cutoff)):
+                return None, f"{place.name_ko}의 공식 집결 가능 시간과 맞지 않아요."
+            if clock_low is not None:
+                clock_low = max(begins, clock_low)
+            if clock_high is not None:
+                if clock_high > cutoff:
+                    stop["checks"].append("늦게 도착하면 마지막 합류 시각을 넘길 수 있어요.")
+                clock_high = max(begins, min(cutoff, clock_high))
+            stop["checks"].append(f"공식 집결 {place.meeting_start} · 마지막 합류 {place.last_join}.")
+            if unknown_program_end and index + 1 < len(order):
+                return None, "프로그램 종료 시각이 미확인이어서 바로 뒤 방문을 연결할 수 없어요."
         clock_low, clock_high, closes, warnings, problem = constrain_visit(
             windows, stop["stay"], minutes(fixed_time), clock_low, clock_high)
         if problem:
             return None, f"{place.name_ko} · {problem}"
         stop["checks"].extend(warnings)
         if windows:
-            stop["hours"] = " / ".join(f"{w['open']}~{w['close']}" +
+            stop["hours"] = " / ".join(("전날 " if w.get("previous_evening") else "") + w["open"] + "~" +
+                                     ("다음 날 " if minutes(w["close"]) < minutes(w["open"]) and not w.get("previous_evening") else "") + w["close"] +
                                      (f" (입장 마감 {w['last_entry']})" if w.get("last_entry") else "")
                                      for w in windows)
-            if not day and detail.get("opening_windows"):
+            if not day and (detail.get("opening_windows") or place.opening_windows or any(w.get("previous_evening") for w in windows)):
                 stop["hours"] = "요일·계절별 구간 · " + stop["hours"]
                 stop["checks"].append("날짜 미정으로 여러 정규 운영 구간 중 가능한 시간만 검사했어요. 방문일을 확인해 주세요.")
         if start is not None and origin and old_low is not None:
@@ -251,9 +295,15 @@ def travel_day(order, core, options, facts, places):
             elapsed_high = None if elapsed_high is None else elapsed_high + clock_high - old_high
         if fixed_time:
             absolute_reliable = True
-        if absolute_reliable and clock_low is not None and clock_low >= 1440:
+        overnight = closes is not None and closes > 1440
+        if absolute_reliable and clock_low is not None and clock_low >= 1440 and not overnight:
             return None, "일정이 다음 날로 넘어가 당일 코스로 편성할 수 없어요."
         low, high = stop["stay"]["min_minutes"], stop["stay"]["max_minutes"]
+        if unknown_program_end:
+            stop["stay"] = {"min_minutes":None, "max_minutes":None, "status":"unknown",
+                            "basis":"운영처가 해당 회차의 종료·체류시간을 공개하지 않았어요."}
+            low = high = 0
+            stop["checks"].append("투어 종료·귀가 시각은 미확인이에요.")
         stop["arrival"] = {"earliest": clock_text(clock_low) if absolute_reliable else None,
                            "latest": clock_text(clock_high) if absolute_reliable else None,
                            "offset_min": elapsed_low if elapsed_high is not None else None, "offset_max": elapsed_high}
@@ -261,15 +311,21 @@ def travel_day(order, core, options, facts, places):
         elapsed_high = None if elapsed_high is None else elapsed_high + high
         clock_low = None if clock_low is None else clock_low + low
         clock_high = None if clock_high is None else clock_high + high
+        if unknown_program_end:
+            clock_low = clock_high = elapsed_high = None
+            absolute_reliable = False
         if closes is not None and clock_high is not None and clock_high > closes:
             # 늦게 도착하면 체류 여유가 줄어든다. 폐장 후 시각을 정상 출발 시각으로 넘기지 않는다.
             if elapsed_high is not None:
                 elapsed_high -= clock_high - closes
             clock_high = closes
-        if clock_low is not None and clock_low > 1440:
+        if clock_low is not None and clock_low > 1440 and not overnight:
             return None, "최소 소요시간도 자정을 넘어 당일 방문이 어려워요."
         if clock_high is not None and clock_high > 1440:
             stop["checks"].append("예상 범위의 늦은 쪽은 자정을 넘길 수 있어요.")
+        if clock_low is not None and clock_low >= 1440:
+            # 다음 일차의 첫 약속과 겹치는지 확인하는 하한이다. 표시용 시각 문자열을 다시 파싱하지 않는다.
+            stop["next_day_departure_minute"] = clock_low - 1440
         stop["departure"] = {"earliest": clock_text(clock_low) if absolute_reliable else None,
                              "latest": clock_text(clock_high) if absolute_reliable else None,
                              "offset_min": elapsed_low if elapsed_high is not None else None, "offset_max": elapsed_high}
@@ -312,10 +368,12 @@ def course_budget(labels, explicit):
     return min(bounds) if bounds else None
 
 
-def neighbor_allowed(place, detail, ctx, filters, day, fixed):
+def neighbor_allowed(place, detail, ctx, filters, day, fixed, strict=False):
     """같은 권역이더라도 휴무·지역·필수·회피를 검사한다. 검증되지 않은 곁가지는 덧붙이지 않는다."""
     _, required, avoided, _ = ctx
     if closed_reason(place, detail, day) or not geographic_match(place, filters):
+        return False
+    if strict and ADMISSION_QUALIFICATION.search(place.reservation or ""):
         return False
     if any(term.casefold() in site_text(place) for term in filters.excluded_terms):
         return False
@@ -323,14 +381,14 @@ def neighbor_allowed(place, detail, ctx, filters, day, fixed):
     for label in required:
         if re.fullmatch(r"\d+원 (이하|미만)", label):
             continue  # 전체 코스 예산은 travel_day에서 검사한다.
-        state = evidence(place, tags, label)
+        state = evidence(place, tags, label, day=day.isoformat() if day else None)
         if label == "무료" and detail.get("fee_won") is not None:
             state = detail["fee_won"] == 0
-        if state is False or (state is None and not fixed):
+        if state is False or (state is None and (strict or not fixed)):
             return False
     for label in avoided:
         state = evidence(place, tags, label, avoidance=True)
-        if state is True or (state is None and not fixed):
+        if state is True or (state is None and (strict or not fixed)):
             return False
     return True
 
@@ -370,7 +428,8 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         if not distance_confirmed and not linked:
             continue
         detail = facts["places"].get(place.id, {})
-        if neighbor_allowed(place, detail, ctx, filters, day, place.id == other_id):
+        if neighbor_allowed(place, detail, ctx, filters, day, place.id == other_id,
+                            strict=options.get("strict_conditions", False)):
             distances[place.id] = distance
             adjacent.append(place)
     if other_id and other_id not in distances:
@@ -437,7 +496,7 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         # 명시적으로 지정한 약속은 생략하지 않는다. 미확인 조건도 해당 방문에 표시한다.
         selected = places[other_id]
         tags = features(selected)
-        if any(evidence(selected, tags, label) is None for label in required) or any(
+        if any(evidence(selected, tags, label, day=options["date"]) is None for label in required) or any(
                 evidence(selected, tags, label, avoidance=True) is None for label in ctx[2]):
             trip["checks"].append("지정·고정 장소에서 필수·회피 조건을 충족하는지 별도 확인이 필요해요.")
     for p in adjacent:
@@ -467,6 +526,10 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         (c == "이용요금이 확인되지 않았어요." and core_stop["fee_won"] is not None)
         or (c == "운영시간이 확인되지 않았어요." and core_stop["hours"]))]
     checks = list(dict.fromkeys([*trip["checks"], *anchor_checks]))
+    for stop in trip["stops"]:
+        admission = stop["place"].get("reservation")
+        if admission and admission not in checks:
+            checks.append(admission)
     if fixed_id:
         checks.append("고정 시각은 이용자가 입력한 약속이에요. 예약 성립·입장 자격은 운영처에서 확인해 주세요.")
     kind = "multi_stop" if multi else "single_place"

@@ -5,10 +5,14 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-// 10차에서 두 카탈로그에 합쳐진 관악구 자료도 실제 ID·출처 비교에 포함한다.
+// 053이 두 카탈로그에 합치는 관악구·서울 일반·야간 보완본도 실제 ID·출처 비교에 포함한다.
 async function publicRows(project, catalogueFile) {
-  const sources = ['data/processed/tourism/' + catalogueFile, 'backend/077_gwanak_places.json']
+  const sources = ['data/processed/tourism/' + catalogueFile, 'backend/077_gwanak_places.json',
+    'backend/079_seoul_places.json', 'backend/080_nightlife_places.json', 'backend/084_tourism_update.json']
   const catalogues = await Promise.all(sources.map(file => readFile(path.join(project, file), 'utf8')))
+  // 089로 정제한 상세 후보는 배치 실행 시 생기며, 기본 장소 목록은 추천 대조에 쓰지 않는다.
+  try { catalogues.push(await readFile(path.join(project, 'data/processed/tourism/bulk-recommendations.json'), 'utf8')) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
   return catalogues.flatMap(raw => JSON.parse(raw.replace(/^\uFEFF/, '')).places)
 }
 

@@ -77,8 +77,20 @@
 .chat-factors dd { margin: 0; color: #526352; }
 .chat-card-notes { margin-bottom: 10px; }
 .chat-card-body > .btn { margin-top: auto; width: 100%; }
+.chat-fit-note { margin: 14px 0 0; color: var(--muted); font-size: .86rem; }
+.chat-fit { margin: 0 0 8px; color: var(--green); font-size: .82rem; }
+.chat-fit strong { margin-inline-start: 4px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.chat-match { padding-inline-start: 11px; border-inline-start: 3px solid #98b099; line-height: 1.55; font-size: .9rem; }
+.chat-more { margin-top: 38px; border-top: 1px solid var(--line); padding-top: 20px; }
+.chat-more h2 { font-size: 1.4rem; }
+.chat-more .chat-course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chat-more .chat-photo img, .chat-more .chat-no-photo { aspect-ratio: 3 / 1; }
+.chat-shortage { align-self: start; padding: 22px; border: 1px dashed #a4b5a0; border-radius: 12px; }
+.chat-shortage h3 { margin: 0; font-size: 1.05rem; }
+.chat-shortage p { margin: 8px 0; color: var(--muted); line-height: 1.6; font-size: .9rem; }
+.chat-shortage .text-button { margin-inline-end: 14px; }
 @media (max-width: 800px) {
-  .chat-course-grid { grid-template-columns: 1fr; }
+  .chat-course-grid, .chat-more .chat-course-grid { grid-template-columns: 1fr; }
   .chat-card-body { padding: 19px; }
 }
 @media (max-width: 650px) {

@@ -6,9 +6,9 @@ import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
 
 const prompts = {
-  mood: '오늘은 어떤 기분이야? 편하게 이야기해 줘!',
-  dates: '여행을 떠난다면 언제부터 언제까지 가능해?',
-  style: '원하는 여행 스타일에 대해 구체적으로 말해봐!',
+  mood: '오늘은 어떤 기분이에요? 편하게 이야기해 주세요.',
+  dates: '여행은 언제부터 언제까지 가능하세요?',
+  style: '어떤 여행을 하고 싶으세요? 하고 싶은 일이나 피하고 싶은 것을 말씀해 주세요.',
 }
 const steps = [['mood', '기분'], ['dates', '날짜'], ['style', '스타일'], ['result', '추천']]
 
@@ -49,7 +49,7 @@ function ChatInput({ step, text, onChange, disabled, submit, skip, retry }) {
   return <form className="chat-compose" onSubmit={event => { event.preventDefault(); submit() }}>
     <label className="sr-only" htmlFor="chat-draft">{feeling ? '현재 기분' : '원하는 여행 스타일'}</label>
     <textarea id="chat-draft" rows="3" maxLength={1000} autoComplete="off" value={text} onChange={event => onChange(event.target.value)}
-      onKeyDown={enter} disabled={disabled} placeholder={feeling ? '지금의 마음을 적어줘.' : '하고 싶은 활동이나 가고 싶은 동네, 피하고 싶은 게 있다면 알려줘.'}/>
+      onKeyDown={enter} disabled={disabled} placeholder={feeling ? '지금의 마음을 적어 주세요.' : '하고 싶은 활동이나 가고 싶은 동네, 피하고 싶은 게 있다면 알려 주세요.'}/>
     <div className="chat-compose-actions">
       <button type="button" className="text-button" disabled={disabled} onClick={skip}>{feeling ? '기분 생략' : '스타일 생략'}</button>
       <button className="btn primary" disabled={disabled}>{retry ? '다시 시도' : '전송'}<Icon name="arrow" size={17}/></button>
@@ -62,7 +62,7 @@ function Hourglass() {
     <svg className="chat-hourglass" aria-hidden="true" viewBox="0 0 28 28" width="30" height="30" fill="none">
       <path d="M5 3h18M5 25h18M7 4c0 5 2 7 7 10-5 3-7 5-7 10m14-20c0 5-2 7-7 10 5 3 7 5 7 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
       <path d="M9 7h10l-5 5zm5 10 5 5H9z" fill="currentColor"/>
-    </svg><p>너에게 어울리는 여행을 찾고 있어...</p>
+    </svg><p>잘 어울리는 여행을 찾고 있어요…</p>
   </div>
 }
 
@@ -77,34 +77,65 @@ function CoursePhoto({ days }) {
     <figcaption>{[place.image_credit || place.name_ko, place.image_license].join(' · ')}</figcaption></figure>
 }
 
+function CourseCard({ course, rank, section, busy, choose }) {
+  const { profile_reason: profile, mood_reason: mood, score } = course.personalization || {}
+  const reasons = [...new Set(course.reasons)].filter(line => line !== profile && line !== mood && line !== course.match_reason)
+  const checks = [...new Set([...reasons.slice(1), ...(course.checks || [])])]
+  const firstVisit = course.days.flatMap(day => day.stops).find(stop => stop.role === 'anchor')
+  const label = rank ? 'TOP ' + rank : section + ' · ' + (firstVisit?.place.name_ko || course.concept)
+  // [PnJ 적용] 서버가 비교한 0~1 수치는 표시할 때만 반올림한다. 미산출과 실제 0점을 구분한다.
+  const fit = Number.isFinite(score) ? (score * 100).toFixed(2) + '%' : '미산출'
+  const factors = <dl className="chat-factors">{mood && <><dt>현재 마음</dt><dd>{mood}</dd></>}
+    {profile && <><dt>평소 성향</dt><dd>{profile}</dd></>}</dl>
+  return <article className="paper chat-course" data-option={course.option_id}>
+    <div className="chat-card-image"><CoursePhoto days={course.days}/>{rank && <strong className="chat-rank">TOP {rank}</strong>}</div>
+    <div className="chat-card-body">
+      <p className="chat-fit">추천 적합도 <strong>{fit}</strong></p>
+      <h3>{course.concept}</h3>
+      <ol className="chat-route">{course.days.map(day => <li key={day.day_index}>
+        {course.days.length > 1 && <small>{day.day_index}일차 · {day.date}</small>}
+        {day.free_day ? '자유 일정' : day.stops.map(stop => stop.place.name_ko).join(' → ')}</li>)}</ol>
+      {course.match_reason && <p className="chat-match">{course.match_kind === 'nearby' && <strong>가까운 대안 · </strong>}{course.match_reason}</p>}
+      {reasons.length > 0 && <p className="chat-card-reason">{reasons[0]}</p>}
+      {rank && factors}
+      {(checks.length > 0 || !rank) && <details className="chat-card-notes"><summary>추천 근거와 확인사항</summary>
+        {!rank && factors}
+        {checks.length > 0 && <ul>{checks.map(line => <li key={line}>{line}</li>)}</ul>}</details>}
+      <button type="button" className="btn primary" disabled={Boolean(busy)} aria-label={label + ' 코스 선택'}
+        onClick={() => choose(course.option_id)}>{busy === course.option_id ? '저장 중…' : '이 코스 선택'}<Icon name="arrow" size={16}/></button>
+    </div>
+  </article>
+}
+
 function TravelResults({ result, busy, choose, changeStep, error, headingRef }) {
   const notes = [...new Set(result.travel_notes || [])].filter(note => note && !result.message.includes(note))
+  const missing = 3 - result.options.length
   return <section className="chat-results" aria-label="개인맞춤 여행 추천">
     <div className="chat-result-heading"><div><h2 ref={headingRef} tabIndex="-1">{result.options.length ? '나의 추천 코스' : '여행 조건 확인'}</h2>
       <p className="subtle" role="status">{result.message}</p></div>
       <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => changeStep(result.status === 'unsupported' ? 'dates' : 'style')}>
         {result.status === 'unsupported' ? '날짜 다시 선택' : '여행 스타일 수정'}</button></div>
     {notes.length > 0 && <ul className="chat-notes">{notes.map(note => <li key={note}>{note}</li>)}</ul>}
+      {result.forecasts?.length > 0 && <details className="chat-card-notes"><summary>여행 날짜별 기상청 예보</summary>
+        <ul>{result.forecasts.map(item => <li key={item.date}>{item.date} · {item.district} · {item.message}
+          {item.status === 'ok' && <> · {item.issued_at.slice(0, 16).replace('T', ' ')} 발표 (한국시간)</>}</li>)}</ul>
+        <a href="https://www.weather.go.kr/w/weather/forecast/short-term.do" target="_blank" rel="noreferrer">기상청 단기예보 확인</a>
+      </details>}
     {error && <p className="error" role="alert">{error}</p>}
-    <div className="chat-course-grid">{result.options.map((course, index) => {
-      const rank = course.rank ?? index + 1
-      const { profile_reason: profile, mood_reason: mood } = course.personalization || {}
-      const reasons = [...new Set(course.reasons)].filter(line => line !== profile && line !== mood)
-      return <article key={course.option_id} className="paper chat-course" data-option={course.option_id}>
-        <div className="chat-card-image"><CoursePhoto days={course.days}/><strong className="chat-rank">TOP {rank}</strong></div>
-        <div className="chat-card-body"><h3>{course.concept}</h3>
-          <ol className="chat-route">{course.days.map(day => <li key={day.day_index}>
-            {course.days.length > 1 && <small>{day.day_index}일차 · {day.date}</small>}
-            {day.stops.map(stop => stop.place.name_ko).join(' → ')}</li>)}</ol>
-          {reasons.length > 0 && <p className="chat-card-reason">{reasons[0]}</p>}
-          <dl className="chat-factors">{mood && <><dt>현재 마음</dt><dd>{mood}</dd></>}
-            {profile && <><dt>평소 성향</dt><dd>{profile}</dd></>}</dl>
-          {(course.checks?.length > 0 || reasons.length > 1) && <details className="chat-card-notes"><summary>추천 근거와 확인사항</summary>
-            <ul>{[...new Set([...reasons.slice(1), ...course.checks])].map(line => <li key={line}>{line}</li>)}</ul></details>}
-          <button type="button" className="btn primary" disabled={Boolean(busy)} aria-label={'TOP ' + rank + ' 코스 선택'}
-            onClick={() => choose(course.option_id)}>{busy === course.option_id ? '저장 중…' : '이 코스 선택'}<Icon name="arrow" size={16}/></button>
-        </div></article>
-    })}</div>
+    {result.options.length > 0 && <p className="chat-fit-note">추천 적합도는 현재 요청과 평소 성향을 바탕으로 각 코스에 계산한 알고리즘 점수예요. 만족 확률과는 달라요.</p>}
+    <div className="chat-course-grid" aria-label="메인 추천">{result.options.map((course, index) =>
+      <CourseCard key={course.option_id} course={course} rank={course.rank ?? index + 1} busy={busy} choose={choose}/>)}
+      {missing > 0 && ['ok', 'empty'].includes(result.status) && <aside className="chat-shortage">
+        <h3>다른 코스도 찾아볼까요?</h3>
+        <p>지금 조건으로 더 제안할 코스가 부족해요. 원하는 지역이나 날짜를 바꿔 다시 찾아볼 수 있어요.</p>
+        <button className="text-button" type="button" disabled={Boolean(busy)} onClick={() => changeStep('dates')}>날짜 조정</button>
+        <button className="text-button" type="button" disabled={Boolean(busy)} onClick={() => changeStep('style')}>희망 활동·지역 조정</button>
+      </aside>}
+    </div>
+    {[['related', '또 다른 선택'], ['discovery', '뜻밖의 발견']].map(([key, title]) => result[key]?.length > 0 &&
+      <section key={key} className="chat-more" aria-label={title}><h2>{title}</h2><div className="chat-course-grid">
+        {result[key].map(course => <CourseCard key={course.option_id} course={course} section={title} busy={busy} choose={choose}/>)}
+      </div></section>)}
   </section>
 }
 
@@ -145,7 +176,7 @@ export default function TravelChat() {
         name === 'recommend' ? new Promise(resolve => window.setTimeout(resolve, 1000)) : null])
       if (request.current === controller && !controller.signal.aborted) accept(response)
     } catch (problem) {
-      if (request.current === controller) setError(controller.signal.aborted ? '응답이 오래 걸리고 있어. 입력한 내용으로 다시 시도해 줘.' : problem.message)
+      if (request.current === controller) setError(controller.signal.aborted ? '응답이 오래 걸리고 있어요. 입력하신 내용으로 다시 시도해 주세요.' : problem.message)
     } finally {
       window.clearTimeout(timeout)
       if (request.current === controller) { request.current = null; setBusy('') }
@@ -155,13 +186,13 @@ export default function TravelChat() {
     const text = skip ? '' : moodText.trim()
     if (skip) setMoodText('')
     return send('mood', '/travel/mood', { text }, response => {
-      if (!response?.state || typeof response.empathy !== 'string') throw new Error('마음 해석을 읽지 못했어. 다시 시도해 줘.')
+      if (!response?.state || typeof response.empathy !== 'string') throw new Error('마음 해석을 읽지 못했어요. 다시 시도해 주세요.')
       setMoodText(text); setMood(response); changeStep('dates')
     })
   }
   function enterDates(skip = false) {
     if (!skip && (!dates.start || !dates.end || dates.start > dates.end)) {
-      setError(!dates.start || !dates.end ? '시작일과 종료일을 모두 선택하거나 아직 미정을 눌러줘.' : '종료일은 시작일과 같거나 늦어야 해.')
+      setError(!dates.start || !dates.end ? '시작일과 종료일을 모두 선택하거나 ‘아직 미정’을 눌러 주세요.' : '종료일은 시작일과 같거나 늦어야 해요.')
       return
     }
     if (skip) setDates({ start: '', end: '' })
@@ -172,7 +203,7 @@ export default function TravelChat() {
     if (skip) setStyleText('')
     return send('recommend', '/travel/recommend', { mood: mood.state, text,
       start_date: dates.start || null, end_date: dates.end || null }, response => {
-      if (!response || !Array.isArray(response.options)) throw new Error('여행 코스를 읽지 못했어. 다시 시도해 줘.')
+      if (!response || !Array.isArray(response.options)) throw new Error('여행 코스를 읽지 못했어요. 다시 시도해 주세요.')
       if (response.status === 'unavailable') { setError(response.message); return }
       setStyleText(text)
       setDates({ start: response.start_date || '', end: response.end_date || '' })

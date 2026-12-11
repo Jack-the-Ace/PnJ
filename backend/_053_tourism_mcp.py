@@ -10,7 +10,7 @@ import math
 import re
 from datetime import date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -25,6 +25,16 @@ DISTRICTS = (
 )
 
 
+class OpeningWindow(BaseModel):
+    """공식 주간 운영표의 시작 요일·계절·현지시각. 종료가 더 이르면 다음 날 폐장이다."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(min_length=1, max_length=7)
+    months: list[Annotated[int, Field(ge=1, le=12)]] = Field(min_length=1, max_length=12)
+    open: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    close: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    last_entry: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
 class Place(BaseModel):
     """[PnJ 적용] 화면과 MCP가 공유하는 자료형. 빈 필드는 조회한 자료에서 확인할 수 없는 값이다."""
 
@@ -33,11 +43,15 @@ class Place(BaseModel):
     provider_id: str | None = None
     name_ko: str = Field(min_length=1)
     name_en: str | None = None
+    english_provider_id: str | None = None
     district: str | None = None
     venue: str | None = None
     address: str | None = None
     lat: float | None = Field(default=None, ge=-90, le=90)
     lon: float | None = Field(default=None, ge=-180, le=180)
+    coordinate_source: str | None = None
+    coordinate_source_url: str | None = None
+    coordinate_retrieved_at: str | None = None
     kind: Literal["place", "event"]
     category: str | None = None
     activities: list[str] = Field(default_factory=list)
@@ -46,6 +60,9 @@ class Place(BaseModel):
     indoor: bool | None = None
     outdoor: bool | None = None
     hours: str | None = None
+    opening_windows: list[OpeningWindow] = Field(default_factory=list)
+    meeting_start: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    last_join: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     closed: str | None = None
     event_start: str | None = None
     event_end: str | None = None
@@ -62,7 +79,7 @@ class Place(BaseModel):
     operator_url: str | None = None
     retrieved_at: str
 
-    @field_validator("source_url", "image_url", "operator_url")
+    @field_validator("source_url", "image_url", "operator_url", "coordinate_source_url")
     @classmethod
     def public_link(cls, value):
         if value:
@@ -74,6 +91,12 @@ class Place(BaseModel):
     @model_validator(mode="after")
     def check_evidence(self):
         """기간·가격·권리 등의 근거가 사라진 레코드를 정상 자료처럼 전달하지 않는다."""
+        if self.coordinate_source or self.coordinate_source_url or self.coordinate_retrieved_at:
+            if (self.lat is None or self.lon is None or not self.coordinate_source or not self.coordinate_source_url
+                    or not self.coordinate_retrieved_at or datetime.fromisoformat(self.coordinate_retrieved_at).utcoffset() is None):
+                raise ValueError("보완한 좌표에는 위·경도, 공급자, 출처 링크와 조회 시각이 필요합니다.")
+        if bool(self.meeting_start) != bool(self.last_join) or (self.last_join and self.last_join < self.meeting_start):
+            raise ValueError("같은 날의 집결 시작과 마지막 합류 시각이 필요합니다.")
         if datetime.fromisoformat(self.retrieved_at).utcoffset() is None:
             raise ValueError("조회 시각의 시간대가 필요합니다.")
         for day in (self.event_start, self.event_end):
@@ -109,19 +132,47 @@ class SearchFilter(BaseModel):
         return self
 
 
-def read_places(path=None):
+def read_places(path=None, *, include_bulk=True):
     """도구마다 서버가 정한 공개 카탈로그를 읽는다. 호출자는 파일 경로를 지정할 수 없다."""
     path = path or CATALOG
     rows = json.loads(path.read_text(encoding="utf-8"))["places"]
-    # [PnJ 적용] 관악구의 공식 상세 4건을 읽을 때만 덧붙인다. 7·8차 파일과 기존 ID의 출처는 보존한다.
+    # [PnJ 적용] 원천 카탈로그와 증보 파일의 순서로 읽어 기존 장소 ID·저장한 계획을 보존한다.
     if path in (CATALOG, RECOMMENDATION_CATALOG):
-        supplement = Path(__file__).with_name("077_gwanak_places.json")
-        if not supplement.is_file():
-            supplement = CATALOG.with_name("077_gwanak_places.json")
-        if supplement.is_file():
-            original = {row["id"] for row in rows}
-            extra = json.loads(supplement.read_text(encoding="utf-8"))["places"]
-            rows.extend(row for row in extra if row["id"] not in original)
+        original = {row["id"] for row in rows}
+        for name in ("077_gwanak_places.json", "079_seoul_places.json", "080_nightlife_places.json",
+                     "084_tourism_update.json"):
+            supplement = Path(__file__).with_name(name)
+            if not supplement.is_file():
+                supplement = CATALOG.with_name(name)
+            if supplement.is_file():
+                data = json.loads(supplement.read_text(encoding="utf-8-sig"))
+                extra = data["places"]
+                if len({row["id"] for row in extra}) != len(extra):
+                    raise ValueError(f"{name}에 중복 관광 ID가 있습니다.")
+                rows.extend(row for row in extra if row["id"] not in original)
+                original.update(row["id"] for row in extra)
+                if name == "084_tourism_update.json":
+                    # 086이 공식 도로명 번지와 이름을 대조한 기존 시설이다. 원래 ID·운영 조건은 유지한다.
+                    updates = data.get("coordinate_updates", {})
+                    for row in rows:
+                        fix = updates.get(row["id"])
+                        if (fix and row.get("lat") is None and row.get("lon") is None
+                                and (row["name_ko"], row["address"]) == (fix["name_ko"], fix["address"])):
+                            for key in ("lat", "lon", "coordinate_source", "coordinate_source_url", "coordinate_retrieved_at"):
+                                row[key] = fix[key]
+        # 089가 별도로 검증한 상세만 추천한다. 수천 건의 기본 목록은 이 MCP 응답에 섞지 않는다.
+        bulk = RECOMMENDATION_CATALOG.with_name("bulk-recommendations.json")
+        if include_bulk and bulk.is_file():
+            supplement = json.loads(bulk.read_text(encoding="utf-8"))
+            extra = supplement["places"]
+            if len({r["id"] for r in extra}) != len(extra):
+                raise ValueError("상세 보강 자료에 중복 ID가 있습니다.")
+            links = supplement.get("language_links", {})
+            for row in rows:
+                matched = links.get(row["id"])
+                if matched and not row.get("name_en") and row["name_ko"] == matched["name_ko"]:
+                    row.update(name_en=matched["name_en"], english_provider_id=matched["english_provider_id"])
+            rows.extend(r for r in extra if r["id"] not in original)
     places = [Place.model_validate(row) for row in rows]
     if len({p.id for p in places}) != len(places):
         raise ValueError("중복 관광 ID가 있습니다.")

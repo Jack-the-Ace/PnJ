@@ -126,6 +126,11 @@ def remove_value(collections, value):
 
 def analyze(text: str, previous: MindState | None = None) -> MindResult:
     """이전 구조값은 사용자가 명시적으로 보낼 때만 복사해 사용한다. 원문을 반환하거나 보관하지 않는다."""
+    return interpret(text, previous, baseline.extract)
+
+
+def interpret(text, previous, extract):
+    """입력 검증과 이전 상태 병합은 한 번 구현한다. 연구용 절 분석기도 같은 조건으로 비교한다."""
     request = MindRequest(text=text, previous=previous)
     state = request.previous.model_copy(deep=True) if request.previous is not None else MindState()
     changes = []
@@ -133,7 +138,7 @@ def analyze(text: str, previous: MindState | None = None) -> MindResult:
     if not text.strip():
         status = "reused" if request.previous is not None else "skipped"
     else:
-        facts, issues = baseline.extract(text)
+        facts, issues = extract(text)
         travel_lists = [state.desired, state.avoided, state.required, state.preferences]
         context_slots = type(state.context).model_fields
         context_lists = [getattr(state.context, key) for key in context_slots]

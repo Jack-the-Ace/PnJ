@@ -280,7 +280,8 @@ export function TripGuide({ id }) {
     {error && <p className="error" role="alert">{error}</p>}<FixedNotes course={course}/>
     {course.days.map(day => <section key={day.day_index} aria-label={day.day_index + '일차'}>
       {course.days.length > 1 && <h2>{day.day_index}일차 {day.date}</h2>}
-      {style === 'P' ? <FreeGuide day={day} progress={progress} nextId={next?.place.id}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
+      {day.free_day ? <p className="paper trip-panel">자유 일정 · 정해 둔 방문 장소가 없어요.</p> :
+        style === 'P' ? <FreeGuide day={day} progress={progress} nextId={next?.place.id}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
     </section>)}
     <section className="paper trip-progress"><div><h2>여행 기록</h2><p>{statusText[progress.status]} · 방문 완료 {completed}/{course.stop_ids.length}곳</p></div>
       {progress.status !== 'finished' && <div>{next && <p>이번 방문 · <b>{next.place.name_ko}</b></p>}

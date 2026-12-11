@@ -52,7 +52,8 @@ async function startServer() {
   ].join('\n')
   const child = spawn(python, ['-c', serve, String(port)], {
     cwd: project, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, PNJ_DB_PATH: path.join(run, 'browser-test.sqlite3'), PNJ_ORIGINS: origin, PNJ_COOKIE_SECURE: 'false' },
+    env: { ...process.env, PNJ_DB_PATH: path.join(run, 'browser-test.sqlite3'), PNJ_ORIGINS: origin,
+      PNJ_COOKIE_SECURE: 'false', PNJ_WEATHER_ENABLED: '0' },
   })
   let log = ''
   let startError

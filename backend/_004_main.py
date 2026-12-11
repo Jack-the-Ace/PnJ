@@ -179,11 +179,14 @@ async def member_proposal(data, request, build):
         owner = accounts.current_user(db, request)["id"]
         latest = assessments.as_result(db.execute(assessments.HISTORY_SQL + " LIMIT 1", (owner,)).fetchone())
     result = await build(data, latest["scores"] if latest else None)
-    if result["options"]:
+    sections = [name for name in ("options", "related", "discovery") if result.get(name)]
+    if sections:
         with database(write=True) as db:
             if accounts.current_user(db, request)["id"] != owner:
                 raise HTTPException(401, "회원 세션을 다시 확인해 주세요.")
-            result["options"] = plans.offer(db, owner, result["options"])
+            # 추가 코스도 같은 트랜잭션에서 소유자와 만료 시각을 묶어 기존 선택·안내 화면으로 보낸다.
+            for name in sections:
+                result[name] = plans.offer(db, owner, result[name])
     return result
 
 

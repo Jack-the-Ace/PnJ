@@ -1,15 +1,59 @@
 # 한 회원의 응답이 프로필이 되기까지
 
+## 11차 추가개발 복습
+
+1. [103 대조 발화](data/pnj/103_contrast.json)의 photograph와 late-reading 가족에서 같은 표현이 대상 설명·현재 감정·이전 희망의 변경으로 갈리는 이유를 살펴본다. 빈 배열과 주석하지 않은 슬롯을 구별한다.
+2. [102 절 분석](backend/_102_context_rules.py)의 `frames → read_clauses → contextual`을 따라간다. 06의 `03 한국어 영화 리뷰 감성 분류-kiwi.ipynb` 셀 4·14의 전처리와 예측 대조, 08의 `02 langgraph_conditional_edge.py` 96~105행의 명시적 분기를 읽었다. PnJ에서는 분기를 일반 함수로 두고 기존 015에서 현재 상태와 이전 상태를 병합한다.
+3. [104 비교](research/_104_scope_compare.py)의 `witnesses → combine → run`에서 규칙이 이미 결정한 회피·필수가 어떻게 보호되는지 본다. 06의 `07 BERT 문맥기반 검색 의도 분석.ipynb` 셀 2의 입력과 모델 출력을 대조하고, 07의 `05 fine tuning_lora.ipynb` 셀 11의 LoRA 설정과 기존 041의 저장 어댑터 재로딩 위치를 비교한다. 이번에는 입력·출력과 근거를 통제하고 같은 어댑터로 추론했다.
+4. [105 공감](backend/_105_context_reply.py)에서 피로와 춤의 두 단서가 공통·T·F 문구에 남는지 살펴본다. [106 실험](research/_106_reply_compare.py)에서는 02의 `02_langchain.py` 19~22행처럼 지시와 입력을 분리한다. 같은 생성 모델·지시에서 원문, 현재 슬롯, 언급 주석을 줄 때 다시 생기는 오류를 비교한다.
+5. [101 전수 집계](research/_101_multisession_audit.py)의 세션 ID 연결과 [108 검수지](research/_108_human_study.py)의 `prepare → validate → seal`을 읽는다. 03의 `02 데이터분석 및 시각화.ipynb` 셀 21·23에서 확인한 집계와 시각화 방식을 101·104·106으로 연결했다. 108은 035의 지문·정규화를 사용하고 109에서 사람만 정답을 작성한다.
+
+위 셀 번호는 첫 셀을 1로 센다. 실제 사용한 합성 발화, 로컬 모델 출력, 검수 대기 자료, 그래프와 실행 명령은 [11차 추가 실험 기록](PHASE11_EXTRA.md)에 있다.
+
+## 같은 발화를 세 개의 과업에서 읽기
+
+“피곤하지만 신나게 춤추고 싶어”에서 감정 분류의 정답은 현재의 피로이고, 의도 해석에는 춤 희망도 들어간다. 공감 응답은 두 단서를 자연스럽게 되짚을 수 있다. 응답이 만들어진 뒤에도 추천 서버가 받는 감정·희망·필수·회피는 그대로다. 연구 원천의 청자가 어떤 답을 했는지와 실제 사용자가 그 답을 좋아할지는 서로 다른 평가 문제다.
+
+1. [091 전처리](research/_091_phase11_data.py)의 `row_keys → process_source → verify_saved`에서 대화의 한 문장만 다른 구획에 겹쳐도 세션 전체를 격리하는 과정을 본다. 수업 03/02 시각화 셀 21·23·24·27의 결측·집계·그림·다시 읽기 순서를 사용한다.
+2. [092 감정 실험](research/_092_phase11_emotion.py)의 `audited_splits → prepare_panel → fit_candidate → travel_report`를 따라간다. 수업 06/03 영화 리뷰 셀 7·14의 TF-IDF를 훈련 집합에서만 맞춘다. 한 감정을 고르는 한국어 86과 감정 집합을 고르는 KOTE의 정확도 분모를 비교한다. [클래스별 결과](PHASE11_EMOTION.md)
+3. [095 학습](data/pnj/095_intent_train.json)과 [096 평가](data/pnj/096_intent_eval.json)에서 예문 하나의 주체·시점·수정 전 상태를 읽고 [093 의도 실험](research/_093_phase11_intent.py)의 `audit`와 `compare`를 본다. 수업 07/05 fine tuning_lora의 메시지 변환과 어댑터 학습은 기존 040·041에서 재사용한다. 생성된 JSON의 허용값 검사와 요청 의미 일치를 따로 세는 이유를 확인한다.
+4. [094 공감 학습](research/_094_phase11_empathy.py)의 `select_pairs → encode_batch → run_batches → generate`를 따라간다. 수업 06/06 문장 RNN 셀 3~8은 다음 답을 문장 ID로 고른다. 094는 06/05 문자 RNN 셀 4~7의 다음 글자 예측과 합쳐 이전 말로부터 청자 답변을 생성한다. 평가 시 정답 접두사를 주지 않고 끝까지 생성해 본다. [실제 발화별 검토](PHASE11_EMPATHY_REVIEW.md)
+5. [100 로컬 Qwen](research/_100_empathy_prompt.py)의 역할 메시지를 07/01 ollama_openllm.py 16~31행과 비교한다. 마지막으로 [097 서비스 응답](backend/_097_companion_reply.py)을 읽는다. 073은 회원 입력을 해석하고 097에서 표시 문장만 받는다. 연구용 모델은 이 호출에 들어가지 않는다. [통합 결과와 적용 판단](PHASE11_RESULTS.md)
+
+## 같은 기분에서 춤과 롤러스케이트의 점수가 다른 이유
+
+1. [089의 수집과 정제](research/_089_bulk_tourism.py)에서 서울 국문·영문 페이지, 개별 시설 상세, 활동 근거 순으로 읽는다. 주소와 대표 좌표만 아는 시설은 기본 목록에 보관한다. [활동별 실측과 재실행 방법](PHASE10_BULK.md)
+2. [081의 활동 희망](backend/_081_experience_intent.py)과 [061의 평가](backend/_061_personalization.py)를 나란히 본다. “술 없이 춤추고 싶어”에서 음주 회피는 필수 검사다. 춤을 직접 출 수 있다는 근거가 있으면 활동 점수를 얻는다. 음악 청음이나 롤러스케이트는 관련성을 설명해 주지만 그 관계 자체에 점수를 더하지 않는다. “반드시 직접 춤” 발화에서는 근접 경험도 이 요건을 통과해야 한다.
+3. [054의 MCP 연결](backend/_054_tourism_graph.py)에서 09 MCP 연동/01 github_mcp_client.py의 73~98행처럼 도구 응답을 검사한다. 하나의 여행 요청 동안 서울 조회·주변 검색을 같은 stdio 세션에서 실행한다. 요청이 끝나면 연결을 닫는다. [062의 조회](backend/_062_recommendation_graph.py)와 [068의 일정 검사](backend/_068_course_graph.py)가 이 연결을 사용한다.
+4. [073의 여행 선택](backend/_073_travel_chat.py)과 [090의 날짜 조합](backend/_090_trip_choices.py)에서 01_Python/01_basic.py 92~105행 평균·정렬, 08 LangGraph AI Agent/02 langgraph_conditional_edge.py 95~127행 조건부 분기를 따라간다. 날짜별 최초 후보로 세 코스를 못 채우거나 뒤 후보로 더 높은 적합도가 가능할 때 `select_trips → get_days`를 최대 한 번 더 거친다. `heapq`는 다음으로 높은 조합만 꺼내며 `Fraction`은 평균 비교에서 아주 작은 원점수 차이를 보존한다. 미산출과 0점은 구분한다. [전수 조합과 대조한 테스트](tests/_088_test_external_apis.py)
+5. [074의 결과 카드](frontend/src/074_TravelChat.jsx)에서 반올림 위치, 대안 설명, 두 보조 영역을 읽는다. [004의 후보 발행](backend/_004_main.py)과 [069의 선택·저장](backend/_069_travel_plans.py)은 세 영역 모두에 같은 소유자·만료·스타일 전환 규칙을 적용한다. [실제 결과와 화면](PHASE10_FINAL.md)
+
+## 10차 추가개발 2 복습
+
+1. [061의 `fit_order`, `select_by_fit`](backend/_061_personalization.py)에서 01_Python/01_basic.py 92~105행의 평균·정렬이 실제 점수에 어떻게 쓰이는지 본다. [073의 `combined_course`, `select_trips`](backend/_073_travel_chat.py)는 날짜별 점수 기여를 평균낸 뒤 중복 코스를 제거하고 3개까지 고른다.
+2. [086의 원천 조회](research/_086_refresh_tourism.py)와 [084의 행사·좌표](backend/084_tourism_update.json)를 비교한 뒤 [053](backend/_053_tourism_mcp.py)에서 공개 관광 후보에 합치는 부분을 읽는다. 01_Python/02_module.py 19~23행에서 HTTP 응답을 확인하는 방식에 공급자 결과 코드와 위치 근거 검사를 더했다.
+3. [083의 `latest_issue`, `forecast_for_day`](backend/_083_seoul_weather.py)에서 방문일과 발표 회차를 구분한다. 073의 `trip_forecasts`는 순위를 정한 뒤 해당 일자의 공공 격자에 대해서만 조회한다. 여행 조건·감정 원문과 회원 번호를 보내지 않는다. [공식 가이드에서 확인한 시각과 격자](PHASE10_WEATHER.md)
+4. [087 키 점검](research/_087_api_check.py)에서 설정 확인과 실제 제공자 응답의 차이를 읽는다. [088](tests/_088_test_external_apis.py)은 외부 요청을 대체해 근접한 점수·미산출, 무료 한도 소진과 동일 격자의 재호출 억제를 검증한다. 실제 호출 결과는 [연동 보고서](PHASE10_API_READINESS.md)에 있다.
+5. [085 자료 감사](research/_085_audit_external.py)에서 세션과 발화 수를 구획별로 나눠 계산한다. 03_데이터분석 및 시각화/02 데이터분석 및 시각화.ipynb 셀 21·23·27의 결측·그룹 집계·파일 읽기를 실제 학습 자료에 적용했다. [데이터 단위·레이블·라이선스](PHASE10_DATA_AUDIT.md)
+
+## 술·춤·교류를 말했을 때 수업과 클럽이 갈리는 지점
+
+1. [081 의도 구분](backend/_081_experience_intent.py)의 `extract_experience`, `merge_experience`, `core_evidence` 순으로 읽는다. 예문 “술을 마시며 춤추고 사람들과 어울리고 싶어”에서는 음주와 춤이 주요 희망, 교류는 보조 희망이 된다. 조회할 활동 근거는 음주와 자유 댄스다. 01_Python/01_basic.py 83–105행의 함수·사전·정렬과 08/02 langgraph_conditional_edge.py 95–118행의 조건 분기를 적용했다.
+2. [078 원천 정제](research/_078_expand_tourism.py)의 `choose`, `place_from`과 [080 야간 시설 자료](backend/080_nightlife_places.json)의 텔러·글램 라운지 행을 비교한다. 01_Python/02_module.py 19–23행의 응답 상태와 본문을 확인하는 흐름에 주소·활동 근거·조회 시점·사진 권리 검사를 더했다. 글램 라운지의 칵테일 메뉴는 음주 근거가 되고, 텔러의 댄스 플로어 안내는 자유 댄스 근거가 된다.
+3. [062 추천 그래프](backend/_062_recommendation_graph.py)의 `prepare_request`에서 [053 자체 MCP](backend/_053_tourism_mcp.py)로 넘어가는 공개 태그를 본 뒤 [061 채점](backend/_061_personalization.py)의 `rank_candidates`에서 일부 활동만 맞은 장소가 빠지는 지점을 읽는다. 12특성은 기존 가중치로 적합한 후보 사이의 순위에 기여한다.
+4. [073 대화 처리](backend/_073_travel_chat.py)의 `merge_turns`, `get_days`, `select_trips`에서 어느 날짜가 자유 일정이 되는지 따라간다. [067 시간 계산](backend/_067_course_schedule.py)의 `dated_windows`와 `constrain_visit`은 토요일 01시에 금요일 밤 영업을 이용하는 경우와 예정된 토요일 저녁 개장을 구분한다.
+5. [082 실험](research/_082_compare_experiences.py)은 격리 회원으로 대화 API에 요청하고 각 날짜의 핵심 장소와 실제 도구 반환값을 대조한다. 09/01 github_mcp_client.py 73–98행의 오류와 반환 내용 확인을 활용했다. [기존 실패와 개선 결과](PHASE10_EXPERIENCES.md) · [자치구·활동별 표](PHASE10_EXPANSION.md) · [야간 활동 근거](PHASE10_NIGHTLIFE.md)
+
 ## 10차 복습 · 대화 한 번으로 여행을 고르기
 
-**기분을 입력하고 날짜를 미정으로 두고 “관악구에서 산책하고 싶어”라고 말한 경우**를 따라가 보자. 산책에 맞는 관악산 호수공원 한 곳이 반환됐다. 같은 지역에서 춤을 원하고 음주를 피한 요청은 활동 근거가 없어 빈 결과로 끝났다. 실제 호출 수와 회원별 비교는 [추천 실패 진단](PHASE10_DIAGNOSIS.md)에 있다.
+**기분을 입력하고 날짜를 미정으로 두고 “관악구에서 산책하고 싶어”라고 말한 경우**를 따라가 보자. 처음 77건으로 실험했을 때는 산책에 맞는 관악산 호수공원 한 곳이 반환됐다. 같은 지역에서 춤을 원하고 음주를 피한 요청은 활동 근거가 없어 빈 결과로 끝났다. 당시 호출 수와 회원별 비교는 [추천 실패 진단](PHASE10_DIAGNOSIS.md)에 있다.
 
 | 순서 | 읽을 코드 | 확인할 데이터와 이유 |
 |---|---|---|
 | 1 | [074 대화 화면](frontend/src/074_TravelChat.jsx)의 `enterMood`, `enterDates`, `recommend` | 기분 응답의 구조화 상태, 달력의 두 값, 마지막 스타일 문장이 어느 시점에 하나의 요청이 되는지 살펴본다. 날짜 미정은 `null`이다. |
 | 2 | [004 인증 라우트](backend/_004_main.py)의 `chat_mood`, `member_proposal`과 [073](backend/_073_travel_chat.py)의 `mood_turn`, `merge_turns`, `route_step` | 서버가 로그인한 회원의 최신 완료 프로필을 읽는다. 기분과 여행 조건을 합치고 현재 지원하는 기간이면 `get_days`로 진행한다. 공감 문장은 규칙으로 선택한다. |
 | 3 | [068 코스 그래프](backend/_068_course_graph.py)의 `recommend_anchors`, `fetch_neighbors`와 [062 개인화 그래프](backend/_062_recommendation_graph.py) | 날짜별 핵심 후보를 요청하고 054를 통해 053의 `recommendation_candidates`, `course_neighborhoods`를 호출한다. 060의 의미 유사도와 061의 활동 근거·필수·회피 검사를 대조한다. |
-| 4 | [073](backend/_073_travel_chat.py)의 `combined_course`와 `select_trips` | 모든 요청 일차에 서로 다른 방문지가 있는지, 확인된 비용이 예산을 넘는지 살핀다. 선택 가능한 코스를 최대 3개로 줄이고 날짜별 근거와 미확인 사항을 함께 반환한다. |
+| 4 | [073](backend/_073_travel_chat.py)의 `combined_course`와 `select_trips` | 서로 다른 방문지, 자유 일정, 전체 예산 상한을 살핀다. 선택 가능한 코스를 최대 3개로 줄이고 날짜별 근거와 미확인 사항을 함께 반환한다. |
 | 5 | [069 회원별 저장](backend/_069_travel_plans.py)의 `offer`, `select`와 [070 안내](frontend/src/070_Courses.jsx) | 단기 후보의 `option_id`를 제출하면 선택한 여행에 영구 ID가 생긴다. P·P&J·J는 그 여행의 `days`와 방문 순서를 함께 사용한다. |
 
 [08 수업의 조건부 엣지](<../00_Remind/08 LangGraph AI Agent/02 langgraph_conditional_edge.py>) 95–127행에서 `route_question`과 엣지 등록을 읽고 073의 `TravelState`와 `route_step`을 비교한다. `merge_turns`의 출력에 따라 다음 노드가 달라지고, 각 노드는 바뀐 키를 사전으로 반환한다. [09 수업의 MCP 클라이언트](<../00_Remind/09 MCP 연동/01 github_mcp_client.py>) 84–98행의 오류·구조화 결과 확인 방식은 054의 도구 응답 검증과 074의 결과 안내에서 찾을 수 있다.

@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- 108이 합성 발화와 익명 답안을 주입한다. 035 검수실의 초안/확정 구분을 적용한다.
+입력은 사람이 적은 주석·평점이다. 브라우저 메모리에서만 편집하며 파일로 내보내 이어 쓴다. -->
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PnJ 사람 검수</title>
+<style>
+:root{font:16px/1.6 system-ui,sans-serif;color:#193b32;background:#faf9f3}*{box-sizing:border-box}
+body{max-width:820px;margin:auto;padding:1rem}h1{font-size:1.6rem}h2{font-size:1.18rem}
+section,fieldset{background:white;border:1px solid #bdc9c0;border-radius:8px;padding:1rem;margin:.8rem 0;min-width:0}
+nav,.buttons{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}label{display:block;margin:.4rem 0}
+button,select,input{min-height:42px;font:inherit;color:inherit}input[type=text]{width:100%;padding:0 .5rem}
+button{border:1px solid #73897d;border-radius:5px;background:#fff;padding:.3rem .85rem;cursor:pointer}
+button:disabled{opacity:.45}blockquote{margin:.5rem 0;padding:.8rem;background:#edf3eb}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:.3rem 1rem}
+input[type=checkbox]{min-height:auto}#status{min-height:1.6rem}select{max-width:100%}details{margin:.8rem 0}
+</style>
+<h1>PnJ 사람 검수</h1>
+<nav><label>검수 종류 <select id="kind"><option value="intent">의도 정답 작성</option><option value="empathy">공감 답변 비교</option></select></label><button id="save">초안 저장</button><button id="load">초안 불러오기</button><input id="file" type="file" accept=".json" hidden></nav>
+<p id="status" role="status">자리를 비우거나 창을 닫기 전에 초안을 저장해 주세요.</p>
+<main id="card"></main>
+<div class="buttons"><button id="prev">이전</button><button id="next">다음</button><span id="progress" aria-live="polite"></span></div>
+<script type="application/json" id="form-data">__PUBLIC_FORM__</script>
+<script>
+"use strict";
+const form=JSON.parse(document.getElementById("form-data").textContent);
+const $=id=>document.getElementById(id);
+let kind="intent", positions={intent:0,empathy:0}, dirty=false;
+let draft={version:form.version,study:form.study,intent:{},empathy:{}};
+function el(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node}
+function select(values,value,onchange){
+  const node=el("select");
+  for(const v of ["",...values]){const option=el("option",v||"선택해 주세요");option.value=v;node.append(option)}
+  node.value=value||"";node.onchange=()=>onchange(node.value);return node
+}
+function label(parent,text,control){const node=el("label",text+" ");control.setAttribute("aria-label",text);node.append(control);parent.append(node)}
+function emptyMention(){return Object.fromEntries(["주체","시점",...form.fields].map(k=>[k,""]))}
+function ready(r){
+  if(kind==="intent")return r.mentions.length>0&&r.mentions.every(m=>form.subjects.includes(m["주체"])&&form.times.includes(m["시점"]));
+  return ["A","B","동률"].includes(r.choice)&&["A","B"].every(a=>form.scales.every(s=>r.scores[a][s]>=1&&r.scores[a][s]<=5))
+}
+function render(){
+ const rows=form[kind], index=positions[kind], scene=rows[index], card=$("card");card.replaceChildren();
+ const r=draft[kind][scene.id]??=(kind==="intent"?{mentions:[emptyMention()],confirmed:false}:{scores:{A:{},B:{}},choice:"",confirmed:false});
+ const confirm=el("input");confirm.type="checkbox";confirm.checked=r.confirmed;
+ const progress=()=>{$("progress").textContent=(index+1)+" / "+rows.length+" · 작성 확인 "+Object.values(draft[kind]).filter(v=>v.confirmed).length+"건"};
+ function edited(){dirty=true;r.confirmed=false;confirm.checked=false;confirm.disabled=!ready(r);progress()}
+ card.append(el("h2","발화 "+(index+1)),el("blockquote",scene.text));
+ if(scene.previous){
+  const names={desired:"희망",avoided:"회피",required:"필수",preferences:"일반 선호",emotions:"현재 감정"};
+  card.append(el("p","이전 요청 · "+Object.entries(scene.previous).map(([k,v])=>(names[k]||k)+" "+v.join(", ")).join(" / ")))
+ }
+ if(kind==="intent"){
+  card.append(el("p","누구의 어느 시점 이야기인지 나누어 적어 주세요. 언급되지 않은 항목은 비워 두고, 애매하거나 부정된 표현은 ‘미확인’에 이유와 함께 적어 주세요."));
+  for(const [i,m] of r.mentions.entries()){
+   const box=el("fieldset");box.append(el("legend","발화 묶음 "+(i+1)));
+   const grid=el("div");grid.className="grid";box.append(grid);
+   for(const [name,values] of [["주체",form.subjects],["시점",form.times]]){
+    label(grid,name,select(values,m[name],v=>{m[name]=v;edited()}))
+   }
+   for(const name of form.fields){
+    const input=el("input");input.type="text";input.value=m[name];input.oninput=()=>{m[name]=input.value;edited()};label(grid,name,input)
+   }
+   if(r.mentions.length>1){const del=el("button","이 묶음 삭제");del.onclick=()=>{r.mentions.splice(i,1);edited();render()};box.append(del)}
+   card.append(box)
+  }
+  const add=el("button","주체·시점 묶음 추가");add.onclick=()=>{r.mentions.push(emptyMention());edited();render()};card.append(add)
+ } else {
+  card.append(el("p","발화에 대한 두 답변을 읽고 각각 평정해 주세요. 1점은 매우 낮음, 5점은 매우 높음이에요."));
+  for(const [i,a] of ["A","B"].entries()){
+   const box=el("section");box.append(el("h2","답변 "+a),el("blockquote",scene.answers[i]));
+   const grid=el("div");grid.className="grid";box.append(grid);
+   for(const s of form.scales)label(grid,s,select([1,2,3,4,5],r.scores[a][s],v=>{r.scores[a][s]=v?Number(v):null;edited()}));
+   card.append(box)
+  }
+  label(card,"다음에도 받고 싶은 답변",select(["A","B","동률"],r.choice,v=>{r.choice=v;edited()}))
+ }
+ confirm.disabled=!ready(r);confirm.onchange=()=>{r.confirmed=confirm.checked;dirty=true;progress()};
+ label(card,kind==="intent"?"빈칸은 언급 없음으로 확인했고, 이 정답을 직접 작성했어요.":"두 답변의 평점을 직접 확인했어요.",confirm);
+ $("prev").disabled=index===0;$("next").disabled=index===rows.length-1;progress()
+}
+$("kind").onchange=()=>{kind=$("kind").value;render()};
+for(const [key,delta] of [["prev",-1],["next",1]])$(key).onclick=()=>{positions[kind]+=delta;render();window.scrollTo(0,0)};
+$("save").onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({...draft,positions,kind},null,2)],{type:"application/json"}));
+ const a=el("a");a.href=url;a.download="pnj-human-"+form.study+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ dirty=false;$("status").textContent="초안을 파일로 내보냈어요. 다운로드 폴더를 확인해 주세요."
+};
+$("load").onclick=()=>{if(!dirty||window.confirm("지금 작성한 내용을 불러올 초안으로 바꿀까요?"))$("file").click()};
+$("file").onchange=async()=>{
+ try{const value=JSON.parse(await $("file").files[0].text());
+ if(value.version!==form.version||value.study!==form.study)throw Error();
+ for(const k of ["intent","empathy"]){
+  if(!value[k]||typeof value[k]!=="object"||Array.isArray(value[k]))throw Error();
+  for(const [id,r] of Object.entries(value[k])){
+   if(!form[k].some(s=>s.id===id)||typeof r.confirmed!=="boolean")throw Error();
+   if(k==="intent"&&(!Array.isArray(r.mentions)||!r.mentions.length||!r.mentions.every(m=>["주체","시점",...form.fields].every(f=>typeof m?.[f]==="string"))))throw Error();
+   if(k==="empathy"&&(!r.scores?.A||!r.scores?.B))throw Error()
+  }
+ }
+ draft=value;kind=value.kind==="empathy"?"empathy":"intent";$("kind").value=kind;
+ for(const k of ["intent","empathy"])positions[k]=Number.isInteger(value.positions?.[k])?Math.max(0,Math.min(value.positions[k],form[k].length-1)):0;
+ dirty=false;render();$("status").textContent="저장한 위치에서 이어서 작성할 수 있어요."
+ }catch{$("status").textContent="이 검수지에서 내보낸 올바른 JSON 초안을 선택해 주세요."}finally{$("file").value=""}
+};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=""}};render()
+</script>
+</html>

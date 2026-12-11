@@ -1,5 +1,9 @@
 # PnJ · 서울 여행 수첩
 
+11차 추가개발의 [사람 검수지](data/processed/phase11-extra/human-v1/review.html)는 브라우저에서 바로 열린다. 자리를 비우기 전 **초안 저장**을 누른다. 규칙·Qwen 비교 재현과 검수 봉인 명령은 [추가 실험 보고서](PHASE11_EXTRA.md)에 있다.
+
+11차 감정·의도·공감 실험은 로컬 연구용 Python에서 진행했다. 개발 서버는 기존 `start.ps1`로 시작한다. 한국어 대화는 공통 해요체를 쓰며, 모델을 재학습하지 않아도 이용할 수 있다. 복습은 **091 데이터 → 092 감정 → 095·096/093 의도 → 094·100 공감 → 097 서비스 응답** 순서다. [실험 결과 및 재현](PHASE11_RESULTS.md) · [코드별 복습](STUDY_GUIDE.md)
+
 ## 미호와 서울 여행을 고르기
 
 프로젝트 루트에서 `.\start.ps1`을 실행한다. 처음 가입하면 36문항에 답해 평소 성향 프로필을 만든다. 로그인한 홈에는 **평소 성향 프로필**과 **나를 위한 서울 여행** 두 카드가 보인다. [개발 화면](http://127.0.0.1:5173/)
@@ -12,15 +16,25 @@
 
 Enter로 전송하고 Shift+Enter로 줄을 바꾼다. 대화 중 입력을 고치거나 연결 오류 후 같은 입력으로 다시 시도할 수 있다. 종료 명령은 `.\stop.ps1`이다. [실제 화면과 대화 사용법](PHASE10_UI.md) · [회원별 추천과 실패 사례](PHASE10_DIAGNOSIS.md)
 
+“술을 마시며 춤추고 사람들과 어울리고 싶어”라고 말하면 음주와 자유 댄스의 근거가 한 장소에 있는지 검사한다. “술 없이 춤추고 싶어”와 “K-POP 안무를 배우고 싶어”도 각각 비교해 볼 수 있다. 여러 날 중 한 번만 원하는 활동은 가능한 날에 배치한다. “첫날은 클럽에서 춤추고 둘째 날은 전시를 보고 싶어”처럼 날짜별로 지정할 수도 있다. [실행 결과와 복습 순서](PHASE10_EXPERIENCES.md)
+
+현재 추천은 필수·회피 조건을 통과한 여행을 **세 코스 모두 적합도순**으로 보여 준다. 날짜가 있는 코스에서는 **여행 날짜별 기상청 예보**를 펼쳐 방문지 대표 격자의 기온·강수확률과 발표시각을 확인할 수 있다. 로컬 서버는 루트 `.env`의 `KMA_WEATHER_KEY`를 사용한다. 예보 조회를 끄려면 같은 파일이나 서버 환경에 `PNJ_WEATHER_ENABLED=0`을 설정한다. 서버 환경에 설정한 값이 우선한다. 오프라인 키 설정 점검은 `.\.venv\Scripts\python.exe -X utf8 -m research._087_api_check`로 실행한다. [API별 인증·비용과 결과](PHASE10_API_READINESS.md)
+
+직접 맞는 코스가 세 개보다 적으면 같은 필수·회피 조건을 통과한 가까운 경험이 메인에 들어간다. 각 카드에서 추천 적합도와 대안으로 제시한 이유를 확인한다. 메인 아래 **또 다른 선택**과 **뜻밖의 발견**도 **이 코스 선택**을 누르면 같은 P/P&J/J 안내로 이어진다. [실제 화면 및 추천 정책](PHASE10_FINAL.md) · [3,306개 기본 장소와 추천 후보 갱신 방법](PHASE10_BULK.md)
+
 ## 9차 코스 안내 복습
 
 기존 [9차 코스 실습 화면](http://127.0.0.1:5173/#courses)도 로그인한 뒤 열 수 있다. 두 장소의 시간 계산을 복습하려면 “서울시립미술관 서소문본관 다음 덕수궁”을 입력하고, 미술관을 출발 장소로 고른다. 관람·이동·여유·예약과 날짜별 휴관 조건을 J에서 확인한다. 프런트 빌드 후 `npm.cmd --prefix frontend run test:courses`로 이 화면을 검사한다. [9차 사용법](PHASE9_UI.md) · [근거 자료](PHASE9_DATA.md) · [계산과 복습 순서](STUDY_GUIDE.md#9차-복습--저장한-코스-한-개를-세-화면으로-읽기)
 
-Docker에서는 기존 관광 카탈로그 배치 절차와 함께 일정 근거와 관악구 보완 자료를 영속 볼륨으로 복사한다. 관광 디렉터리가 준비된 실행 중인 서비스에서 아래 명령을 쓴다. 로컬 개발 서버는 프로젝트 안의 066·077을 직접 읽는다. 실제 10차 검증 환경은 Windows 로컬이다.
+Docker에서는 기존 관광 카탈로그 배치 절차와 함께 일정 근거와 보완 자료를 영속 볼륨으로 복사한다. 관광 디렉터리가 준비된 실행 중인 서비스에서 아래 명령을 쓴다. 로컬 개발 서버는 프로젝트 안의 066·077·079·080·084를 직접 읽는다. 실제 10차 검증 환경은 Windows 로컬이다.
 
 ```powershell
 docker compose cp ./backend/066_course_facts.json web:/app/data/processed/tourism/course_facts.json
 docker compose cp ./backend/077_gwanak_places.json web:/app/data/processed/tourism/077_gwanak_places.json
+docker compose cp ./backend/079_seoul_places.json web:/app/data/processed/tourism/079_seoul_places.json
+docker compose cp ./backend/080_nightlife_places.json web:/app/data/processed/tourism/080_nightlife_places.json
+docker compose cp ./backend/084_tourism_update.json web:/app/data/processed/tourism/084_tourism_update.json
+docker compose cp ./data/processed/tourism/bulk-recommendations.json web:/app/data/processed/tourism/bulk-recommendations.json
 ```
 
 평소의 나를 36문항으로 돌아보고, 답변에서 계산한 12각형 성향 프로필을 간직하는 모바일 중심 웹앱이다. 가입하면 첫 검사가 열린다. 중간에 멈추면 다음 로그인에서 이어 쓸 수 있고, 완료 후에는 홈과 마이페이지에서 현재 프로필과 이전 검사를 확인할 수 있다.

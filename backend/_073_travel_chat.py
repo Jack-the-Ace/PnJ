@@ -4,9 +4,10 @@
 95~127행의 TypedDict, 일반 노드, 조건부 엣지. 관광 조회는 054·062·068에 맡긴다.
 사용자가 답변을 작성하는 동안 서버 그래프나 DB 연결을 열어 두지 않는다.
 """
-import itertools
+import asyncio
 import re
 from datetime import date, datetime, timedelta, timezone
+from itertools import combinations, product
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -14,13 +15,21 @@ from langsmith import tracing_context
 from pydantic import Field, field_validator, model_validator
 
 from . import _016_baseline as rules
+from ._105_context_reply import companion_reply
+from ._052_tourism_data import server_setting
+from ._054_tourism_graph import course_lookup_session
 from . import _053_tourism_mcp as catalog
 from . import _062_recommendation_graph as ranking
 from . import _068_course_graph as courses
 from ._015_intent import Contract, MindState, analyze
+from ._081_experience_intent import ExperienceIntent, core_evidence, extract_experience, merge_experience
+from ._083_seoul_weather import forecast_for_day
+from ._090_trip_choices import mean_fit, ordered_choices
 
 
 class ChatMood(MindState):
+    experience: ExperienceIntent = Field(default_factory=ExperienceIntent)
+    repeat_activity: bool = False
     # 062에서 이미 해석하는 활기와 공개 자치구만 턴 사이에 전달한다. 숙소명·주소 원문은 담지 않는다.
     energetic: bool = False
     district: str | None = None
@@ -56,21 +65,14 @@ class StyleTurn(MoodTurn):
         if self.start_date is None and self.end_date is None:
             return self
         if not self.start_date or not self.end_date:
-            raise ValueError("시작일과 종료일을 함께 고르거나 ‘아직 미정’을 선택해 줘.")
+            raise ValueError("시작일과 종료일을 함께 고르거나 ‘아직 미정’을 선택해 주세요.")
         for value in (self.start_date, self.end_date):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-                raise ValueError("날짜를 연-월-일 형식으로 확인해 줘.")
+                raise ValueError("날짜를 연-월-일 형식으로 확인해 주세요.")
             date.fromisoformat(value)
         if self.end_date < self.start_date:
-            raise ValueError("종료일은 시작일과 같거나 늦어야 해.")
+            raise ValueError("종료일은 시작일과 같거나 늦어야 해요.")
         return self
-
-
-EMPATHY = {"피로": "많이 지쳤구나. 오늘은 네 속도에 맞춰 보자.", "기쁨": "기분 좋은 하루구나! 그 기분을 여행에도 담아 보자.",
-           "슬픔": "마음이 가라앉았구나. 서두르지 않아도 괜찮아.", "불안": "마음이 바쁜 날이구나. 하나씩 같이 골라 보자.",
-           "짜증": "마음처럼 풀리지 않았나 봐. 편하게 골라 보자.", "외로움": "외로운 마음을 이야기해 줘서 고마워.",
-           "평온": "편안한 기분이구나. 그 여유를 함께 이어 가보자.", "스트레스": "신경 쓸 일이 많았구나. 잠깐 숨을 돌려 보자.",
-           "지루함": "조금 색다른 하루가 그리웠구나.", "설렘": "기대되는 마음이 느껴져. 같이 골라 보자!"}
 
 
 def mood_turn(text):
@@ -80,20 +82,15 @@ def mood_turn(text):
     avoided = [area for area in mentioned if ranking.tourism.excludes_term(text, area)]
     districts = [area for area in mentioned if area not in avoided]
     energy = any(ranking.positive_mention(text, m) for m in ranking.ENERGY.finditer(text))
-    if len(state.emotions) > 1:
-        empathy = "여러 마음이 함께 드는 날이구나. 들려줘서 고마워."
-    elif state.emotions:
-        empathy = EMPATHY[state.emotions[0]]
-    elif energy:
-        empathy = "오늘은 활기가 느껴지는구나! 그 에너지를 담아 보자."
-    else:
-        empathy = "들려줘서 고마워. 네가 원하는 여행을 같이 찾아보자." if text.strip() else "괜찮아. 기분은 비워 두고 같이 골라 보자."
+    empathy = companion_reply(text)
     spans = list(SPAN.finditer(text))
     duration = mentioned_days(spans[-1]) if spans else None
-    return {"state": ChatMood(**state.model_dump(), energetic=energy, district=districts[0] if len(districts) == 1 else None,
+    return {"state": ChatMood(**state.model_dump(), energetic=energy, experience=extract_experience(text),
+                              repeat_activity=frequency(text)[0],
+                              district=districts[0] if len(districts) == 1 else None,
                               avoided_districts=avoided,
                               requested_days=duration if duration and 1 <= duration <= 366 else None),
-            "empathy": empathy, "method": "rules-v1"}
+            "empathy": empathy, "method": "rules-v1", "empathy_method": "context-haeyo-v3"}
 
 
 MAX_DAYS = 3
@@ -101,6 +98,21 @@ KST = timezone(timedelta(hours=9))
 ISO = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 SPAN = re.compile(r"(?:(\d{1,2})\s*박\s*(?:(\d{1,2})\s*일)?|(\d{1,2})\s*일\s*(?:간|동안|여행|코스)|이틀|사흘|당일(?:치기)?|\b(?:overnight|two[- ]days?|three[- ]days?|day trip)\b)", re.I)
 DAY_SPECIFIC = re.compile(r"첫\s*날|둘째\s*날|셋째\s*날|마지막\s*날|[1-9]\s*일\s*차|\bday\s*[1-9]\b", re.I)
+REPEAT = re.compile(r"매일|날마다|모든\s*날|each day|every (?:day|night)", re.I)
+FREQUENCY = re.compile(r"(?:" + REPEAT.pattern + r"|한\s*번만|한\s*차례만|(?:only\s+)?once)"
+                       r"(?:[은는]?\s*(?:말고|아니라|대신))?", re.I)
+TOTAL_BUDGET = re.compile(r"(?:여행\s*)?(?:전체|총)\s*(?:여행\s*)?예산(?:은|는|이|을)?\s*"
+                          r"(?:" + rules.MONEY.pattern + r"|(?:아직\s*)?미정)")
+
+
+def frequency(text, previous=False):
+    """횟수 정정만 따로 판정한다. '매일 말고'의 철회가 앞의 희망 활동까지 취소하지 않게 한다."""
+    repeat = previous
+    for hit in FREQUENCY.finditer(text):
+        repeat = bool(REPEAT.match(hit[0]))
+        if re.search(r"말고|아니라|대신", hit[0]):
+            repeat = not repeat
+    return repeat, FREQUENCY.sub(" ", text).strip()
 OPEN_STYLE = re.compile(r"(?:아직|그냥|여행|스타일[은을]?|잘|모르겠[어어요]*|정하지\s*않았[어어요]*|미정[이야요]*|상관없[어어요]*|아무거나|추천해\s*줘|없[어어요]*|딱히|특별히|원하는\s*(?:건|것은)|\s|[.!?])+", re.I)
 LODGING = re.compile(r"(?:숙소|호텔)(?:는|은|가|이|로는)?\s*([^,.!?;\n]{1,40}?)(?:에\s*(?:있고|있어(?:요)?|있는데|잡았고)|(?:이야|이고|이에요|예요|야)(?=[\s,.!?;]|$)|(?=[,.!?;\n]|$))")
 FOODS = {"한정식": r"한정식|한식\s*코스", "한식": r"한식", "디저트": r"디저트|dessert", "브런치": r"브런치|brunch",
@@ -133,7 +145,7 @@ def period(turn):
     if korean_day.search(text):
         supplied_year = start.year if start else None
         if any(not m[1] and not supplied_year for m in korean_day.finditer(text)):
-            return [], text, ["여행 연도를 확인하려면 시작일과 종료일을 달력에서 골라 줘."]
+            return [], text, ["여행 연도를 확인하려면 시작일과 종료일을 달력에서 골라 주세요."]
         text = korean_day.sub(lambda m: f"{int(m[1] or supplied_year):04}-{int(m[2]):02}-{int(m[3]):02}", text)
         # '12월 12일부터 14일까지'처럼 두 번째 달을 생략하면 첫 날짜의 달을 이어받는다.
         text = re.sub(r"(\d{4}-\d{2}-)\d{2}부터\s*(\d{1,2})일", lambda m: m[0].split("부터")[0] + "부터 " + m[1] + m[2].zfill(2), text)
@@ -142,18 +154,18 @@ def period(turn):
         try:
             parsed = [date.fromisoformat(m[0]) for m in iso]
         except ValueError:
-            return [], text, ["문장에 적은 날짜를 실제 달력 날짜로 고쳐 줘."]
+            return [], text, ["문장에 적은 날짜를 실제 달력 날짜로 고쳐 주세요."]
         if len(iso) >= 2 and re.search(r"부터|까지|[~～]|through|\bto\b", text[iso[-2].end():iso[-1].start()], re.I):
             start, end = parsed[-2:]
         elif end and start:
             duration = end - start
             start = parsed[-1]
             if (date.max - start) < duration:
-                return [], text, ["여행 기간이 달력 범위를 넘어가. 날짜를 다시 골라 줘."]
+                return [], text, ["여행 기간이 달력 범위를 넘어가요. 날짜를 다시 골라 주세요."]
             end = start + duration
         else:
             start = end = parsed[-1]
-        notes.append("마지막 여행 요청에 적은 날짜를 반영했어.")
+        notes.append("마지막 여행 요청에 적은 날짜를 반영했어요.")
         text = re.sub(ISO.pattern + r"(?:부터|까지|에|로)?", " ", text)
     elif (unspecified := re.search(r"(?:여행\s*날짜|날짜|일정)(?:는|은|를|을)?\s*(?:아직\s*)?미정(?:이야|으로|이에요|이구)?", text)):
         start = end = None
@@ -165,7 +177,7 @@ def period(turn):
         if relative:
             new_start = datetime.now(KST).date() + timedelta(days=("오늘","내일","모레").index(relative[1]))
             if start and end and end - start > date.max - new_start:
-                return [], text, ["여행 기간이 달력 범위를 넘어가. 날짜를 다시 골라 줘."]
+                return [], text, ["여행 기간이 달력 범위를 넘어가요. 날짜를 다시 골라 주세요."]
             end = new_start + (end - start) if start and end else new_start
             start = new_start
     match = list(SPAN.finditer(text))
@@ -174,16 +186,16 @@ def period(turn):
         hit = match[-1]
         length = mentioned_days(hit)
         if hit[1] and length != int(hit[1]) + 1:
-            return [], text, ["말해 준 숙박 수와 여행 일수가 달라. 기간을 다시 확인해 줘."]
+            return [], text, ["말씀하신 숙박 수와 여행 일수가 달라요. 기간을 다시 확인해 주세요."]
         text = SPAN.sub(" ", text)
     elif courses.trip_span(text) == "다일 여행" and not (start and end and length > 1):
-        return [], text, ["여러 날 여행이라면 시작일과 종료일 또는 정확한 일수를 알려줘."]
+        return [], text, ["여러 날 여행이라면 시작일과 종료일 또는 정확한 일수를 알려 주세요."]
     if length < 1:
-        return [], text, ["종료일이 시작일보다 빨라. 기간을 다시 확인해 줘."]
+        return [], text, ["종료일이 시작일보다 빨라요. 기간을 다시 확인해 주세요."]
     if length > MAX_DAYS:
-        return [], text, [f"요청한 {length}일을 확인했어. 현재는 한 번에 최대 {MAX_DAYS}일의 코스를 구성할 수 있어."]
+        return [], text, [f"요청한 {length}일을 확인했어요. 현재는 한 번에 최대 {MAX_DAYS}일의 코스를 구성할 수 있어요."]
     if start and (date.max - start).days < length - 1:
-        return [], text, ["일정을 구성할 수 있는 날짜 범위를 벗어났어. 달력을 확인해 줘."]
+        return [], text, ["일정을 구성할 수 있는 날짜 범위를 벗어났어요. 달력을 확인해 주세요."]
     return [(start + timedelta(days=i)).isoformat() if start else None for i in range(length)], text.strip(), notes
 
 
@@ -199,7 +211,7 @@ def food_filter(text, records):
                             or re.match(r"^(?:은|는|이|가|을|를|도)?\s*(?:없이|없는|안\s*(?:먹|마)|(?:먹|마시)고\s*싶지)", suffix))
                 (avoided if negative else positive).append(label)
     if avoided or re.search(r"알레르기|allerg(?:ic|y)|글루텐\s*프리", text, re.I):
-        return {}, ["음식 성분·교차 접촉이나 식단 제외 조건을 현재 자료로 검증할 수 없어. 음식 조건을 직접 확인한 뒤 선택해 줘."], True
+        return {}, ["음식 성분·교차 접촉이나 식단 제외 조건을 현재 자료로 확인하기 어려워요. 음식 조건을 직접 확인한 뒤 선택해 주세요."], True
     if not positive:
         return {}, [], False
     names = {}
@@ -208,7 +220,7 @@ def food_filter(text, records):
                 re.search(FOODS[v], " ".join([p.name_ko, p.description or "", p.activity_basis or ""]), re.I) for v in positive):
             names[p.id] = [p.name_ko]
     label = "·".join(dict.fromkeys(positive))
-    note = f"공개 음식점·카페 자료에서 {label} 근거를 확인했어. 당일 메뉴는 운영처 확인이 필요해." if names else f"현재 음식점·카페 자료에서 {label} 근거를 찾지 못했어."
+    note = f"공개 음식점·카페 자료에서 {label} 근거를 확인했어요. 당일 메뉴는 운영처 확인이 필요해요." if names else f"현재 음식점·카페 자료에서 {label} 근거를 찾지 못했어요."
     return names, [note], not names
 
 
@@ -223,38 +235,40 @@ class TravelState(TypedDict, total=False):
     earlier_turn: dict
     names: dict
     daily: list
+    daily_extras: list
+    remaining: list
+    candidate_limit: int
     limits: list[str]
     calls: list
     notes: list
     status: str
     message: str
     options: list
+    related: list
+    discovery: list
     mind: dict
+    segments: list
+    flexible: bool
+    day_decisions: list
 
 
-def merge_turns(state):
-    """기분·달력·마지막 요청을 합친다. 숙소 주소를 방문 지역이나 예약으로 취급하지 않는다."""
-    turn = state["turn"]
-    dates, text, notes = period(turn)
+def prepare_segment(turn, dates, text, notes):
+    """기분·달력·해당 날짜의 요청을 합친다. 숙소 주소를 방문 지역이나 예약으로 취급하지 않는다."""
     base = {"dates": dates, "notes": notes, "options": [], "calls": [], "mind": turn.mood.model_dump()}
     if not dates:
         return {**base, "status": "unsupported", "message": notes[-1]}
-    if DAY_SPECIFIC.search(text):
-        # 현재 날짜별 운영 검사는 가능하지만 날짜마다 다른 희망을 지정하는 계약은 없다.
-        # 첫날과 둘째 날의 조건을 합쳐 두 날짜 모두에 적용하는 오류를 막는다.
-        return {**base, "status": "clarify", "message": "현재는 여행 전체에 공통인 희망으로 날짜별 코스를 구성해. 날짜마다 다른 활동을 원하면 하루씩 나눠 조회해 줘."}
     lodging = LODGING.search(text)
     if lodging:
         locality = next((v for v in catalog.DISTRICTS if v in lodging[1]), None)
-        notes.append((f"숙소 지역은 {locality}로 들었어. " if locality else "숙소 위치는 별도 확인이 필요해. ") +
-                     "숙소와 첫 장소 사이 이동시간은 미확인이야.")
+        notes.append((f"숙소 지역은 {locality}로 말씀하셨네요. " if locality else "숙소 위치는 별도 확인이 필요해요. ") +
+                     "숙소와 첫 장소 사이 이동시간은 아직 확인되지 않았어요.")
         if re.search(r"숙소\s*(?:바로\s*)?(?:근처|주변|도보\s*\d+분)", turn.text):
-            return {**base, "status": "empty", "message": "숙소 기준 거리를 확인할 경로 자료가 부족해. 방문할 자치구로 다시 알려줘."}
+            return {**base, "status": "empty", "message": "숙소 기준 거리를 확인할 경로 자료가 부족해요. 방문할 자치구로 다시 알려 주세요."}
         text = text[:lodging.start()] + " " + text[lodging.end():]
     try:
         records = catalog.read_places(catalog.RECOMMENDATION_CATALOG)
     except (ValueError, KeyError, OSError):
-        return {**base, "status": "unavailable", "message": "서울 관광 자료를 읽을 수 없었어. 잠시 후 다시 시도해 줘."}
+        return {**base, "status": "unavailable", "message": "서울 관광 자료를 읽을 수 없었어요. 잠시 후 다시 시도해 주세요."}
     names, food_notes, blocked = food_filter(text, records)
     notes.extend(food_notes)
     if blocked:
@@ -285,7 +299,8 @@ def merge_turns(state):
     # 새 발화에서 다시 지목한 지역은 054가 최신 희망/회피로 해석한다. 앞서 피한 나머지 지역은 유지한다.
     avoided_districts = [area for area in turn.mood.avoided_districts if area not in text]
     # 1,000자 희망에도 첫 턴의 단서가 그대로 전달되도록 원문 앞에 단어를 붙이지 않는다.
-    earlier_turn = {"energetic": turn.mood.energetic and not corrected, "avoided_districts": avoided_districts}
+    earlier_turn = {"energetic": turn.mood.energetic and not corrected, "avoided_districts": avoided_districts,
+                    "experience": turn.mood.experience.model_dump()}
     mind = analyze(text, previous).state
     caps = [int(m[1]) - int(m[2] == "미만") for v in mind.context.budget if (m := re.fullmatch(r"(\d+)원 (이하|미만)", v))]
     if "예산" in text and not caps:
@@ -294,7 +309,7 @@ def merge_turns(state):
         caps.append(0)
     budget = min(caps) if caps else None
     if budget is not None and not 0 <= budget <= 100_000_000:
-        return {**base, "status": "clarify", "message": "코스에 적용할 예산 상한을 0원 이상 1억 원 이하로 다시 알려줘."}
+        return {**base, "status": "clarify", "message": "코스에 적용할 예산 상한을 0원 이상 1억 원 이하로 다시 알려 주세요."}
     return {**base, "status": "ready", "previous": previous, "text": text, "names": names,
             "budget": budget, "district": district, "earlier_turn": earlier_turn, "mind": mind.model_dump()}
 
@@ -303,41 +318,196 @@ def route_step(state):
     return "continue" if state["status"] == "ready" else "stop"
 
 
+def spread_independent_wishes(turn, dates, text, whole):
+    """날짜를 정하지 않은 독립 희망만 발화 순서로 나눈다. 조건절은 매일 보존한다."""
+    clauses = [s.strip() for s in re.split(
+        r"(?<!\d)\.|\.(?!\d)|[!?;。\n]+|(?:^|\s)그리고\s+|\band\s+(?=i\s+(?:also\s+)?want\b)",
+        text, flags=re.I) if s.strip()]
+    groups, shared = [], []
+    unassigned_wish = False
+    # 음주·춤·사교가 하나의 방문 경험일 수 있다. 완결된 다른 활동과 함께 말한 경우만 날짜를 나눈다.
+    nightlife = {"클럽", "음주", "춤", "사교", "교류 프로그램", "자유 댄스", "야간 활동"}
+    for clause in clauses:
+        mind = analyze(clause).state
+        experience = extract_experience(clause)
+        labels = set(mind.desired + experience.primary)
+        if not rules.WANT.search(clause) or not labels:
+            shared.append(clause)
+            if ((labels or rules.WANT.search(clause))
+                    and not (rules.AVOID.search(clause) or rules.NEED.search(clause) or rules.MONEY.search(clause))):
+                unassigned_wish = True
+            continue
+        if groups and labels <= nightlife and groups[-1][1] <= nightlife:
+            groups[-1][0].append(clause)
+            groups[-1][1].update(labels)
+        else:
+            groups.append(([clause], labels))
+    clarify = {**whole, "status": "clarify", "message": "함께할 활동과 나눠 할 활동을 ‘첫날은 …, 둘째 날은 …’처럼 알려 주세요."}
+    if groups and unassigned_wish:
+        return clarify
+    if len(groups) < 2:
+        return whole
+    # 같은 날·양자택일·정정, 또는 일차별 경계를 결정하기 어려운 이전 희망은 임의 배분하지 않는다.
+    labels = set().union(*(values for _, values in groups))
+    prior = set(turn.mood.desired + turn.mood.experience.primary)
+    if (len(groups) > len(dates) or not prior <= labels
+            or any(a & b for (_, a), (_, b) in combinations(groups, 2))
+            or re.search(r"같은\s*(?:날|밤|저녁)|하루에|한날|한꺼번에|연달아|이어서|한\s*장소에서|또는|아니면|대신|말고|(?:same|one) day|instead|either|\bor\b", text, re.I)):
+        return clarify
+    # 한 희망 속에 필수·회피·지역이 붙으면 적용 범위가 모호하다. 별도 문장에 적은 공통 조건은 그대로 전달한다.
+    for phrases, _ in groups:
+        for phrase in phrases:
+            if (rules.AVOID.search(phrase) or rules.NEED.search(phrase) or rules.MONEY.search(phrase)
+                    or extract_experience(phrase).required or any(d in phrase for d in catalog.DISTRICTS)
+                    or analyze(phrase).state.context.transport):
+                return {**whole, "status": "clarify", "message": "해당 지역이나 조건을 모든 날에 적용할지, 어느 활동에만 적용할지 알려 주세요."}
+    # 공통 기분과 이전 필수·회피는 유지하고 이번에 날짜별로 나눈 활동만 이전 상태에서 뺀다.
+    mood = turn.mood.model_copy(update={"desired": [], "emotions": whole["mind"]["emotions"],
+        "experience": turn.mood.experience.model_copy(update={"primary": []})})
+    segments = []
+    for phrases, _ in groups:
+        segment = prepare_segment(turn.model_copy(update={"mood": mood}), dates, "\n".join(shared + phrases), [])
+        if segment["status"] != "ready":
+            return segment
+        segments.append(segment)
+    whole["notes"].append("별도로 말한 활동을 이야기한 순서대로 하루에 한 경험씩 나눴어요. 날짜를 지정하면 그 순서에 맞춰 드릴게요.")
+    return {**whole, "segments": segments + [None] * (len(dates) - len(segments)), "flexible": False}
+
+
+def merge_turns(state):
+    """일차 앞의 공통 조건은 모든 날에 적용하고, 일차 뒤의 희망은 해당 날에만 보낸다."""
+    turn = state["turn"]
+    dates, text, notes = period(turn)
+    if dates and dates[0] and dates[0] < datetime.now(KST).date().isoformat():
+        return {"dates": dates, "notes": notes, "options": [], "calls": [], "mind": turn.mood.model_dump(),
+                "status": "unsupported", "message": "이미 지난 여행일이 포함되어 있어요. 오늘 이후의 날짜나 ‘아직 미정’을 선택해 주세요."}
+    markers = list(DAY_SPECIFIC.finditer(text))
+    if not markers or not dates:
+        repeat, text = frequency(text, turn.mood.repeat_activity)
+        result = prepare_segment(turn, dates, text, notes)
+        intent = merge_experience(turn.mood.experience.model_dump(), extract_experience(text))
+        # 여행 전체에 한 경험만 말하면 한 번 방문하고 나머지는 자유 일정으로 둔다.
+        # 여러 희망 또는 매일 반복한다는 표현에는 각 날의 편성을 적용한다.
+        desired = set(result.get("mind", {}).get("desired", []))
+        other_goals = desired - {"음주", "춤", "클럽", "사교", "음악 감상"}
+        specific = core_evidence(intent)
+        one_experience = (bool(specific) and not other_goals) or (not specific and len(desired) == 1)
+        result["flexible"] = len(dates) > 1 and one_experience and not repeat
+        if result["status"] == "ready" and len(dates) > 1 and not repeat:
+            return spread_independent_wishes(turn, dates, text, result)
+        return result
+    # 전체라고 명시한 예산은 문장 어디에 있어도 모든 날과 마지막 합계 검사에 쓴다.
+    # '둘째 날 예산'처럼 전체 표시가 없는 부분은 해당 날짜에 남긴다.
+    totals = list(TOTAL_BUDGET.finditer(text))
+    if totals:
+        total_phrase = totals[-1][0]
+        text = TOTAL_BUDGET.sub(" ", text)
+        markers = list(DAY_SPECIFIC.finditer(text))
+    common = text[:markers[0].start()].strip(" ,.")
+    shared_text = ". ".join(v for v in [common, total_phrase if totals else ""] if v)
+    shared = prepare_segment(turn, dates, shared_text, notes)
+    if shared["status"] != "ready":
+        return shared
+    labels = {"첫날": 1, "둘째날": 2, "셋째날": 3, "마지막날": len(dates)}
+    phrases = {}
+    for i, marker in enumerate(markers):
+        key = re.sub(r"\s+", "", marker[0]).lower()
+        index = labels[key] if key in labels else int(re.search(r"\d+", key)[0])
+        end = markers[i+1].start() if i+1 < len(markers) else len(text)
+        phrase = re.sub(r"^(?:에는|에는요|엔|은|는|에)?[\s,:]*", "", text[marker.end():end]).strip(" ,.")
+        if index > len(dates) or index in phrases or not phrase:
+            return {**shared, "status":"clarify", "message":"선택한 기간 안에서 각 일차와 하고 싶은 활동을 한 번씩 알려 주세요."}
+        # '첫날은 춤추고 둘째 날은 전시를 보고 싶어'에서 두 절이 공유하는 희망 술어를 복원한다.
+        if phrase.endswith("고") and rules.WANT.search(text[end:]) and not rules.WANT.search(phrase):
+            phrase += " 싶어"
+        phrases[index] = phrase
+    segments = []
+    for index in range(1, len(dates)+1):
+        if index not in phrases:
+            segments.append(shared if common else None)
+            continue
+        # 일차를 지정한 새 활동은 이전 턴의 일반 희망을 대체한다. 회피·필수·감정·예산은 이어받는다.
+        mood = turn.mood
+        if rules.mentions(phrases[index], rules.ACTIVITIES) or extract_experience(phrases[index]).primary:
+            mood = mood.model_copy(update={"desired": [], "experience": ExperienceIntent(
+                required=mood.experience.required, avoided=mood.experience.avoided)})
+        segment = prepare_segment(turn.model_copy(update={"mood":mood}), dates,
+                                  (shared_text + ". " if shared_text else "") + phrases[index], [])
+        if segment["status"] != "ready":
+            return {**segment, "message":f"{index}일차 · {segment['message']}"}
+        segments.append(segment)
+    return {**shared, "segments":segments}
+
+
 async def get_days(state):
     """해당 날짜별로 068의 운영·활동·회피 검사를 수행한다. 날짜 미정이면 같은 조회 결과를 재사용한다."""
-    seen, daily, calls, limits = {}, [], [], []
+    seen, daily, calls, limits = {}, [], list(state.get("calls", [])), []
+    decisions, daily_extras, remaining = [], [], []
+    notes = list(state.get("notes", []))
+    candidate_limit = state.get("candidate_limit", 9)
     for index, day in enumerate(state["dates"], 1):
-        if day not in seen:
-            req = courses.CourseRequest(text=state["text"], previous=state["previous"], date=day,
-                                        district=state["district"], budget_won=state["budget"])
-            seen[day] = await courses.propose(req, state["profile"], candidate_limit=9,
-                                              daily_segment=True, public_names=state["names"],
-                                              earlier_turn=state["earlier_turn"])
-            calls.extend({**call, "day_index": index} for call in seen[day]["retrieval"])
-        result = seen[day]
+        segment = state["segments"][index-1] if "segments" in state else state
+        if segment is None:
+            daily.append([None])
+            daily_extras.append({})
+            remaining.append({})
+            continue
+        cache_key = (day, segment["text"])
+        if cache_key not in seen:
+            req = courses.CourseRequest(text=segment["text"], previous=segment["previous"], date=day,
+                                        district=segment["district"], budget_won=segment["budget"])
+            seen[cache_key] = await courses.propose(req, state["profile"], candidate_limit=candidate_limit,
+                                              daily_segment=True, public_names=segment["names"],
+                                              earlier_turn=segment["earlier_turn"])
+            calls.extend({**call, "day_index": index} for call in seen[cache_key]["retrieval"])
+        result = seen[cache_key]
+        complete = result.get("lookup_complete", True)
+        if not complete:
+            warning = result.get("lookup_warning") or result["message"]
+            if warning not in notes:
+                notes.append(warning)
+        remaining.append({kind: (count, result.get("remaining_best_fit", {}).get(kind))
+                          for kind, count in result.get("remaining_by_kind", {}).items() if count and complete})
+        daily_extras.append({name: result.get(name, []) for name in ("related", "discovery")})
+        decisions.append({"day_index":index, "state":result.get("state", segment["mind"]),
+                          "experience":result.get("experience_intent", {}), "core":result.get("core_activities", []),
+                          "excluded":result.get("exclusions", {})})
         if not result["options"]:
+            if state.get("flexible") and result["status"] == "empty":
+                daily.append([])
+                limits.append(result["message"])
+                continue
             label = f"{index}일차에 " if len(state["dates"]) > 1 else ""
-            return {"status": result["status"], "message": label + result["message"], "calls": calls}
+            return {"status": result["status"], "message": label + result["message"], "calls": calls, "day_decisions":decisions}
         if len(result["options"]) < 3:
             # 실제 일정/활동 검사에서 남은 수와 탈락 근거를 안내해 자료 부족과 서버 오류를 구분한다.
             prefix = f"{index}일차에 " if len(state["dates"]) > 1 else ""
             excluded = result.get("exclusions", {})
             if excluded:
                 reason = max(excluded, key=excluded.get)
-                limits.append(f"{prefix}‘{reason}’ 때문에 관광 후보 {excluded[reason]}곳을 제외했어.")
+                limits.append(f"{prefix}‘{reason}’ 때문에 관광 후보 {excluded[reason]}곳을 제외했어요.")
             elif result.get("schedule_reasons"):
                 limits.extend(result["schedule_reasons"])
             else:
-                limits.append(f"{prefix}현재 관광 자료와 일정 조건으로 연결되는 핵심 장소가 {len(result['options'])}곳이야.")
+                limits.append(f"{prefix}현재 관광 자료와 일정 조건으로 연결되는 핵심 장소가 {len(result['options'])}곳이에요.")
         daily.append(result["options"])
-    return {"daily": daily, "limits": limits, "calls": calls, "mind": result.get("state", state["mind"])}
+    return {"daily": daily, "daily_extras": daily_extras, "remaining": remaining,
+            "limits": limits, "calls": calls, "day_decisions":decisions, "notes": notes,
+            "mind": state["mind"] if "segments" in state else result.get("state", state["mind"])}
 
 
-def combined_course(parts, budget):
+def combined_course(parts, budget, day_indices=None):
     """요청한 모든 날짜의 검증된 방문을 합친다. 방문 중복과 전체 예산 상한을 조합마다 검사한다."""
     ids = [ident for part in parts for ident in part["stop_ids"]]
     if len(set(ids)) != len(ids):
         return None
+    for i, (earlier, following) in enumerate(zip(parts, parts[1:])):
+        if day_indices and day_indices[i+1] > day_indices[i] + 1:
+            continue
+        after_midnight = earlier["days"][0]["stops"][-1].get("next_day_departure_minute")
+        first_start = following.get("start_time") or following["days"][0]["stops"][0].get("fixed_time")
+        if after_midnight is not None and first_start and courses.scheduling.minutes(first_start) < after_midnight:
+            return None
     cost = {k: sum(part["cost"][k] for part in parts) for k in ("known_won","unknown_count")}
     if budget is not None and cost["known_won"] > budget:
         return None
@@ -346,48 +516,146 @@ def combined_course(parts, budget):
         return {**first, "end_date": first["date"]}
     days = [{**p["days"][0], "day_index": i} for i, p in enumerate(parts, 1)]
     core_names = [next(s["place"]["name_ko"] for s in day["stops"] if s["role"] == "anchor") for day in days]
-    notes = ["숙박·야간 이동과 다음 날 출발지는 별도야. 날짜별 첫 방문부터 안내할게."]
+    notes = ["숙박·야간 이동과 다음 날 출발지는 별도예요. 날짜별 첫 방문부터 안내해 드릴게요."]
     if budget is not None and cost["unknown_count"]:
-        notes.append("미확인 비용과 숙박비가 있어 여행 전체가 예산 안에 드는지는 확인이 필요해.")
+        notes.append("미확인 비용과 숙박비가 있어 여행 전체가 예산 안에 드는지는 확인이 필요해요.")
     reasons = list(dict.fromkeys(v for p in parts for v in p["reasons"]))
     checks = list(dict.fromkeys(v for p in parts for v in p["checks"]))
     info = [p["personalization"] for p in parts]
-    averages = {k: sum(p["components"][k]["contribution"] for p in info)/len(info) for k in info[0]["components"]}
+    # 점수를 계산할 근거가 없는 날을 0점으로 나누면 정보가 적다는 이유로 순위가 내려간다.
+    scored_days = [p for p in info if p["score"] is not None]
+    averages = {k: sum(p["components"][k]["contribution"] for p in scored_days) / len(scored_days)
+                if scored_days else 0 for k in info[0]["components"]}
+    kinds = {p.get("match_kind", "direct") for p in parts}
+    match_kind = next((kind for kind in ("discovery", "nearby") if kind in kinds), "direct")
+    match_reason = " ".join(dict.fromkeys(p["match_reason"] for p in parts if p.get("match_reason") and p.get("match_kind") == match_kind))
     return {**first, "kind": "multi_day", "concept": " · ".join(core_names), "end_date": days[-1]["date"],
+            "match_kind": match_kind, "match_reason": match_reason, "fixed": [f for part in parts for f in part["fixed"]],
             "days": days, "stop_ids": ids, "checks": checks + notes, "reasons": reasons,
             "cost": cost, "timing_status": "conditional", "personalization": {
-                **info[0], "score": sum(averages.values()) if any(p["score"] is not None for p in info) else None,
+                **info[0], "score": float(mean_fit([p["score"] for p in scored_days])) if scored_days else None,
                 "components": {k: {"contribution":v} for k,v in averages.items()},
                 "daily": info, "profile_reason": " / ".join(dict.fromkeys(p["profile_reason"] for p in info)),
                 "mood_reason": " / ".join(dict.fromkeys(p["mood_reason"] for p in info))}}
 
 
-def select_trips(state):
-    """최대 9³개의 조합을 확인한다. 동점일 때는 기존 추천 순서를 보존하며 서로 다른 여행을 제시한다."""
-    pool = []
-    for parts in itertools.product(*state["daily"]):
-        course = combined_course(parts, state["budget"])
+def sorted_trips(state, daily, kinds):
+    """각 일차의 후보를 다시 합쳐 예산·중복 방문·자정 경계를 검사하고 실제 코스 적합도로 정렬한다."""
+    for order, parts in ordered_choices(daily, state.get("flexible"), kinds, state["budget"]):
+        visits = [part for part in parts if part is not None]
+        course = combined_course(visits, state["budget"], [i for i, part in enumerate(parts) if part is not None])
         if course:
-            # 필수·회피 근거 수준, 희망 활동 일치 개수, 실제 점수 순. 만족 확률은 산출하지 않는다.
-            priority = tuple(sum(p["personalization"]["priority"][i] for p in parts) for i in range(3))
-            pool.append((priority, -(course["personalization"]["score"] or 0), course))
-    pool.sort(key=lambda item: item[:2])
-    options, sets = [], set()
-    for _, _, course in pool:
-        identity = frozenset(course["stop_ids"])
-        if identity not in sets:
-            sets.add(identity)
-            options.append({**course, "rank": len(options) + 1})
-            if len(options) == 3:
+            if len(visits) < len(parts):
+                # 자유 일정에도 날짜를 남긴다. 장소·요금·체류시간은 이용자가 정하기 전까지 미정이다.
+                days = []
+                for i, part in enumerate(parts):
+                    if part is None:
+                        days.append({"day_index": i+1, "date": state["dates"][i], "free_day": True, "stops": []})
+                    else:
+                        days.append({**part["days"][0], "day_index": i+1})
+                course = {**course, "kind": "multi_day", "days": days, "date": state["dates"][0],
+                          "end_date": state["dates"][-1], "checks": [*course["checks"], "자유 일정과 숙박·날짜 사이 이동 비용은 별도예요."]}
+            course["days"] = [{**day, "match_kind": part.get("match_kind", "direct"),
+                               "match_reason": part.get("match_reason", "")} if part else day
+                              for day, part in zip(course["days"], parts)]
+            yield order, course
+
+
+def extra_trips(state, section, used):
+    """메인에서 고른 방문지를 먼저 빼고 추가 코스의 모든 날에 같은 비용·시간·회피 검사를 적용한다."""
+    daily = []
+    for main, extras in zip(state["daily"], state["daily_extras"]):
+        if main == [None]:
+            daily.append(main)
+            continue
+        # 명시한 날짜별 희망은 보존한다. 한 날짜에서 다른 경험을 고르면 나머지 날은 원래 희망을 유지할 수 있다.
+        candidates = extras.get(section, []) + main
+        available = {}
+        for course in candidates:
+            ids = tuple(course["stop_ids"])
+            if not used.intersection(ids):
+                available.setdefault(ids, course)
+        daily.append(list(available.values()))
+    kinds = {"discovery"} if section == "discovery" else {"direct", "nearby"}
+    result = []
+    for _, course in sorted_trips(state, daily, kinds):
+        if not used.intersection(course["stop_ids"]):
+            used.update(course["stop_ids"])
+            result.append({**course, "rank": len(result) + 1})
+            if len(result) == 2:
                 break
+    return result
+
+
+def wider_limit(state, options):
+    """날짜별 후순위로 직접 코스의 빈자리를 채우거나 마지막 순위를 높일 가능성이 있을 때만 전체를 검사한다."""
+    remainder = state.get("remaining", [])
+    if state.get("candidate_limit", 9) != 9 or not any(remainder):
+        return None
+    daily = []
+    for candidates, unused in zip(state["daily"], remainder):
+        bounds = {}
+        for part in candidates:
+            label = part.get("match_kind", "direct") if part else "free"
+            score = part["personalization"]["score"] if part else None
+            key = (label, score is None, False)
+            if key not in bounds or (score is not None and score > bounds[key]):
+                bounds[key] = score
+        for kind, (_, best) in unused.items():
+            bounds[kind, True, True] = None
+            if best is not None:
+                bounds[kind, False, True] = best
+        daily.append([(k[0], value, k[2]) for k, value in bounds.items()])
+    choices = ((p,) for day in daily for p in day) if state.get("flexible") else product(*daily)
+    for parts in choices:
+        if not any(unseen for _, _, unseen in parts):
+            continue
+        kind = "nearby" if any(k == "nearby" for k, _, _ in parts) else "direct"
+        same = [c for c in options if c.get("match_kind", "direct") == kind]
+        if kind == "nearby" and len(options) == 3 and not same:
+            continue
+        scores = [value for _, value, _ in parts if value is not None]
+        lowest = same[-1]["personalization"]["score"] if same else None
+        if (len(options) < 3 or (kind == "direct" and len(same) < 3) or
+                (scores and (lowest is None or float(mean_fit(scores)) > lowest))):
+            # 각 종류별 남은 ID의 실측 수를 더한다. 그래프는 최초 조회 뒤 최대 한 차례만 재탐색한다.
+            return 9 + max(count for day in remainder for count, _ in day.values())
+    return None
+
+
+def select_trips(state):
+    """메인 세 코스의 순위를 확정한 뒤, 선택된 모든 장소와 겹치지 않는 추가 여행을 따로 고른다."""
+    chosen, sets = [], set()
+    # 조회 범위를 넓힐지는 모든 여행일을 합친 뒤 결정한다. 직접 코스가 세 개면 연관 경험은 추가 영역에 둔다.
+    for kind in ("direct", "nearby"):
+        for order, course in sorted_trips(state, state["daily"], {kind}):
+            identity = frozenset(course["stop_ids"])
+            if identity not in sets:
+                sets.add(identity)
+                chosen.append((order, course))
+                if len(chosen) == 3:
+                    break
+        if len(chosen) == 3:
+            break
+    # 대안이 들어왔어도 표시 순위·퍼센트는 직접 코스와 똑같은 원점수 정렬을 따른다.
+    options = [{**course, "rank": rank} for rank, (_, course) in
+               enumerate(sorted(chosen, key=lambda item: item[0]), 1)]
+    more = wider_limit(state, options)
+    if more is not None:
+        return {"status": "ready", "candidate_limit": more}
     if len(options) == 3:
-        message = "네가 말해 준 조건으로 세 가지 여행을 골랐어."
+        message = "말씀하신 조건으로 세 가지 여행을 골랐어요."
     elif options:
-        message = f"장소와 방문 조건을 함께 확인한 코스는 {len(options)}개야. "
-        message += " ".join(dict.fromkeys(state.get("limits", []))) or "여행 전체에서 중복 방문 없이 기간과 예산 조건을 지킨 조합만 남겼어."
+        message = f"장소와 방문 조건을 함께 확인한 코스는 {len(options)}개예요. "
+        message += " ".join(dict.fromkeys(state.get("limits", []))) or "여행 전체에서 중복 방문 없이 기간과 예산 조건을 지킨 조합만 남겼어요."
     else:
-        message = "요청한 기간 모두에 서로 다른 방문지를 배치하고 예산을 지킬 수 있는 코스를 찾지 못했어."
-    return {"status": "ok" if options else "empty", "options": options, "message": message}
+        message = " ".join(dict.fromkeys(state.get("limits", []))) or "요청한 기간 모두에 서로 다른 방문지를 배치하고 예산을 지킬 수 있는 코스를 찾지 못했어요."
+    used = {ident for course in options for ident in course["stop_ids"]}
+    extras = {}
+    for name in ("related", "discovery"):
+        if options and any(day.get(name) for day in state.get("daily_extras", [])):
+            extras[name] = extra_trips(state, name, used)
+    return {"status": "ok" if options else "empty", "options": options, "message": message, **extras}
 
 
 builder = StateGraph(TravelState)
@@ -397,15 +665,35 @@ builder.add_node("select_trips", select_trips)
 builder.add_edge(START, "merge_turns")
 builder.add_conditional_edges("merge_turns", route_step, {"continue":"get_days", "stop":END})
 builder.add_conditional_edges("get_days", route_step, {"continue":"select_trips", "stop":END})
-builder.add_edge("select_trips", END)
+builder.add_conditional_edges("select_trips", route_step, {"continue": "get_days", "stop": END})
 GRAPH = builder.compile()
+
+
+async def trip_forecasts(options):
+    """순위가 정해진 뒤 방문일별 공공 격자만 조회한다. 여러 구에 걸치면 서울 대표 예보로 표시한다."""
+    if (server_setting("PNJ_WEATHER_ENABLED") or "1").lower() in {"0", "false", "off"}:
+        return []
+    districts = {}
+    for course in options:
+        for day in course["days"]:
+            if day["date"] and day["stops"]:
+                areas = districts.setdefault(day["date"], set())
+                areas.update(stop["place"].get("district") for stop in day["stops"])
+    tasks = [asyncio.to_thread(forecast_for_day, day, next(iter(areas)) if len(areas) == 1 else None)
+             for day, areas in sorted(districts.items())]
+    return list(await asyncio.gather(*tasks))
 
 
 async def recommend(turn, profile):
     """그래프가 끝나면 원문은 버린다. 날짜·구조화 항목·공개 장소·검증한 이유만 반환한다."""
     with tracing_context(enabled=False):
-        result = await GRAPH.ainvoke({"turn":turn, "profile":profile})
+        async with course_lookup_session():
+            result = await GRAPH.ainvoke({"turn":turn, "profile":profile})
     dates = result["dates"]
+    forecasts = await trip_forecasts(result["options"])
     return {"status": result["status"], "message": result["message"], "options": result["options"],
+            "related": result.get("related", []), "discovery": result.get("discovery", []),
+            "forecasts": forecasts,
+            "day_decisions": result.get("day_decisions", []),
             "state": result["mind"], "travel_notes": result["notes"], "retrieval": result["calls"],
             "start_date": dates[0] if dates else turn.start_date, "end_date": dates[-1] if dates else turn.end_date}

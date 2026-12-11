@@ -53,6 +53,11 @@ class CourseState(TypedDict, total=False):
     daily_segment: bool
     public_names: dict
     earlier_turn: dict
+    checked_ids: list
+    checked_main_ids: list
+    batch: list
+    discovery: list
+    lookup_stopped: bool
 
 
 MULTIDAY = re.compile(r"(?:[1-9]\d*|하룻|하루|한|두|세)\s*박|(?:[2-9]|\d{2,})\s*일(?:간|짜리|동안|여행)|이틀|사흘|며칠간|overnight|multi.day|(?:[2-9]|\d{2,}|two|three|four)\s*[- ]?\s*days?\b", re.I)
@@ -74,7 +79,8 @@ def trip_span(text):
 def read_request(state):
     """명시된 제약을 보존한다. 다일 요청은 일정을 생성하기 전에 지원 범위를 알린다."""
     request = state["request"]
-    base = {"calls": [], "proposals": [], "rejected": [], "message": ""}
+    base = {"calls": [], "proposals": [], "rejected": [], "checked_ids": [], "checked_main_ids": [],
+            "discovery": [], "message": ""}
     span = trip_span(request.text)
     previous_multiday = request.previous and "다일 여행" in request.previous.context.time
     if not state.get("daily_segment") and ((request.days or 1) > 1 or span == "다일 여행" or (previous_multiday and not request.days and span is None)):
@@ -120,12 +126,15 @@ def read_request(state):
                 "ordered_stops": bool(re.search(r"다음|차례로|순서로|먼저|이어서|\bthen\b", request.text, re.I)),
                 "single_stop": request.single_stop or bool(ONLY.search(request.text)),
                 "fixed_place_id": fixed.place_id if fixed else None, "fixed_time": fixed.time if fixed else None}
+    settings["strict_conditions"] = state.get("daily_segment", False)
     return {**base, "status": "ready", "settings": settings, "named_places": eligible_names}
 
 
 async def recommend_anchors(state):
     """062의 같은 실행에서 핵심 장소와 회원의 현재 조건을 얻는다. 원문은 보관하지 않는다."""
     kwargs = {"candidate_limit": state["candidate_limit"]} if state.get("candidate_limit", 3) != 3 else {}
+    if state.get("daily_segment"):
+        kwargs["expanded"] = True
     if state.get("earlier_turn"):
         kwargs["earlier_turn"] = state["earlier_turn"]
     ranked = await anchors.recommendation_state(state["request"], state["profile"], named_places=state["named_places"], **kwargs)
@@ -181,27 +190,66 @@ async def neighborhood_batch(state, ids):
 
 
 async def fetch_neighbors(state):
-    """대화에서 검토할 후보는 최대 아홉 곳이다. 각 도구 호출에 같은 지역·제약을 적용한다."""
-    ids = [item["place"]["id"] for item in state["ranking"]["ranked"]["recommendations"]]
+    """이미 검사한 ID를 건너뛰고 높은 점수부터 공개 운영 정보를 확인한다."""
+    anchors_to_check = pending_anchors(state)
+    ids = [item["place"]["id"] for item in anchors_to_check]
     areas, calls = {}, list(state["calls"])
     for index in range(0, len(ids), 3):
         batch = await neighborhood_batch(state, ids[index:index + 3])
         calls.extend(batch["calls"])
         if batch.get("status") == "unavailable":
-            return {**batch, "calls": calls}
+            if not (areas or state.get("proposals")):
+                return {**batch, "calls": calls}
+            # 보조 후보 조회의 장애가 먼저 확인한 일정까지 무효화하지 않게 한다. 성공한 묶음까지만 편성한다.
+            anchors_to_check = [c for c in anchors_to_check if c["place"]["id"] in areas]
+            ids = list(areas)
+            break
         areas.update(batch["areas"])
-    return {"areas": areas, "calls": calls}
+    main_ids = [c["place"]["id"] for c in anchors_to_check if c.get("match_kind") != "discovery"]
+    return {"areas": areas, "calls": calls, "batch": anchors_to_check, "checked_ids": [*state.get("checked_ids", []), *ids],
+            "checked_main_ids": [*state.get("checked_main_ids", []), *main_ids],
+            "status": "ready", "lookup_stopped": bool(calls and calls[-1].get("failure"))}
+
+
+def pending_anchors(state):
+    """시간·비용으로 탈락하면 다음 순번을 이어 검사한다. ID당 1회, 해당 구의 실제 목록 끝에서 종료한다."""
+    if state.get("lookup_stopped"):
+        return []
+    ranked = state["ranking"]["ranked"]
+    used = set(state.get("checked_ids", []))
+    if not state.get("daily_segment"):
+        return [c for c in ranked["recommendations"] if c["place"]["id"] not in used]
+    # 화면의 메인 3곳 외에 다일 중복 제거와 보조 선택에 쓸 여유 후보를 확보한다.
+    remaining = [c for c in ranked["recommendations"] if c["place"]["id"] not in used]
+    main = []
+    for kind in ("direct", "nearby"):
+        # 날짜별 직접·유사 슬롯을 따로 확보해야 높은 점수의 대안이 직접 활동을 미리 밀어내지 않는다.
+        available = [c for c in remaining if c["match_kind"] == kind]
+        accepted = sum(c["match_kind"] == kind for c in state["proposals"])
+        main.extend(available[:max(0, state.get("candidate_limit", 3) - accepted)])
+    # 희망 활동을 비운 경우 발견 후보도 메인 점수순에 들 수 있다. 직접·근접 풀의 일정 검사를 먼저 끝낸다.
+    if main:
+        return main
+    if not state["proposals"]:
+        return []
+    extra = [c for c in ranked.get("discovery", []) if c["place"]["id"] not in used]
+    extra = extra[:max(0, 4 - len(state["discovery"]))]
+    return [{**c, "match_kind": "discovery", "match_reason": c["discovery_basis"]} for c in extra]
 
 
 def compose_courses(state):
     """핵심 장소를 우선하고 같은 회피·필수 조건을 주변 후보에도 적용한다."""
-    proposals, rejected = [], []
+    proposals = list(state["proposals"])
+    rejected = list(state["rejected"])
+    discovery = list(state.get("discovery", []))
     ranking = state["ranking"]
-    for anchor in ranking["ranked"]["recommendations"]:
+    for anchor in state["batch"]:
         area = state["areas"][anchor["place"]["id"]]
         course, reason = scheduling.build_course(anchor, area["places"], area["facts"], state["settings"],
                                                  ranking["mind"], ranking["filters"])
         if course:
+            course["match_kind"] = anchor.get("match_kind", "direct")
+            course["match_reason"] = anchor.get("match_reason", "")
             if state.get("candidate_limit"):
                 # 상담 카드와 점검에 필요한 실제 채점 근거만 전달하고 원문·회원 번호는 담지 않는다.
                 trace = anchor["trace"]
@@ -210,37 +258,54 @@ def compose_courses(state):
                 profile_reason = next(iter(anchor["profile_reasons"]), "")
                 if not profile_reason:
                     profile_reason = ("이번 활동과 연결되는 검사 응답은 중립에 가까워요." if traits else
-                                      "이 활동에 직접 연결할 성향 근거가 적어 현재 요청을 기준으로 봤어.")
+                                      "이 활동과 연결할 성향 근거가 적어서 현재 요청을 기준으로 골랐어요.")
                 mood_note = components["mood"]["note"] if components["mood"]["value"] is not None else (
-                    "말해 준 기분을 살펴봤어. 이 장소에서 연결할 단서가 부족해 감정 점수는 더하지 않았어."
-                    if ranking["mind"].emotions or ranking["extras"] else "기분을 정하지 않아도 여행 희망과 장소 자료로 골랐어.")
+                    "말씀하신 기분과 이 장소를 연결할 단서가 적어서 감정 점수는 더하지 않았어요."
+                    if ranking["mind"].emotions or ranking["extras"] else "여행 희망과 장소 자료를 바탕으로 골랐어요.")
                 course["personalization"] = {"score": anchor["score"], "components": components, "traits": traits,
                                               "profile_reason": profile_reason, "mood_reason": mood_note,
                                               "priority": list(anchors.ranking.priority(anchor)),
                                               "semantic_status": ranking["semantic_status"]}
-            proposals.append(course)
+            if course["match_kind"] == "discovery":
+                discovery.append(course)
+            else:
+                proposals.append(course)
         elif reason:
             rejected.append(reason)
-    return {"proposals": proposals, "rejected": rejected}
+    return {"proposals": proposals, "discovery": discovery, "rejected": rejected}
 
 
 def check_courses(state):
     """예약 포함, 날짜별 순서·중복, 코스 개수를 마지막으로 대조한 후 저장 가능한 형태를 반환한다."""
-    accepted, seen = [], set()
+    accepted, found, seen = [], [], set()
     fixed_id = state["settings"]["fixed_place_id"]
-    for course in state["proposals"]:
+    for course in [*state["proposals"], *state.get("discovery", [])]:
         ids = tuple(row["place"]["id"] for day in course["days"] for row in day["stops"])
         if not ids or list(ids) != course["stop_ids"] or len(ids) != len(set(ids)):
             continue
         if (fixed_id and fixed_id not in ids) or not set(state["settings"]["requested_stop_ids"]).issubset(ids):
             continue
         if ids not in seen:
-            accepted.append(course)
+            if course.get("match_kind") == "discovery":
+                found.append(course)
+            else:
+                accepted.append(course)
             seen.add(ids)
     message = f"현재 조건으로 구성한 코스는 {len(accepted)}개예요." if accepted else "현재 조건에 맞는 코스를 구성할 수 없어요."
     if state["rejected"]:
         message += " " + " ".join(dict.fromkeys(state["rejected"]))
-    return {"proposals": accepted, "status": "ok" if accepted else "empty", "message": message}
+    if state.get("lookup_stopped"):
+        message += " 추가 장소의 운영 정보를 조회하지 못해 이미 확인한 코스만 담았어요."
+    if state.get("daily_segment"):
+        accepted.sort(key=lambda c: (anchors.ranking.fit_order(c["personalization"]["score"]),
+                                     c["personalization"]["priority"], c["stop_ids"]))
+    status = "ok" if accepted else ("unavailable" if state.get("lookup_stopped") else "empty")
+    return {"proposals": accepted, "discovery": found, "status": status, "message": message}
+
+
+def route_remaining(state):
+    """지금까지 검사한 장소로 필요한 개수를 채웠거나 남은 ID가 없으면 끝낸다."""
+    return "more" if pending_anchors(state) else "end"
 
 
 builder = StateGraph(CourseState)
@@ -254,7 +319,7 @@ builder.add_conditional_edges("read_request", route_ready, {"go": "recommend_anc
 builder.add_conditional_edges("recommend_anchors", route_ready, {"go": "fetch_neighbors", "end": END})
 builder.add_conditional_edges("fetch_neighbors", route_ready, {"go": "compose_courses", "end": END})
 builder.add_edge("compose_courses", "check_courses")
-builder.add_edge("check_courses", END)
+builder.add_conditional_edges("check_courses", route_remaining, {"more": "fetch_neighbors", "end": END})
 GRAPH = builder.compile()
 
 
@@ -263,12 +328,38 @@ async def propose(request, profile, *, candidate_limit=None, daily_segment=False
     with tracing_context(enabled=False):
         initial = {"request": request, "profile": profile, "daily_segment": daily_segment,
                    "public_names": public_names or {}, "earlier_turn": earlier_turn or {}}
-        if candidate_limit:
+        if daily_segment:
+            initial["candidate_limit"] = 3 if candidate_limit is None else candidate_limit
+        elif candidate_limit:
             initial["candidate_limit"] = min(candidate_limit, 9)
-        state = await GRAPH.ainvoke(initial)
-    result = {"status": state["status"], "message": state["message"], "options": state["proposals"], "retrieval": state["calls"]}
+        # 한 회전에서 새 ID를 한 개 이상 소비한다. 확대된 카탈로그에서 날짜에 맞는 후순위까지 검사한다.
+        state = await GRAPH.ainvoke(initial, config={"recursion_limit": 4000})
+    options = state["proposals"] if state["status"] == "ok" else []
+    related = []
+    if daily_segment and state.get("ranking"):
+        ranked = state["ranking"]
+        if ranked["filters"].activities or ranked["mind"].desired or ranked["mind"].preferences:
+            related = list(options)
+    result = {"status": state["status"], "message": state["message"], "options": options,
+              "related": related, "discovery": state.get("discovery", []) if state["status"] == "ok" else [],
+              "retrieval": state["calls"]}
     if candidate_limit and state.get("ranking"):
+        if state["ranking"].get("failure") and state["ranking"].get("earlier", {}).get("recommendations"):
+            result["lookup_warning"] = "전체 관광 목록으로 넓힌 조회가 실패했어요. 처음 조회에서 확인한 후보만 표시해요."
+        # 발견 영역에서만 검사한 장소도 다음 확대 시 메인에 들어갈 수 있다. 실제 메인 검사 ID만 뺀다.
+        remaining = {"direct": [], "nearby": []}
+        checked = set(state["checked_main_ids"])
+        for candidate in state["ranking"]["ranked"]["recommendations"]:
+            if candidate["place"]["id"] not in checked:
+                remaining[candidate["match_kind"]].append(candidate["score"])
+        result["remaining_by_kind"] = {kind: len(scores) for kind, scores in remaining.items()}
+        result["remaining_best_fit"] = {
+            kind: max((s for s in scores if s is not None), default=None) for kind, scores in remaining.items()}
+        result["has_more"] = any(result["remaining_by_kind"].values()) and not state.get("lookup_stopped")
+        result["lookup_complete"] = not (state.get("lookup_stopped") or state["ranking"].get("failure"))
         result["state"] = state["ranking"]["mind"].model_dump()
+        result["experience_intent"] = state["ranking"].get("experience_intent", {})
+        result["core_activities"] = state["ranking"].get("core_activities", [])
         result["exclusions"] = state["ranking"]["ranked"].get("excluded_counts", {})
         result["schedule_reasons"] = list(dict.fromkeys(state.get("rejected", [])))
     return result

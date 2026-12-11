@@ -16,8 +16,13 @@ data/
 .dev-run/
 .test-data/
 *.sqlite3*
+*.sqlite
+*.sqlite-*
 *.db
+*.db-*
 *.log
+# 공개 발표 자료와 섞인 인증키 발급 화면은 원본을 로컬에 보관한다.
+발표자료/발표자료용/*API Key 발급.png
 # 로컬 연구 가중치와 체크포인트를 다른 위치에 저장한 경우도 제외한다.
 models/
 checkpoints/

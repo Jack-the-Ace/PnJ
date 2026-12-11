@@ -30,11 +30,14 @@ TRAITS = {
     "C5": ("자기규율·계획 실행", 0, ()),
     "C6": ("신중함·숙고", 0, ()),
 }
-DIVERSITY_MARGIN = 0.025
 # 한 건물의 다른 프로그램을 같은 경험으로 합산하지 않도록 방문 목적별로 관련된 단서만 남긴다.
 EXPERIENCE_FEATURES = {
     "휴식": {"휴식", "열람 좌석", "휴게 좌석", "휴게 공간"},
     "춤": {"춤", "체험", "사교", "K-POP"},
+    "댄스 수업": {"댄스 수업", "춤", "체험", "사교", "K-POP"},
+    "롤러스케이트": {"롤러스케이트", "스포츠", "체험"},
+    "교류 프로그램": {"교류 프로그램", "사교"}, "클럽": {"클럽", "자유 댄스", "춤", "사교"},
+    "음악 감상": {"음악 감상", "예술 공연"},
     "전시": {"전시", "미술 감상", "박물관 탐방", "역사"},
     "체험": {"체험", "춤", "창작", "사교", "전통문화", "교육"},
     "산책": {"산책", "자연", "야경"},
@@ -48,6 +51,25 @@ MOOD_CONTEXTS = (
     ({"외로움"}, {"사교", "독서 모임"}, {"체험", "독서 모임"}),
 )
 
+# [PnJ 적용] 함께 즐길 감각·참여 방식이 있는 활동만 연결한다. 관계 자체에는 점수를 부여하지 않는다.
+# '춤 → 음악 감상'은 듣는 경험을 제안할 수 있다는 뜻이다. 청음 장소에서 춤출 수 있다는 근거로 쓰지 않는다.
+RELATED_ACTIVITIES = {
+    "춤": ("자유 댄스", "댄스 수업", "음악 감상", "롤러스케이트"), "자유 댄스": ("클럽", "음악 감상"),
+    "댄스 수업": ("춤", "K-POP"), "K-POP": ("춤", "음악 감상"),
+    "클럽": ("자유 댄스", "야간 활동"), "야간 활동": ("야경", "클럽"),
+    "교류 프로그램": ("사교",), "사교": ("교류 프로그램",),
+    "조용한 음악 감상": ("음악 감상",), "음악 감상": ("조용한 음악 감상", "예술 공연"),
+    "전시": ("미술 감상", "역사", "전통문화"), "역사": ("전통문화", "박물관 탐방"),
+    "공연 관람": ("예술 공연", "음악 감상"), "전통문화": ("역사", "박물관 탐방"),
+    "휴식": ("열람 좌석", "산책", "독서"), "산책": ("자연", "전망"),
+    "자연": ("산책", "전망"), "독서": ("열람 좌석",),
+    "쇼핑": ("시장",), "시장": ("쇼핑", "식사"), "식사": ("시장",),
+    "야경": ("전망", "야간 활동"), "전망": ("야경", "산책"),
+    "체험": ("창작", "댄스 수업"), "스포츠": ("자전거", "등산"),
+}
+ADMISSION_QUALIFICATION = re.compile(
+    r"이용 자격|외국인 여행객 대상|어린이와 성인 보호자가 함께 입장|회원 동반 또는 .*회원 본인 입장")
+
 
 def features(place):
     """가공 태그는 출처 근거가 있을 때만 사용한다. 관람과 직접 참여를 구별한다."""
@@ -59,11 +81,32 @@ def features(place):
         tags.add("박물관 탐방")
     if "공연 관람" in tags and re.search("공연|국악|음악|연극|무용|발레", title_category):
         tags.add("예술 공연")
+    # 8차 원본 태그 '춤'만으로 수업을 판정하지 않는다. 공식 자료의 방문 활동 설명도 대조한다.
+    if "춤" in tags and "댄스 스튜디오" in title_category and re.search("수업|레슨", place.activity_basis):
+        tags.add("댄스 수업")
+    if "스포츠" in tags and re.search(r"롤러스케이트.{0,12}(?:대여|강습)", place.activity_basis):
+        tags.add("롤러스케이트")
     return tags
 
 
-def evidence(place, tags, label, *, avoidance=False):
+def minor_admission(reservation, day):
+    """공식 안내가 명시한 입장 연령만 판정한다. 특정 DJ 회차 조건을 다른 날에 확대하지 않는다."""
+    for sentence in re.split(r"(?<=[.!?])\s+", reservation or ""):
+        session_day = re.search(r"\d{4}-\d{2}-\d{2}", sentence)
+        if session_day and session_day.group() != day:
+            continue
+        if re.search(r"(?:^|회차는\s*)(?:만\s*)?19세\s*이상(?:[,·]|이며|만\s*(?:입장|참가))|"
+                     r"성인\s*전용|미성년(?:자)?\s*(?:입장|출입)\s*(?:금지|불가)", sentence):
+            return False
+        if re.search(r"(?:모든\s*연령|전\s*연령|미성년(?:자)?도)\s*(?:입장|참가|관람)\s*가능", sentence):
+            return True
+    return None
+
+
+def evidence(place, tags, label, *, avoidance=False, day=None):
     """확인/반대/미확인을 유지한다. 태그 부재만으로 회피 조건이 충족됐다고 보지 않는다."""
+    if label == "미성년 입장":
+        return minor_admission(place.reservation, day)
     if label == "음주" and avoidance:
         if "음주 없는 활동" in tags:
             return False
@@ -189,7 +232,7 @@ def geographic_match(place, filters):
     return all(area.casefold() in location.casefold() for area in filters.areas)
 
 
-def screen(place, filters, context, today):
+def screen(place, filters, context, today, expanded=False, core_activities=()):
     """장소·시간·활동·필수 조건을 먼저 검사하고 확인된 근거만 점수 단계로 전달한다."""
     if not geographic_match(place, filters):
         return None, "지역 불일치"
@@ -203,7 +246,9 @@ def screen(place, filters, context, today):
     desired, required, avoided, preferences = context
     tags = features(place)
     matched = [goal for goal in desired if evidence(place, tags, goal) is True]
-    if desired and not matched:
+    if expanded and "자유 댄스" in core_activities and "자유 댄스" not in tags:
+        matched = [goal for goal in matched if goal != "춤"]
+    if desired and not matched and not expanded:
         return None, "희망 활동 근거 없음"
     checks = []
     unmet = [goal for goal in desired if goal not in matched]
@@ -211,7 +256,7 @@ def screen(place, filters, context, today):
         checks.append(f"함께 원한 {', '.join(unmet)} 활동은 이 장소 자료에서 확인되지 않았어요.")
     rules = {"required": {}, "avoided": {}, "preferences": {}}
     for label in required:
-        state = evidence(place, tags, label)
+        state = evidence(place, tags, label, day=filters.day)
         if state is False:
             return None, "필수 조건 위반"
         rules["required"][label] = "confirmed" if state is True else "unknown"
@@ -224,6 +269,8 @@ def screen(place, filters, context, today):
         rules["avoided"][label] = "clear" if state is False else "unknown"
         if state is None:
             checks.append(f"피하고 싶은 ‘{label}’에 관한 자료가 부족해 별도 확인이 필요해요.")
+    if expanded and any("unknown" in rules[k].values() for k in ("required", "avoided")):
+        return None, "필수·회피 조건 충족 미확인"
     if (required or avoided) and not (desired or preferences or filters.terms or filters.district or filters.areas):
         if "confirmed" not in rules["required"].values() and "clear" not in rules["avoided"].values():
             return None, "요청한 조건을 뒷받침하는 근거 없음"
@@ -241,7 +288,9 @@ def screen(place, filters, context, today):
     # 희망 탐색의 일부만 맞을 때는 그 개수와 남은 항목을 명시한다.
     activity = None
     if desired or pref_values:
-        activity = (len(matched) + sum(pref_values)) / (len(desired) + len(pref_values))
+        # 명시적으로 선호한 교류 등에 근거가 없으면 가산하지 않는다. 분모에서까지 빼면
+        # 사교 근거가 없는 클럽도 확인된 클럽과 똑같은 활동 일치율 1을 얻는다.
+        activity = (len(matched) + sum(pref_values)) / (len(desired) + len(preferences))
     return {"tags": tags, "matched": matched, "activity": activity, "rules": rules, "checks": checks}, None
 
 
@@ -268,20 +317,50 @@ def activity_reasons(place, matched):
     return reasons
 
 
-def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, independent_semantic, today):
+def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, independent_semantic, today,
+             *, expanded=False, core_activities=()):
     """필수 검사를 통과한 경험에 점수를 붙이고 그 계산·주의사항·방문 순서를 구성한다."""
-    screened, failure = screen(place, filters, context, today)
+    screened, failure = screen(place, filters, context, today, expanded, core_activities)
     if failure:
         return None, failure
     desired, required, avoided, preferences = context
     tags, matched = screened["tags"], screened["matched"]
     activity, checks, rules = screened["activity"], screened["checks"], screened["rules"]
+    missing = list(dict.fromkeys([g for g in desired if g not in matched] +
+                                 [g for g in core_activities if g not in tags]))
+    # 직접 일치하지 않은 희망마다 실제 장소에서 확인한 인접 활동을 보관한다.
+    related = {g: next((a for a in RELATED_ACTIVITIES.get(g, ()) if a in tags), None) for g in missing}
+    related_labels = list(dict.fromkeys(a for a in related.values() if a))
+    kind = "direct"
+    if expanded and missing:
+        kind = "nearby" if (matched or related_labels) else "discovery"
+        # 수업·개별 청음·클럽처럼 참여 방식이 분명할 때는 표면적으로 겹치는 한 단어만으로 대체하지 않는다.
+        if ("댄스 수업" in desired and not tags.intersection({"댄스 수업", "K-POP"}) or
+            "조용한 음악 감상" in desired and tags.intersection({"클럽", "자유 댄스"}) or
+            "자유 댄스" in core_activities and not tags.intersection({"클럽", "자유 댄스", "야간 활동"})):
+            return None, "요청한 활동의 참여 방식과 다름"
     focus = tags
-    if matched:
-        focus = set().union(*(EXPERIENCE_FEATURES.get(label, {label}) for label in matched)) & tags
+    focus_labels = matched + (related_labels if expanded and kind == "nearby" else [])
+    if focus_labels:
+        focus = set().union(*(EXPERIENCE_FEATURES.get(label, {label}) for label in focus_labels)) & tags
     # 복합시설의 다른 체험이 감정 가점에 들어가지 않도록, 실제로 선택한 활동의 근거를 공유한다.
     mood, mood_note = mood_fit(emotions, set(matched) | set(preferences), focus)
     trait_score, used = profile_affinity(focus, profile) if mode != "current" else (None, [])
+    discover_traits = [axis for axis in used if axis["direction"] == "up"]
+    mood_features = sorted(set().union(*((activities | extra) & focus for feelings, activities, extra in MOOD_CONTEXTS
+                                         if feelings & emotions)))
+    if expanded and not desired and mood_features:
+        # 기분만 입력했어도 검증된 활동 단서가 있으면 기존 감정 채널을 쓴다. 값 1은 근거의 존재이며 강도가 아니다.
+        mood = 1.0
+        mood_note = f"오늘 표현한 ‘{', '.join(sorted(emotions))}’ 상태를 고려했어요. 장소 안내에서 ‘{mood_features[0]}’ 활동을 확인했어요."
+    discovery_basis = ""
+    if discover_traits:
+        axis = discover_traits[0]
+        discovery_basis = f"평소 {axis['label']} 응답과 연결되는 ‘{axis['feature']}’ 활동이 이곳에 있어요."
+    elif mood_features:
+        discovery_basis = f"오늘 표현한 상태를 고려해 ‘{mood_features[0]}’ 단서가 있는 곳을 골랐어요."
+    if kind == "discovery" and not discovery_basis:
+        return None, "희망 활동·성향·현재 상황과 연결할 근거 없음"
     similarity = None
     if mode == "combined" and independent_semantic and cosine is not None and math.isfinite(cosine):
         if -1.00001 <= cosine <= 1.00001:
@@ -297,6 +376,15 @@ def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, ind
         checks.append("더 자세히 표현한 관심 주제가 현재 프로그램에 포함되는지는 운영 안내에서 확인해 주세요.")
     conditional = any("unknown" in rules[key].values() for key in ("required", "avoided"))
     reasons = activity_reasons(place, matched)
+    match_reason = ""
+    if kind == "nearby":
+        alternative = ", ".join(related_labels or matched)
+        match_reason = (f"원한 ‘{', '.join(missing)}’ 활동은 이곳에서 확인되지 않았어요. "
+                        f"대신 자료에서 확인한 ‘{alternative}’ 경험을 제안해요.")
+        reasons.insert(0, match_reason)
+    elif kind == "discovery":
+        match_reason = discovery_basis
+        reasons.insert(0, match_reason)
     if mood is not None:
         reasons.append(mood_note)
     if not reasons and filters.terms:
@@ -318,6 +406,8 @@ def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, ind
     if place.kind == "event" and not (place.event_start and place.event_end):
         checks.append("행사 시작일과 종료일을 확인해 주세요.")
         conditional |= bool(filters.day)
+    elif place.kind == "event" and not filters.day:
+        checks.append(f"날짜 지정 행사예요. {place.event_start}~{place.event_end}에 참여할 수 있는지 확인해 주세요.")
     if filters.day and place.kind == "place":
         checks.append("지정일 운영·임시휴무 여부는 운영처 안내를 확인해 주세요.")
     if not place.cost_verified:
@@ -325,61 +415,54 @@ def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, ind
     if not place.hours:
         checks.append("운영시간이 확인되지 않았어요.")
     if place.reservation:
-        if "이용 자격" in place.reservation or "외국인 여행객 대상" in place.reservation:
+        # 특정 동반자나 회원 자격이 필요한 시설은 사용자가 이를 확인할 때까지 조건부다.
+        if ADMISSION_QUALIFICATION.search(place.reservation):
             conditional = True
-            checks.append("이 프로그램의 수강 대상·언어 조건에 해당하는지 확인해 주세요.")
+            checks.append(place.reservation)
     for slot in [*mind.context.transport, *mind.context.time, *mind.context.budget]:
         if slot not in required + avoided + ["오늘", "내일"]:
             checks.append(f"여행 조건 ‘{slot}’에 맞는지는 방문 전에 확인해 주세요.")
-    concept = next(iter(matched), None) or next((x["feature"] for x in used if x["direction"] == "up"), None)
+    if expanded and conditional:
+        return None, "입장 자격 또는 일정 확인 필요"
+    concept = next(iter(focus_labels), None) or next((x["feature"] for x in used if x["direction"] == "up"), None)
     # 감정만 말한 경우 첫 시설 태그가 '춤'이라고 해서 춤 희망으로 표시하지 않는다.
     title = f"{concept} 중심의 한 장소 방문" if concept else f"{place.name_ko} 둘러보기"
     trace = {"mode": mode, "score": score, "components": components, "traits": used,
              "positive_coverage": {"matched": matched, "requested": desired}, "rules": rules,
              "cosine": cosine if similarity is not None else None, "experience_features": sorted(focus), "diversity": ""}
-    return {"place": place.model_dump(), "concept": title,
+    return {"place": place.model_dump(), "concept": title, "match_kind": kind, "match_reason": match_reason,
+            "discovery_basis": discovery_basis,
             "plan": {"kind": "single_place", "stop_ids": [place.id]},
             "reasons": reasons, "profile_reasons": profile_reasons, "checks": list(dict.fromkeys(checks)),
             "conditional": conditional, "score": score, "trace": trace}, None
 
 
 def priority(candidate):
-    """필수·회피에 미확인 사항이 없는 후보를 먼저 제시하고 그 안에서 희망 일치 수를 우선한다."""
+    """적합도가 같을 때 조건 근거와 일치한 희망 수로 순서를 정한다."""
     rules = candidate["trace"]["rules"]
     unknown = sum(result == "unknown" for key in ("required", "avoided") for result in rules[key].values())
     return (int(candidate["conditional"]), unknown, -len(candidate["trace"]["positive_coverage"]["matched"]))
 
 
-def select_diverse(candidates, limit=3):
-    """근거 수준·희망 일치 수가 같은 근접 점수 후보에서 활동 구성과 지역을 다양화한다."""
-    pending = sorted(candidates, key=lambda c: (priority(c), -(c["score"] or 0), c["place"]["id"]))
-    selected = []
-    seen_types = set()
-    seen_districts = set()
-    while pending and len(selected) < limit:
-        head = pending[0]
-        alternatives = [c for c in pending if priority(c) == priority(head)
-                        and (head["score"] or 0) - (c["score"] or 0) <= DIVERSITY_MARGIN]
+def fit_order(score):
+    """계산된 적합도 내림차순으로 정렬한다. 점수 미산출은 실제 0점 뒤에 둔다."""
+    return (score is None, -score if score is not None else 0)
 
-        def variety(candidate):
-            place = candidate["place"]
-            group = (place["category"], tuple(candidate["trace"]["experience_features"]))
-            return (group not in seen_types, place["district"] not in seen_districts, candidate["score"] or 0)
 
-        chosen = max(alternatives, key=variety)
-        if chosen is not head:
-            chosen["trace"]["diversity"] = "같은 조건·희망 일치 단계에서 0.025 이내 후보의 활동 구성·지역을 다양화했어요."
-        place = chosen["place"]
-        seen_types.add((place["category"], tuple(chosen["trace"]["experience_features"])))
-        seen_districts.add(place["district"])
-        pending.remove(chosen)
-        chosen["rank"] = len(selected) + 1
-        selected.append(chosen)
-    return selected
+def select_by_fit(candidates, limit=3):
+    """활동·필수·회피 검사를 통과한 후보를 1~3위 모두 같은 기준으로 고른다."""
+    ordered = sorted(candidates, key=lambda c: (fit_order(c["score"]), priority(c), c["place"]["id"]))
+    return [{**candidate, "rank": rank} for rank, candidate in enumerate(ordered[:limit], 1)]
+
+
+def record_order(candidate):
+    """같은 시설은 직접 근거·조건·점수로 비교한다. 같으면 카탈로그의 기존 ID를 유지한다."""
+    kind = ("direct", "nearby", "discovery").index(candidate["match_kind"])
+    return kind, candidate["conditional"], fit_order(candidate["score"])
 
 
 def rank_candidates(places, mind, filters, profile, similarities=None, mode="combined", today=None,
-                    *, context_emotions=(), independent_semantic=False, candidate_limit=3):
+                    *, context_emotions=(), independent_semantic=False, candidate_limit=3, core_activities=(), expanded=False):
     """MCP에서 받은 후보를 한 번씩 평가한다. 자료가 비거나 조건에 맞지 않으면 실제 후보 수를 반환한다."""
     if mode not in MODES:
         raise ValueError("지원하지 않는 비교 방식입니다.")
@@ -387,32 +470,48 @@ def rank_candidates(places, mind, filters, profile, similarities=None, mode="com
     context = request_context(mind, filters)
     emotions = set(mind.emotions) | set(context_emotions)
     rejected = Counter()
-    candidates = []
-    seen = set()
+    unique_places = {}
     for row in places:
         place = row if isinstance(row, Place) else Place.model_validate(row)
         if filters.unknown_query:
             rejected["해석되지 않은 요청"] += 1
             continue
+        if core_activities and not expanded:
+            # 클럽에서 음주하며 춤을 추려면 한 장소에 해당 근거가 함께 있어야 한다.
+            # 주류점+댄스 학원의 부분 일치를 합쳐 같은 밤문화 체험으로 보여 주지 않는다.
+            missing_core = set(core_activities) - features(place)
+            if missing_core:
+                rejected["핵심 경험 근거 부족 · " + ", ".join(sorted(missing_core))] += 1
+                continue
         candidate, failure = evaluate(place, mind, filters, context, profile, (similarities or {}).get(place.id),
-                                      mode, emotions, independent_semantic, today)
+                                      mode, emotions, independent_semantic, today, expanded=expanded,
+                                      core_activities=core_activities)
         if failure:
             rejected[failure] += 1
             continue
+        if "교류 프로그램" in core_activities or "사교" in context[3]:
+            candidate["checks"].append("교류할 수 있는 공간·프로그램이에요. 당일 참여자와 대화 여부는 달라질 수 있어요.")
         # 출처의 ID가 달라도 같은 이름과 주소면 일정에 중복으로 넣지 않는다.
         identity = (place.name_ko.casefold().strip(), (place.address or place.district or place.id).strip())
-        if identity in seen:
+        prior = unique_places.get(identity)
+        if prior:
             rejected["같은 장소"] += 1
-            continue
-        seen.add(identity)
-        candidates.append(candidate)
+            if record_order(prior) <= record_order(candidate):
+                continue
+        unique_places[identity] = candidate
+    candidates = list(unique_places.values())
+    discovery = []
+    if expanded:
+        discovery = [c for c in candidates if c["discovery_basis"] and
+                     (c["match_kind"] == "discovery" or not context[0])]
+        candidates = [c for c in candidates if c["match_kind"] != "discovery"]
     confirmed = [c for c in candidates if not c["conditional"]]
     if confirmed and len(confirmed) < len(candidates):
         # 검증된 한 곳만 있어도 실내 여부 등 근거가 없는 곳으로 목록을 채우지 않는다.
         rejected["검증된 후보 우선·조건 미확인"] += len(candidates) - len(confirmed)
         candidates = confirmed
     # 당일 휴관·여러 날 중복을 일정 단계에서 검사할 수 있도록 내부 핵심 후보만 최대 아홉 곳까지 준비한다.
-    recommendations = select_diverse(candidates, candidate_limit)
+    recommendations = select_by_fit(candidates, len(candidates) if expanded else candidate_limit)
     count = len(recommendations)
     if count == 0:
         message = "조회한 자료에서 현재 희망과 조건에 맞는 후보를 확인하지 못했어요."
@@ -424,4 +523,5 @@ def rank_candidates(places, mind, filters, profile, similarities=None, mode="com
     else:
         message = f"오늘의 조건을 바탕으로 방문할 수 있는 후보 {count}곳을 골랐어요."
     return {"recommendations": recommendations, "eligible_count": len(candidates),
+            "discovery": select_by_fit(discovery, len(discovery)),
             "excluded_counts": dict(rejected), "message": message}
