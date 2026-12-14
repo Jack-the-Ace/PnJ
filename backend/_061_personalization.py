@@ -257,6 +257,10 @@ def screen(place, filters, context, today, expanded=False, core_activities=()):
     rules = {"required": {}, "avoided": {}, "preferences": {}}
     for label in required:
         state = evidence(place, tags, label, day=filters.day)
+        # '술을 파는 장소 자체를 피하기'는 개인의 음주 거절보다 강하다.
+        # 음주 없는 프로그램도 시설 전체의 금주 여부가 미확인이면 통과시키지 않는다.
+        if label == "금주 장소" and state is not True:
+            return None, "시설 전체 금주 여부 미확인"
         if state is False:
             return None, "필수 조건 위반"
         rules["required"][label] = "confirmed" if state is True else "unknown"

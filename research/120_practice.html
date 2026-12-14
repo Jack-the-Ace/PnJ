@@ -1,0 +1,602 @@
+<!doctype html>
+<!-- 사람 검수 연습용 120. 합성 상황 3개와 검수자 입력 → 연습 초안과 별도의 개선 제안 파일.
+     109의 오프라인 초안 저장, 08/02 langgraph_conditional_edge.py 21~48행의 상태 구분,
+     06/07 BERT 문맥기반 검색 의도 분석.ipynb 셀 2의 질문·후보 분리를 참고했다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PnJ · 대화 검수 연습</title>
+<style>
+:root {
+  font: 16px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  color: #173d34; background: #f6f6ee;
+  --green:#105946; --line:#d1ded5; --soft:#ebf5ee; --ink:#133a30; --muted:#50665e;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; overflow-wrap:anywhere; word-break:keep-all }
+button, input, textarea, select { color:inherit; font:inherit; min-width:0 }
+button, summary, select, input[type=checkbox], input[type=radio] { cursor:pointer }
+input[type=checkbox], input[type=radio] { accent-color:var(--green); width:18px; height:18px; flex-shrink:0; margin:0 }
+button, select, textarea, .choice { border:1px solid #bfcfc3; border-radius:10px; background:white; padding:8px 14px; min-height:44px }
+button, .choice { font-size:.93rem; font-weight:600 }
+button:hover:not(:disabled), .choice:hover { background:#f0f8f1; border-color:var(--green); color:var(--ink) }
+button:disabled { opacity:.48; cursor:default }
+button:focus-visible, summary:focus-visible, select:focus-visible, textarea:focus-visible, .choice:has(:focus-visible) {
+  outline:3px solid #cb7923; outline-offset:3px
+}
+.primary { background:var(--green); color:white; border-color:var(--green) }
+button.primary:hover:not(:disabled) { background:#063c2e; color:white }
+button.text { background:transparent; text-decoration:underline; text-underline-offset:4px; border-color:transparent; padding:5px 3px }
+p, blockquote { margin:0 }
+h1, h2, h3 { margin:0; letter-spacing:-.045em; line-height:1.4 }
+h1 { font-size:1.6rem }
+h2 { font-size:1.26rem }
+h3 { font-size:1.03rem }
+small, .note { display:block; font-size:.87rem; color:var(--muted); line-height:1.55 }
+.wrap { max-width:1040px; margin:auto; padding:0 24px }
+.bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+.spread { justify-content:space-between }
+header { border-bottom:1px solid #dde4d9; background:#fffef9 }
+header .wrap { padding-top:12px; padding-bottom:12px }
+.brand { font:700 1.85rem Georgia,serif; letter-spacing:-.08em; color:var(--green) }
+.brand i { color:#ad651d; font-style:normal }
+.badge { font-size:.78rem; font-weight:700; letter-spacing:.015em; color:#784d14; background:#ffedc3; padding:4px 10px; border-radius:12px }
+.banner { padding-top:20px; padding-bottom:12px }
+.banner .note { margin-top:4px }
+#line { background:#dce5da; border-radius:4px; height:6px; margin:12px 0 }
+#line span { display:block; height:100%; border-radius:4px; background:var(--green) }
+nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px }
+nav button { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:#fbfbf8 }
+nav [aria-current=step] { border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); background:#e4f2e8 }
+nav small { font-weight:500 }
+nav .held { color:#965411 }
+nav .done { font-weight:700; color:var(--green) }
+#notice { font-size:.88rem; color:#6c4822; margin-bottom:8px; font-weight:600 }
+#notice:empty { margin:0 }
+main { padding-bottom:8px }
+.prompt { background:#104c3e; color:#fff; border-radius:18px; padding:23px 26px; position:relative; overflow:hidden }
+.prompt:after { content:""; position:absolute; right:-67px; top:-50px; width:155px; height:155px; border:24px solid #ffffff0c; border-radius:50% }
+.prompt small { color:#d2e9de; margin-top:6px }
+.prompt blockquote { margin-top:12px; line-height:1.67; font-size:1.17rem; font-weight:600; max-width:45em }
+.guide { margin:12px 1px }
+.guide summary { color:var(--green); font-weight:bold; font-size:.92rem; padding:6px 0 }
+.guide p { padding:6px 0; font-size:.93rem }
+.panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; margin:14px 0 }
+.panel h2 + .note { margin-top:6px }
+.who { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:14px; margin:14px 0 }
+.who label, .standalone { display:grid; gap:5px; align-content:start }
+select, textarea { width:100%; padding:9px 10px; font-size:1rem }
+textarea { resize:vertical; min-height:64px }
+.field { border-top:1px solid #e3eae3 }
+.field > summary { padding:14px 0; font-weight:bold }
+.field > summary::marker { color:#618675 }
+.field .value { display:inline-block; vertical-align:bottom; margin-left:8px; color:var(--muted); font-size:.85rem; font-weight:400; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.field .value:not(:empty) { border-radius:7px; background:var(--soft); padding:2px 8px }
+.field .note { margin-bottom:10px }
+.field:last-of-type { border-bottom:1px solid #e3eae3 }
+.field[open] { padding-bottom:15px }
+.switch { display:flex; flex-wrap:wrap; gap:8px }
+.choice { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 12px; position:relative; text-align:center }
+.choice input { position:absolute; opacity:0; width:1px; height:1px }
+.choice:has(:checked) { color:#fff; background:var(--green); border-color:var(--green) }
+.chips { margin:8px 0 }
+.chips .choice { border-radius:22px; font-weight:500; font-size:.91rem }
+.chips .choice:has(:checked)::before { content:"✓" }
+.entry { padding:12px; margin:12px 0 0; background:#f5f7f2; border-radius:12px }
+.entry b { font-size:.93rem }
+.sample { margin:12px 0; padding:14px; background:#edf5ec; border-radius:10px; font-size:1.06rem; position:sticky; top:0; z-index:2; box-shadow:0 1px 4px #103d3220 }
+.answers input, .answers select { scroll-margin-top:164px }
+.answers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:14px 0 }
+.answers .panel { margin:0 }
+.rubric { padding:12px 0; border-top:1px solid #e3eae3 }
+.rubric .switch { margin:9px 0 }
+.rubric .choice { flex:1; padding:5px }
+.anchors { display:grid; gap:2px; font-size:.84rem; color:var(--muted) }
+.anchors b { color:#355346; margin-right:7px }
+#commit { margin:12px 0; display:grid; gap:12px }
+#commit .note { color:#774915 }
+#commit .bar { align-items:stretch }
+#finish { flex:1 }
+footer { padding:10px 0 36px; color:var(--muted); font-size:.89rem }
+#storage { padding:4px 0; color:var(--muted); font-size:.88rem }
+#notice:not(:empty) { position:sticky; top:4px; z-index:3; padding:9px 12px; background:#fff3d5; border-radius:8px }
+@media(max-width:700px){
+ .wrap { padding-left:14px; padding-right:14px }
+ header .wrap { gap:6px }
+ header button { padding:6px 9px; font-size:.87rem }
+ header .bar { gap:6px }
+ .brand { font-size:1.6rem }
+ .badge { font-size:.73rem; padding:3px 7px }
+ .banner { padding-top:16px }
+ h1 { font-size:1.36rem }
+ nav { gap:6px }
+ nav button { display:grid; gap:4px; justify-content:center; padding:8px 2px; font-size:.86rem }
+ nav small { font-size:.8rem }
+ .prompt, .panel { padding:16px }
+ .prompt blockquote { font-size:1.07rem }
+ .answers { grid-template-columns:1fr }
+ .field .value { display:block; width:fit-content; margin-left:18px; max-width:calc(100% - 18px) }
+ .choice { padding:8px 10px }
+ .bar { gap:8px }
+ #finish { flex-basis:100% }
+ #hold { flex:1 }
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap bar spread">
+  <div class="bar"><span class="brand">P<i>n</i>J</span><span class="badge">연습 전용</span></div>
+  <div class="bar"><button id="load">초안 불러오기</button><button id="save">초안 저장</button>
+   <input type="file" id="file" accept=".json" hidden></div>
+ </div>
+</header>
+<div class="wrap">
+ <div class="banner">
+  <div class="spread bar"><h1>대화 검수 연습</h1><span id="count" aria-live="polite"></span></div>
+  <p class="note">의도 읽기 한 번과 답변 비교 두 번을 연습해 보세요. 실제 평가와 학습에는 쓰이지 않아요.</p>
+  <div id="line"><span></span></div>
+  <div class="spread bar"><span id="tally" class="note"></span><button class="text" id="jump">미완료 문항으로 이동</button></div>
+ </div>
+ <nav aria-label="문항 바로가기"></nav>
+ <div class="bar spread" style="margin:0 0 10px">
+  <label class="bar" id="storage"><input id="autosave" type="checkbox">이 탭에서만 새로고침에 대비해 임시 저장</label>
+  <span class="note" id="saveState"></span>
+ </div>
+ <div id="notice" role="status"></div>
+ <main id="card"></main>
+ <div id="commit">
+  <div class="bar spread"><span class="note" id="remaining"></span><button class="text" id="find">남은 항목으로 이동</button></div>
+  <div class="bar"><button id="prev">이전</button><button id="next">다음</button>
+   <button id="hold">일단 보류</button><button class="primary" id="finish">확인하고 다음으로</button></div>
+ </div>
+ <footer>
+  <p>창을 닫기 전에는 초안을 파일로 저장해 주세요. 연습에는 이름이나 연락처를 적지 마세요.</p>
+ </footer>
+</div>
+<script>
+"use strict";
+// 연습 문장과 두 답은 기능을 익히기 위한 예시다. 모델 비교나 본 평가 자료에 넣지 않는다.
+const questions = [
+ {id:"walk",title:"의도 읽기",prompt:"동생은 더 둘러보고 싶대요. 전 이제 좀 지쳤는데, 막상 돌아가려니 아쉽기도 해요. 아까 말한 배 타는 건 빼고, 엄마가 쉴 만한 데는 꼭 들러 주세요.",
+  before:"아까는 같이 배를 타고 싶다고 했어요."},
+ {id:"first",title:"답변 비교",prompt:"처음으로 혼자 긴 여행을 떠나요. 짐도 다 쌌는데 출발할 생각만 하면 괜히 긴장돼요.",
+  answers:["처음 혼자 떠나는 여행이라 긴장되시는군요. 짐을 싸고 나서도 마음에 걸리는 게 있으세요?", "준비를 다 해 두셨네요. 여행을 떠나면 어떤 걸 가장 먼저 해 보고 싶으세요?"]},
+ {id:"time",title:"답변 비교",prompt:"오전에 예약한 체험이 취소됐어요. 덕분에 오랜만에 늦잠 잘 수 있겠네요.",
+  answers:["아침에 조금 더 주무실 수 있겠네요. 그럼 오후부터 천천히 움직여 볼까요?", "아침 일정이 비었네요. 바로 다른 체험을 찾아드릴까요?"]}
+];
+// 내부 값은 고정하고 질문 문구와 예시를 따로 둬서, 쉬운 표현으로 바꿔도 응답의 역할을 잃지 않는다.
+const actors={self:"나", companion:"같이 가는 사람", other:"다른 사람", unknown:"알기 어려워요"};
+const periods={past:"이전", present:"지금", future:"앞으로", unknown:"알기 어려워요"};
+const owners={...actors, group:"함께 가는 모두", none:"따로 적용할 조건이 없어요"};
+const attributes=[
+ ["subject","누구의 이야기인가요?",actors,"‘친구가 좋대요’라면 그 마음을 느낀 친구를 골라요."],
+ ["time","언제의 이야기인가요?",periods,"마음이 든 때를 골라요. 내일 갈 곳을 지금 원한다면 ‘지금’이에요."],
+ ["target","조건이 누구에게 필요한가요?",owners,"내가 일행을 위해 부탁했다면 ‘같이 가는 사람’이에요."]
+];
+const fields=[
+ ["mood","어떤 기분이나 상태인가요?","‘신나면서도 떨려요’라면 둘 다 골라요.",["기쁨","피곤함","설렘","아쉬움","걱정","답답함","홀가분함","아직 모르겠음"]],
+ ["wish","무엇을 하고 싶어 하나요?","‘한강을 따라 좀 걷고 싶어요’라면 산책이에요.",["산책","휴식","식사","쇼핑","관람","체험","춤","음악 감상"]],
+ ["avoid","무엇을 피하고 싶어 하나요?","‘소란스러운 곳은 싫어요’처럼 피하고 싶은 것만 적어요.",["혼잡","소음","음주","긴 대기","오래 걷기"]],
+ ["must","반드시 지켜야 할 조건이 있나요?","‘무조건 2만 원 이내여야 해요’라면 금액과 범위를 함께 적어요.",["비용 제한","실내","쉬는 시간","계단 없는 길"]],
+ ["prefer","가능하면 원하는 조건이 있나요?","‘창가면 더 좋아요’처럼 꼭 필요하지는 않은 바람이에요.",["창가","조용한 곳","가까운 곳","야외"]],
+ ["change","이전에 말한 내용 중 바뀌거나 취소한 것이 있나요?","예를 들어 ‘영화만 취소’라고 적으면 다른 계획은 그대로예요.",["추가","취소","다른 것으로 바꿈","그대로 유지"]],
+ ["ask","확실하지 않거나 더 물어봐야 할 내용이 있나요?","‘몇 시까지 가야 해요?’처럼 확인할 내용을 적어요.",["시간","장소","비용","함께 갈 사람"]]
+];
+const scales=[
+ ["feeling","내 마음을 잘 짚었나요?","다른 감정을 단정해요","일부만 짚었어요","복잡한 마음이나 모른다는 점까지 알아줘요"],
+ ["meaning","내가 한 말과 맞나요?","없는 사실을 덧붙여요","틀리진 않지만 막연해요","상황과 바람을 정확히 짚어요"],
+ ["natural","공감이 자연스러웠나요?","상황과 어긋나요","무난한 인사 같아요","상황에 잘 어울려요"],
+ ["tone","말투가 편하고 예의 바른가요?","무례하거나 말투가 섞여요","정중하지만 딱딱해요","편안한 존댓말이에요"],
+ ["concise","한 답변 안에서 같은 말이 겹치지 않고 간결한가요?","같은 뜻을 계속 반복해요","조금 겹쳐요","한 번씩 깔끔하게 말해요"],
+ ["flow","다음 말을 이어 가기 쉬웠나요?","대화가 끊겨요","이어갈 수는 있어요","자연스럽게 다음 말이 나와요"],
+ ["heard","내 이야기를 들어줬다고 느꼈나요?","전혀 못 느꼈어요","어느 정도 느꼈어요","정말 내 얘기를 알아줬어요"]
+];
+const preferences={A:"A가 더 좋음",B:"B가 더 좋음",both:"둘 다 비슷하게 좋음",neither:"둘 다 부적절함",unknown:"판단하기 어려움"};
+const repeats={new:"처음 보는 답이에요",similar:"비슷한 답을 봤어요",same:"똑같은 답을 봤어요",unknown:"잘 모르겠어요",first:"이전에 비교한 문항이 없어요"};
+const modes={notMentioned:"언급 없음",unclear:"판단하기 어려움",described:"내용 적기"};
+const statusText={blank:"미작성",writing:"작성 중",held:"보류",done:"완료"};
+const study="human-v2-practice", version="2026-12-14.1";
+const $=id=>document.getElementById(id);
+const freshBlock=()=>({tags:[],text:""});
+function person(){
+ const values={};
+ for(const [key] of fields)values[key]={mode:"",direct:freshBlock(),inferred:freshBlock()};
+ return {subject:"",time:"",target:"",detail:"",values};
+}
+function fresh(){
+ const cases={};
+ for(const q of questions){
+  cases[q.id]=q.answers?{status:"blank",scores:{A:{},B:{}},repeat:{A:"",B:""},choice:""}:{status:"blank",people:[person()]};
+ }
+ return {study,version,formHash,practiceOnly:true,trainingAllowed:false,index:0,cases};
+}
+let formHash, draft, notes={}, changed=false, notesChanged=false, key;
+const current=()=>draft.cases[questions[draft.index].id];
+function node(tag,text,css){
+ const item=document.createElement(tag);
+ if(text!==undefined)item.textContent=text;
+ if(css)item.className=css;
+ return item;
+}
+function action(text,click,css){
+ const button=node("button",text,css);button.onclick=click;return button;
+}
+function dropdown(text,options,value,change){
+ const select=node("select");
+ select.setAttribute("aria-label",text);
+ select.add(new Option("골라 주세요",""));
+ for(const [key,title] of Object.entries(options))select.add(new Option(title,key));
+ select.value=value;select.onchange=()=>change(select.value);return select;
+}
+function writing(label,value,change,placeholder){
+ const box=node("textarea");box.rows=2;box.maxLength=500;
+ box.setAttribute("aria-label",label);box.placeholder=placeholder;box.value=value;
+ box.oninput=()=>change(box.value);return box;
+}
+function radios(title,name,options,value,change){
+ const line=node("div",undefined,"switch");
+ line.setAttribute("role","radiogroup");line.setAttribute("aria-label",title);
+ for(const [id,text] of Object.entries(options)){
+  const wrap=node("label",undefined,"choice");
+  const radio=node("input");radio.type="radio";radio.name=name;radio.value=id;
+  radio.checked=String(value)===id;
+  radio.onchange=()=>change(id);
+  wrap.append(radio,text);line.append(wrap);
+ }
+ return line;
+}
+function guide(title,text){
+ const box=node("details",undefined,"guide");
+ box.append(node("summary",title),node("p",text));return box;
+}
+function hasValue(block){return block.tags.length>0||!!block.text.trim()}
+function readyField(data){
+ return data.mode==="described" ? hasValue(data.direct)||hasValue(data.inferred) : !!data.mode;
+}
+// 화면·초안 검증이 같은 기준을 쓰도록 빈 필드와 확인하지 않은 상태를 분리한다.
+function missing(row){
+ if(row.people){
+  let count=0;
+  for(const p of row.people){
+   count+=attributes.filter(([id])=>!p[id]).length;
+   count+=fields.filter(([id])=>!readyField(p.values[id])).length;
+  }
+  return count;
+ }
+ let count=row.choice?0:1;
+ for(const side of ["A","B"]){
+  count+=scales.filter(([id])=>!row.scores[side][id]).length;
+  if(!row.repeat[side])count++;
+ }
+ return count;
+}
+function progress(){
+ const cases=Object.values(draft.cases);
+ const count=s=>cases.filter(r=>r.status===s).length;
+ $("count").textContent="완료 "+count("done")+" / "+cases.length;
+ $("line").firstElementChild.style.width=100*count("done")/cases.length+"%";
+ $("tally").textContent=["blank","writing","held"].map(s=>statusText[s]+" "+count(s)).join(" · ");
+ $("jump").disabled=count("done")===cases.length;
+ const row=current(), n=missing(row);
+ $("prev").disabled=draft.index===0;
+ $("next").disabled=draft.index===questions.length-1;
+ $("finish").disabled=n>0||row.status==="done";
+ $("find").hidden=!n;
+ $("finish").textContent=row.status==="done"?"확인 완료":draft.index===questions.length-1?"작성 확인":"확인하고 다음으로";
+ $("hold").textContent=row.status==="held"?"보류 풀기":"일단 보류";
+ $("remaining").textContent=n?"아직 "+n+"개 항목이 남았어요. 어려우면 이 문항을 보류해도 돼요.":row.status==="done"?"확인한 문항이에요. 답을 바꾸면 다시 확인해 주세요.":"답변을 모두 적으셨다면 아래에서 확인해 주세요.";
+ document.querySelectorAll("nav button").forEach((button,i)=>{
+  const status=draft.cases[questions[i].id].status;
+  button.lastElementChild.className=status;
+  button.lastElementChild.textContent=statusText[status];
+  if(i===draft.index)button.setAttribute("aria-current","step");else button.removeAttribute("aria-current");
+ });
+}
+// 긴 답변을 비교하다가 한 항목만 남았을 때, 비어 있는 첫 번째 입력까지 바로 이동한다.
+function findMissing(){
+ for(const group of document.querySelectorAll("#card select, #card .field, #card .rubric, #card [role=radiogroup]")){
+  let input;
+  if(group.tagName==="SELECT"&&!group.value)input=group;
+  if(group.classList.contains("field")){
+   const mode=group.querySelector("input[type=radio]:checked")?.value;
+   if(!mode)input=group.querySelector("input");
+   else if(mode==="described"&&!group.querySelector("input[type=checkbox]:checked")&&
+            !Array.from(group.querySelectorAll("textarea")).some(area=>area.value.trim()))input=group.querySelector("textarea");
+   if(input)group.open=true;
+  }
+  if(group.getAttribute("role")==="radiogroup"&&!group.querySelector("input:checked"))input=group.querySelector("input");
+  if(input){
+   input.focus({preventScroll:true});
+   group.scrollIntoView({block:group.classList.contains("field")?"start":"center"});
+   return;
+  }
+ }
+}
+function edit(){
+ current().status="writing";changed=true;$("notice").textContent="";
+ progress();cache();
+}
+function describe(data){
+ if(!data.mode)return "";
+ if(data.mode!=="described")return modes[data.mode];
+ return [data.direct,data.inferred].flatMap(v=>[...v.tags,v.text.trim()]).filter(Boolean).join(", ")||"입력 중";
+}
+
+// 한 항목에도 직접 말한 마음과 문맥에서 짐작한 마음이 함께 들어갈 수 있다.
+function detailField(p,index,[id,title,hint,choices]){
+ const data=p.values[id], area=node("details",undefined,"field");
+ const summary=node("summary",title),value=node("span",describe(data),"value");
+ summary.append(value);area.append(summary,node("p",hint,"note"));
+ const entries=node("div");
+ function update(){
+  entries.hidden=data.mode!=="described";
+  value.textContent=describe(data);
+ }
+ const menu=radios(title,index+"-"+id,modes,data.mode,mode=>{
+  if(mode!=="described"&&(hasValue(data.direct)||hasValue(data.inferred))){
+   if(!confirm("적어 둔 이 항목의 내용을 지울까요?")){
+    menu.querySelector('[value="described"]').checked=true;return;
+   }
+   for(const group of [data.direct,data.inferred]){group.tags=[];group.text=""}
+   for(const box of entries.querySelectorAll("textarea"))box.value="";
+   for(const chip of entries.querySelectorAll("input"))chip.checked=false;
+  }
+  data.mode=mode;update();edit();
+ });
+ area.append(menu,entries);
+ for(const [source,name] of [["direct","직접 말했어요"],["inferred","상황을 보고 짐작했어요"]]){
+  const block=data[source], section=node("div",undefined,"entry");
+  const caption=node("b",name), tags=node("div",undefined,"switch chips");
+  for(const option of choices){
+   const chip=node("label",undefined,"choice"), check=node("input");
+   check.type="checkbox";check.checked=block.tags.includes(option);
+   check.onchange=()=>{
+    block.tags=check.checked?[...block.tags,option]:block.tags.filter(v=>v!==option);
+    update();edit();
+   };
+   chip.append(check,option);tags.append(chip);
+  }
+  section.append(caption,tags,writing(title+" "+name,block.text,v=>{block.text=v;update();edit()},"직접 쓰거나 선택한 내용에 덧붙여 주세요"));
+  entries.append(section);
+ }
+ area.open=index===0&&id==="mood";
+ update();return area;
+}
+function showPerson(p,index,row){
+ const panel=node("section",undefined,"panel"), head=node("div",undefined,"bar spread");
+ head.append(node("h2","이야기 "+(index+1)));
+ if(row.people.length>1)head.append(action("이 이야기 삭제",()=>{
+  if(confirm("이 이야기에 적어 둔 내용을 삭제할까요?")){
+   row.people.splice(index,1);edit();render();
+  }
+ },"text"));
+ panel.append(head);
+ const grid=node("div",undefined,"who");
+ for(const [id,title,options,hint] of attributes){
+  const group=node("label");
+  group.append(node("b",title),dropdown(title,options,p[id],v=>{p[id]=v;edit()}),node("small",hint));
+  grid.append(group);
+ }
+ panel.append(grid);
+ panel.append(writing("사람이나 때를 더 자세히 적기",p.detail,v=>{p.detail=v;edit()},"선택 사항 · 동생, 어제 저녁처럼 구분해 적어도 돼요."));
+ for(const field of fields)panel.append(detailField(p,index,field));
+ panel.append(action("남은 빈칸은 ‘언급 없음’으로 표시",()=>{
+  const empty=fields.filter(([id])=>!p.values[id].mode);
+  if(!empty.length){$("notice").textContent="비어 있는 항목이 없어요.";return}
+  if(!confirm(empty.length+"개 항목에서 언급된 내용이 없나요? 입력한 답은 유지돼요."))return;
+  for(const [id] of empty)p.values[id].mode="notMentioned";
+  edit();panel.replaceWith(showPerson(p,index,row));
+ },"text"));
+ return panel;
+}
+function showIntent(card,row){
+ card.append(guide("어떻게 적으면 되나요?",
+  "말한 사람이나 때가 달라지면 아래에서 이야기를 하나 더 추가하세요. 문장에 나온 말은 ‘직접 말했어요’에, 상황을 보고 알아낸 내용은 ‘짐작했어요’에 적어요. 여러 개를 고르거나 직접 써도 돼요. 말하지 않은 부분은 ‘언급 없음’, 어떤 뜻인지 정하기 어려우면 ‘판단하기 어려움’을 골라요."));
+ card.append(node("p","해당하는 질문을 펼쳐 답해 주세요. 여러 마음이나 활동을 함께 고를 수 있어요.","note"));
+ row.people.forEach((p,i)=>card.append(showPerson(p,i,row)));
+ const more=action("＋ 다른 사람이나 다른 때의 이야기 추가",()=>{
+  row.people.push(person());edit();render();
+  document.querySelector("#card section:last-of-type select").focus();
+ });
+ more.disabled=row.people.length>=12;
+ card.append(more);
+}
+function showEmpathy(card,row,q){
+ card.append(guide("답변을 어떻게 비교하나요?",
+  "검수 방법을 익히도록 만든 연습용 답변이에요. 똑같은 기준으로 두 답을 각각 평가해 주세요. 1점은 가장 낮고 5점은 가장 높아요. 두 설명의 사이라면 2점이나 4점을 고르세요."));
+ card.append(node("p","연습용 예시예요. A와 B를 각각 1~5점으로 평가해 주세요. 2점과 4점은 두 기준 사이예요.","note"));
+ const pair=node("div",undefined,"answers");card.append(pair);
+ for(const [i,side] of ["A","B"].entries()){
+  const box=node("section",undefined,"panel");
+  box.append(node("h2","답변 "+side),node("blockquote",q.answers[i],"sample"));pair.append(box);
+  for(const [key,title,...descriptions] of scales){
+   const rubric=node("div",undefined,"rubric");
+   const line=radios(side+" "+title,side+"-"+key,{1:"1",2:"2",3:"3",4:"4",5:"5"},row.scores[side][key],
+    n=>{row.scores[side][key]=Number(n);edit()});
+   const anchors=node("div",undefined,"anchors");
+   descriptions.forEach((s,i)=>{
+    const item=node("p");item.append(node("b",(i*2+1)+"점"),s);anchors.append(item);
+   });
+   rubric.append(node("h3",title),line,anchors);box.append(rubric);
+  }
+  const repeat=node("label",undefined,"standalone");
+  const caption="다른 문항에서도 이런 답을 봤나요?";
+  repeat.append(node("b",caption),node("small","이 답 안의 반복과 따로 확인해요. 첫 비교라면 마지막 항목을 골라요."),
+   dropdown(side+" "+caption,repeats,row.repeat[side],v=>{row.repeat[side]=v;edit()}));
+  box.append(repeat);
+ }
+ const choice=node("section",undefined,"panel");
+ choice.append(node("h2","다음에도 받고 싶은 답은 무엇인가요?"),
+  node("p","두 답이 모두 아쉽다면 ‘둘 다 부적절함’을 고를 수 있어요.","guide note"),
+  radios("다음에도 받고 싶은 답","preferred",preferences,row.choice,v=>{row.choice=v;edit()}));
+ card.append(choice);
+ const notesBox=node("details",undefined,"guide");
+ notesBox.append(node("summary","더 어울리는 답을 직접 써 보기 · 선택 사항"),
+  node("p","제안은 초안에 들어가지 않아요. 남기고 싶다면 따로 저장해 주세요. 학습에는 사용하지 않아요."),
+  writing("직접 제안하는 답변",notes[q.id]||"",v=>{notes[q.id]=v;notesChanged=true;cache()},"이렇게 말해 주면 더 좋겠어요."),
+  action("제안만 따로 저장",saveNotes));
+ notesBox.open=!!notes[q.id];
+ card.append(notesBox);
+}
+function render(){
+ const q=questions[draft.index], card=$("card"), prompt=node("div",undefined,"prompt");
+ prompt.append(node("h2","연습 "+(draft.index+1)+" · "+q.title));
+ if(q.before)prompt.append(node("small","앞서 한 말 · "+q.before));
+ prompt.append(node("blockquote","“"+q.prompt+"”"));
+ card.replaceChildren(prompt);
+ if(q.answers)showEmpathy(card,current(),q);else showIntent(card,current());
+ progress();
+}
+function go(index){
+ if(index<0||index>=questions.length)return;
+ draft.index=index;$("notice").textContent="";
+ render();cache();window.scrollTo(0,0);
+}
+function unchecked(){
+ for(let i=1;i<=questions.length;i++){
+  const idx=(draft.index+i)%questions.length;
+  if(draft.cases[questions[idx].id].status!=="done"){go(idx);return}
+ }
+}
+function mark(status){
+ if(status==="done"&&missing(current()))return;
+ current().status=status;changed=true;progress();cache();
+ if(status==="done"){
+  if($("jump").disabled){
+   $("notice").textContent="연습을 모두 마쳤어요. 초안 저장을 누르면 답을 파일로 보관할 수 있어요.";
+   window.scrollTo(0,0);
+  }else unchecked();
+ }else if(status==="held"&&draft.index<questions.length-1)go(draft.index+1);
+}
+
+// [추가 개념] 외부 파일은 표시 전에 판본·문항 집합·허용값·완료 조건을 확인한다.
+// 일부만 맞는 자료나 다른 검수지가 현재 답을 덮지 않도록 검사 후 한 번에 교체한다.
+function requireValid(ok){if(!ok)throw Error("초안 확인 필요")}
+function exact(obj,keys){
+ requireValid(obj&&typeof obj==="object"&&!Array.isArray(obj));
+ requireValid(Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k)));
+}
+function textOnly(s){requireValid(typeof s==="string"&&s.length<=500)}
+function checkedValue(options,v){requireValid(typeof v==="string"&&(v===""||Object.hasOwn(options,v)))}
+function verifyPerson(p){
+ exact(p,["subject","time","target","detail","values"]);textOnly(p.detail);
+ for(const [id,,options] of attributes)checkedValue(options,p[id]);
+ exact(p.values,fields.map(f=>f[0]));
+ for(const [id,,,choices] of fields){
+  const data=p.values[id];exact(data,["mode","direct","inferred"]);checkedValue(modes,data.mode);
+  for(const block of [data.direct,data.inferred]){
+   exact(block,["tags","text"]);textOnly(block.text);
+   requireValid(Array.isArray(block.tags)&&new Set(block.tags).size===block.tags.length&&block.tags.every(v=>choices.includes(v)));
+   if(data.mode!=="described")requireValid(!block.tags.length&&block.text==="");
+  }
+ }
+}
+function validate(obj){
+ exact(obj,Object.keys(fresh()));
+ requireValid(obj.study===study&&obj.version===version&&obj.formHash===formHash&&obj.practiceOnly===true&&obj.trainingAllowed===false);
+ requireValid(Number.isInteger(obj.index)&&obj.index>=0&&obj.index<questions.length);
+ exact(obj.cases,questions.map(q=>q.id));
+ for(const q of questions){
+  const row=obj.cases[q.id];
+  if(q.answers){
+   exact(row,["status","scores","repeat","choice"]);checkedValue(preferences,row.choice);
+   exact(row.scores,["A","B"]);exact(row.repeat,["A","B"]);
+   for(const side of ["A","B"]){
+    checkedValue(repeats,row.repeat[side]);
+    const values=row.scores[side];
+    requireValid(values&&typeof values==="object"&&!Array.isArray(values));
+    for(const [item,n] of Object.entries(values))requireValid(scales.some(s=>s[0]===item)&&Number.isInteger(n)&&n>=1&&n<=5);
+   }
+  }else{
+   exact(row,["status","people"]);requireValid(Array.isArray(row.people)&&row.people.length>0&&row.people.length<=12);
+   row.people.forEach(verifyPerson);
+  }
+  requireValid(typeof row.status==="string"&&Object.hasOwn(statusText,row.status));
+  if(row.status==="done")requireValid(!missing(row));
+ }
+ return obj;
+}
+// [추가 개념] 선택한 탭에서만 새로고침에 대비한다. 개선 제안은 답안과 저장 키도 다르다.
+// 파일 열기 환경에 따라 브라우저가 임시 저장을 막을 수 있어 저장 성공을 확인해 안내한다.
+function cache(){
+ const active=$("autosave").checked;
+ const msg=$("saveState");
+ try{
+  if(active){
+   sessionStorage.setItem(key,JSON.stringify(draft));
+   sessionStorage.setItem(key+"-suggestions",JSON.stringify(notes));
+  }
+  msg.textContent=active?"현재 탭에 임시 저장했어요.":"창을 닫기 전엔 초안을 파일로 저장해 주세요.";
+ }catch{
+  msg.textContent="임시 저장에 실패했어요. 초안 저장을 사용해 주세요.";
+ }
+ if(notesChanged)msg.textContent+=" 개선 제안은 해당 문항에서 따로 저장해 주세요.";
+}
+function download(name,value){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));
+ const link=node("a");link.href=url;link.download=name+".json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function saveNotes(){
+ const suggestions=Object.fromEntries(Object.entries(notes).filter(([,s])=>s.trim()));
+ if(!Object.keys(suggestions).length){$("notice").textContent="제안을 먼저 적어 주세요.";return}
+ download("pnj-practice-suggestions",{study,version,formHash,trainingAllowed:false,suggestions});
+ notesChanged=false;cache();$("notice").textContent="제안만 따로 내보냈어요. 다운로드 폴더를 확인해 주세요.";
+}
+function clearTemporary(){
+ try{sessionStorage.removeItem(key);sessionStorage.removeItem(key+"-suggestions");cache()}
+ catch{$("saveState").textContent="이 탭의 임시 저장을 지울 수 없어요. 닫기 전에 필요한 파일을 저장해 주세요."}
+}
+async function start(){
+ // 108의 판본 검사를 브라우저에서도 수행한다. ID 이외에 문항·보기·평점 기준이 바뀌어도 복원을 막는다.
+ const definition=JSON.stringify({questions,fields,attributes,modes,scales,preferences,repeats});
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(definition));
+ formHash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+ key=study+"-"+version+"-"+formHash;
+ draft=fresh();
+ try{
+  const tmp=sessionStorage.getItem(key);
+  if(tmp){
+   draft=validate(JSON.parse(tmp));$("autosave").checked=true;changed=true;
+   const cached=JSON.parse(sessionStorage.getItem(key+"-suggestions")||"{}");
+   for(const q of questions)if(q.answers&&cached[q.id]){textOnly(cached[q.id]);notes[q.id]=cached[q.id];notesChanged=true}
+   $("notice").textContent="이 탭의 임시 저장을 불러왔어요.";
+  }
+ }catch{$("notice").textContent="임시 저장을 불러올 수 없어요. 초안 파일을 사용할 수 있어요."}
+ questions.forEach((q,i)=>{
+  const button=action((i+1)+" "+q.title,()=>go(i));button.append(node("small",""));
+  document.querySelector("nav").append(button);
+ });
+ $("jump").onclick=unchecked;
+ $("find").onclick=findMissing;
+ $("prev").onclick=()=>go(draft.index-1);
+ $("next").onclick=()=>go(draft.index+1);
+ $("hold").onclick=()=>mark(current().status==="held"?"writing":"held");
+ $("finish").onclick=()=>mark("done");
+ $("autosave").onchange=()=>{if($("autosave").checked)cache();else clearTemporary()};
+ $("load").onclick=()=>$("file").click();
+ $("save").onclick=()=>{
+  download("pnj-human-v2-practice",draft);changed=false;
+  $("notice").textContent="초안을 내보냈어요. 다운로드 폴더를 확인해 주세요."+(notesChanged?" 개선 제안은 별도로 저장해 주세요.":"");
+ };
+ $("file").onchange=async()=>{
+  try{
+   const file=$("file").files[0];if(!file)return;
+   requireValid(file.size<=1048576);
+   const next=validate(JSON.parse(await file.text()));
+   if((changed||notesChanged)&&!confirm("현재 초안과 임시 제안을 지우고 선택한 파일을 불러올까요?"))return;
+   draft=next;notes={};changed=false;notesChanged=false;go(draft.index);
+   $("notice").textContent="초안을 불러왔어요. 저장한 위치에서 이어서 작성하세요.";
+  }catch{$("notice").textContent="이 연습지의 유효한 초안이 아니에요. 작성하던 내용은 유지했어요."}
+  finally{$("file").value=""}
+ };
+ window.onbeforeunload=e=>{if(changed||notesChanged){e.preventDefault();e.returnValue=""}};
+ render();cache();
+}
+start().catch(()=>{$("notice").textContent="연습지를 열 수 없어요. 최신 Chrome이나 Edge에서 파일을 직접 열어 주세요."});
+</script>
+</body>
+</html>

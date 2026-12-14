@@ -19,6 +19,7 @@ from . import _060_semantic_search as embedding
 from . import _061_personalization as ranking
 from . import _081_experience_intent as experience
 from ._015_intent import MindState, analyze
+from ._144_request_scope import personal_words
 
 
 class RecommendationState(TypedDict, total=False):
@@ -134,7 +135,9 @@ def clarify_conditions(text, mind):
 def prepare_request(state):
     """현재 문장 → 공개 조회 조건과 로컬 검색 표현. 회원 ID·점수·원문은 MCP 인자에서 제외한다."""
     request = state["request"]
-    mind, optional, soft, rejected = clarify_conditions(request.text, tourism.analyze_request(state)["mind"])
+    # 015 밖에서 다시 읽는 관광·활동 힌트에도 같은 주체 범위를 사용한다.
+    request = request.model_copy(update={"text": personal_words(request.text, request.previous)})
+    mind, optional, soft, rejected = clarify_conditions(request.text, tourism.analyze_request({**state, "request": request})["mind"])
     clauses = rules.CLAUSE_BREAK.split(rules.normalize(request.text))
     wanted, avoided, aspects, mandatory_topics = [], list(rejected), [], []
     for clause in clauses:
@@ -172,6 +175,9 @@ def prepare_request(state):
             elif replacement and any(re.search(pattern, before, re.I) for pattern in ACTIVITY_HINTS.values()):
                 mind = analyze(replacement, mind).state
     earlier_turn = state.get("earlier_turn", {})
+    # 신나는 곳을 '지금 기쁘다'는 기분으로 덮어쓰지 않는다. 추론한 선호는 점수의 기존 선호 칸만 쓴다.
+    if earlier_turn.get("active_preference") and "체험" not in mind.avoided + avoided:
+        soft.append("체험")
     latest = experience.extract_experience(request.text)
     replacing = bool(latest.primary and re.search(r"말고|대신|정정|바꿔|instead", request.text, re.I))
     intent = experience.merge_experience(earlier_turn.get("experience"), latest, replacing=replacing)
@@ -196,7 +202,7 @@ def prepare_request(state):
         mind = mind.model_copy(update={"desired": [v for v in mind.desired if v not in secondary]})
         wanted = [v for v in wanted if v not in secondary]
     # 동행자의 입장 자격은 지역 관광 검색 태그가 아니다. 회원 요청 안에서 필수 조건만 검사한다.
-    wanted.extend(v for v in intent.primary + intent.required if v != "미성년 입장")
+    wanted.extend(v for v in intent.primary + intent.required if v not in {"미성년 입장", "금주 장소"})
     avoided.extend(intent.avoided)
     soft.extend("사교" if label == "교류 프로그램" and set(core) & {"클럽", "자유 댄스"} else label
                 for label in intent.preferred)
@@ -206,13 +212,17 @@ def prepare_request(state):
     # 기분만 쓴 경우와 희망을 해석하지 못한 경우를 구분한다. 낯선 활동을 일반 탐색으로 바꾸지 않는다.
     has_unresolved_wish = rules.WANT.search(request.text) and not (wanted or mind.desired or mind.preferences)
     browse = re.fullmatch(r"(?:그냥\s*)?어디든(?:지)?(?:\s*가고\s*싶[어다]요?)?[.!\s]*", request.text)
-    recognized = bool(browse or intent.required or UNDECIDED.fullmatch(request.text.strip()) or
+    recognized = bool(browse or intent.required or earlier_turn.get("active_preference") or UNDECIDED.fullmatch(request.text.strip()) or
                       (not has_unresolved_wish and (mind.emotions or extras)) or not request.text.strip())
     parsed = tourism.classify_filters(
         {"request": request, "mind": mind}, activities_hint=wanted, avoided_hint=avoided,
         recognized=recognized, places_loader=lambda: catalog.read_places(catalog.RECOMMENDATION_CATALOG),
     )
     filters = parsed["filters"]
+    if earlier_turn.get("excluded_places"):
+        # 기존 핵심·주변 장소 양쪽이 검사하는 공개 이름 필터를 그대로 사용한다.
+        filters = filters.model_copy(update={"excluded_terms": list(dict.fromkeys(
+            [*filters.excluded_terms, *earlier_turn["excluded_places"]]))})
     if earlier_turn.get("avoided_districts"):
         # 대화 첫 턴에서 피한 지역도 핵심 장소와 주변 방문 양쪽의 기존 회피 검사에 넣는다.
         filters = filters.model_copy(update={"avoided": list(dict.fromkeys([*filters.avoided, *earlier_turn["avoided_districts"]]))})

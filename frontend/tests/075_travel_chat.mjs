@@ -1,6 +1,6 @@
 // 역할: 격리 회원의 실제 대화 입력 → 서버 추천 → 선택한 계획의 세 안내를 화면과 응답에서 대조한다.
 // [수업 기반] 09 MCP 연동/01 github_mcp_client.py 73~98행의 호출·오류 확인·반환 항목 순회.
-// [PnJ 적용] 장애 복구만 HTTP 503을 한 번 주입한다. 성공·사진·영업·경로는 실제 응답으로 확인한다.
+// [PnJ 적용] 장애 복구와 취소한 요청의 지연에는 HTTP 503을 주입한다. 성공·사진·영업·경로는 실제 응답으로 확인한다.
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -10,6 +10,13 @@ const moods = '/api/travel/mood'
 const send = (page, name) => page.getByRole('button', { name, exact: true })
 const link = (page, name) => page.getByRole('link', { name, exact: true })
 const results = page => page.getByRole('region', { name: '개인맞춤 여행 추천' })
+
+// 2026-12-11 금요일로 고정하면 날짜가 지난 뒤 운영 검증에 이르지 못한다.
+// 한국 기준 다음 금요일부터 토·일요일을 고르며, 서버의 지난 날짜 검사는 그대로 사용한다.
+const today = new Date(Date.now() + 9 * 3600000)
+const dateFromFriday = delta => new Date(today.getTime() +
+  (((5 - today.getUTCDay() + 7) % 7 || 7) + delta) * 86400000).toISOString().slice(0, 10)
+const [friday, saturday, sunday, tuesday] = [0, 1, 2, 4].map(dateFromFriday)
 
 function responseFor(page, pathname) {
   return page.waitForResponse(res => new URL(res.url()).pathname === pathname && res.request().method() === 'POST',
@@ -128,6 +135,41 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   }
   const me = await get('/api/me')
   assert.equal(Object.keys(me.latest.scores).length, 12)
+  if (process.argv.includes('--scope-only')) {
+    // 11-V. 공감 문구와 별개로 전송한 상태 → 실제 추천 응답 → 화면 카드까지 같은 요청인지 확인한다.
+    const checks = []
+    for (const [view, size] of [['desktop', desktop], ['mobile', mobile]]) {
+      await page.setViewportSize(size)
+      await openConversation(page)
+      const split = view === 'mobile'
+      const mood = await enterMood(page, split ? '친구는 술을 마시고 싶어 해요.' : '오늘은 기분이 좋아요.')
+      if (split) {
+        assert.ok(mood.companions.some(x => x.person === '친구' && x.label === '음주'))
+        assert.ok(!mood.desired.includes('음주'))
+      }
+      await send(page, '아직 미정').click()
+      const style = page.getByLabel('원하는 여행 스타일', { exact: true })
+      await style.fill(split ? '나는 오늘 안 마시고 싶어요. 춤은 추고 싶어요.' :
+        '친구는 술을 마시고 싶지만 저는 안 마실래요. 춤추고 싶어요.')
+      const { body } = await postFromScreen(page, recommend, () => style.press('Enter'))
+      assert.equal(body.status, 'ok', body.message)
+      assert.ok(body.state.desired.includes('춤') && !body.state.desired.includes('음주'))
+      assert.ok(body.state.avoided.includes('음주'))
+      assert.ok(body.retrieval.length > 0)
+      await compareCards(page, body)
+      await page.getByLabel('추가 여행 요청', {exact: true}).waitFor()
+      await capture(page, run, 'scope-' + view)
+      checks.push({ view, size, desired: body.state.desired, avoided: body.state.avoided,
+        places: body.options.map(c => c.days.flatMap(d => d.stops.map(s => s.place.name_ko))),
+        scores: body.options.map(c => c.personalization.score) })
+    }
+    await writeFile(path.join(run, 'scope.json'), JSON.stringify(checks, null, 2), 'utf8')
+    return '동행인의 희망과 본인의 거절 구분 · 단일 및 여러 발화'
+  }
+  if (process.argv.includes('--refine-only')) {
+    await verifyRefinements(page, run, desktop, mobile)
+    return '추가 요청 브라우저 검사'
+  }
   // 이미 완료한 36문항 프로필이 있는 회원이 다시 로그인한 시점부터 대화를 시작한다.
   await logout(page)
   await login(page, origin)
@@ -143,12 +185,12 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   assert.ok(mind.emotions.includes('피로'))
   await page.getByText('천천히 이야기 나눠도 좋아요.', { exact: false }).waitFor()
   await capture(page, run, '20-dates-desktop')
-  await page.getByLabel('시작일', { exact: true }).fill('2026-12-12')
-  await page.getByLabel('종료일', { exact: true }).fill('2026-12-11')
+  await page.getByLabel('시작일', { exact: true }).fill(saturday)
+  await page.getByLabel('종료일', { exact: true }).fill(friday)
   await send(page, '날짜 확인').click()
   assert.equal(await page.getByLabel('원하는 여행 스타일', { exact: true }).isVisible(), false)
   await page.getByRole('alert').filter({ hasText: '종료일' }).waitFor()
-  await chooseDates(page, '2026-12-12', '2026-12-12', true)
+  await chooseDates(page, saturday, saturday, true)
   await page.getByText('어떤 여행을 하고 싶으세요? 하고 싶은 일이나 피하고 싶은 것을 말씀해 주세요.', { exact: true }).waitFor()
   const editor = page.getByLabel('원하는 여행 스타일', { exact: true })
   const styleText = '전시를 보고 싶어.'
@@ -202,8 +244,8 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     const cards = await compareCards(page, body)
     assert.equal(calls.length, 1)
     assert.deepEqual(failedPayload.mood, mind)
-    assert.equal(failedPayload.start_date, '2026-12-12')
-    assert.equal(failedPayload.end_date, '2026-12-12')
+    assert.equal(failedPayload.start_date, saturday)
+    assert.equal(failedPayload.end_date, saturday)
     assert.equal(body.options.length, 3)
     note('당일 전시 희망 · 503 이후 실제 성공', body)
     const bounds = await cards.evaluateAll(items => items.map(it => it.getBoundingClientRect().top))
@@ -271,18 +313,18 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
 
   await openConversation(page)
   await send(page, '기분 생략').click()
-  await chooseDates(page, '2026-12-12', '2026-12-13')
+  await chooseDates(page, saturday, sunday)
   const several = await postFromScreen(page, recommend, () => send(page, '스타일 생략').click())
   await compareCards(page, several.body)
   for (const course of several.body.options) {
-    assert.deepEqual(course.days.map(d => d.date), ['2026-12-12', '2026-12-13'])
+    assert.deepEqual(course.days.map(d => d.date), [saturday, sunday])
     assert.equal(new Set(course.stop_ids).size, course.stop_ids.length)
   }
   note('2일 코스 · 날짜별 서로 다른 방문지', several.body)
   await capture(page, run, '25-multiday-mobile')
   await openConversation(page)
   await send(page, '기분 생략').click()
-  await chooseDates(page, '2026-12-12', '2026-12-15')
+  await chooseDates(page, saturday, tuesday)
   const over = await postFromScreen(page, recommend, () => send(page, '스타일 생략').click())
   assert.equal(over.body.status, 'unsupported')
   assert.equal(over.body.options.length, 0)
@@ -333,7 +375,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   note('술 없이 춤 · 직접 참여와 근접 경험', sober.body)
   await openConversation(page)
   await enterMood(page, '오늘 많이 피곤해.')
-  await chooseDates(page, '2026-12-12', '2026-12-12')
+  await chooseDates(page, saturday, saturday)
   await editor.fill(styleText)
   const another = await postFromScreen(page, recommend, () => editor.press('Enter'))
   await compareCards(page, another.body)
@@ -355,7 +397,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   evidence.push({ selection: '뜻밖의 발견', ids: surprise.stop_ids, styles: ['P&J', 'P', 'J'] })
   await openConversation(page)
   await enterMood(page, '설레.')
-  await chooseDates(page, '2026-12-11', '2026-12-12')
+  await chooseDates(page, friday, saturday)
   await editor.fill('술을 마시며 춤추고 사람들과 어울리고 싶어.')
   const night = await postFromScreen(page, recommend, () => editor.press('Enter'))
   await compareCards(page, night.body)
@@ -379,8 +421,134 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   assert.ok(bilingual.emotions.includes('피로') && bilingual.desired.includes('춤'))
   await page.getByText("dancing still appeals to you", { exact: false }).waitFor()
   await capture(page, run, '27-empathy-mobile-en')
+  await verifyRefinements(page, run, desktop, mobile)
+  assert.deepEqual((await get('/api/plans/' + pick.id)).course, pick.course)
+  assert.deepEqual((await get('/api/me')).latest, me.latest)
   assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length))
   await writeFile(path.join(run, 'travel-chat-browser.json'), JSON.stringify(evidence, null, 2), 'utf8')
   await link(page, '홈').click()
   return '2개 홈 메뉴 → 미호 대화·공감·날짜 → 실제 MCP 개인화 TOP3 → 동일 계획 P/P&J/J, 재로그인 복원, 다일·날짜 미정·모의 503 재시도와 실제 성공'
+}
+
+async function verifyRefinements(page, run, desktop, mobile) {
+  const box = page.getByRole('region', { name: '여행 추천 이어가기' })
+  const field = page.getByLabel('추가 여행 요청', { exact: true })
+  const rows = []
+  async function follow(message, count) {
+    await field.fill(message)
+    const response = await postFromScreen(page, recommend, () => field.press('Enter'))
+    assert.equal(response.sent.refinements.length, count)
+    const body = response.body
+    assert.equal(body.status, 'ok', body.message)
+    await box.getByText(message, {exact:true}).waitFor()
+    await compareCards(page, body)
+    assert.equal(await field.inputValue(), '')
+    rows.push({turn:count,dates:[body.start_date,body.end_date],scores:body.options.map(x=>x.personalization.score),
+      days:body.options.map(x=>x.days.map(d=>({names:d.stops.map(s=>s.place.name_ko),lodging:d.lodging_request})))})
+    return response
+  }
+  await page.setViewportSize(desktop)
+  await openConversation(page)
+  const state = await enterMood(page, '회사 일이 드디어 끝났어. 몸은 힘든데 기분은 홀가분하네.')
+  await page.getByText('일을 마치고 나니 힘은 들어도 마음은 한결 가벼워지셨군요.',{exact:false}).waitFor()
+  await chooseDates(page,saturday,saturday)
+  const style = page.getByLabel('원하는 여행 스타일', {exact:true})
+  await style.fill('전시를 보고 싶어요. 술은 피하고 싶어요.')
+  const first = await postFromScreen(page,recommend,()=>style.press('Enter'))
+  await compareCards(page,first.body)
+  const text='전시는 그대로 두고 카페만 추가해 주세요.'
+  await field.fill(text)
+  const posts=[]
+  const watch=req=>{ if(new URL(req.url()).pathname===recommend) posts.push(req) }
+  page.on('request',watch)
+  await field.dispatchEvent('keydown',{key:'Enter',isComposing:true,keyCode:229})
+  await field.press('Shift+Enter')
+  assert.equal(posts.length,0)
+  await field.fill(text)
+  await page.route('**'+recommend,r=>r.fulfill({status:503,json:{detail:'재추천 장애 시험'}}),{times:1})
+  await field.press('Enter')
+  await box.getByRole('alert').waitFor()
+  assert.equal(await field.inputValue(),text)
+  assert.equal(posts.length,1)
+  // 첫 발송을 잡아 둔 사이 취소하고 다음 성공 뒤 늦은 오류가 새 결과를 덮지 않는지 확인한다.
+  let release
+  const waiting=new Promise(resolve=>{release=resolve})
+  await page.route('**'+recommend,async r=>{
+    await waiting
+    await r.fulfill({status:503,json:{detail:'취소한 응답'}}).catch(()=>{})
+  },{times:1})
+  await field.fill('지연된 입력')
+  await field.press('Enter')
+  await send(page,'요청 취소').waitFor()
+  await page.keyboard.press('Enter')
+  await send(page,'요청 취소').click()
+  const a=await follow(text,1)
+  release()
+  assert.equal(posts.length,3)
+  page.off('request',watch)
+  assert.deepEqual(a.sent.mood,state)
+  assert.equal(a.sent.start_date,saturday)
+  assert.equal(a.sent.end_date,saturday)
+  assert.deepEqual(a.sent.refinements,[text])
+  assert.ok(['전시','카페'].every(t=>a.body.state.desired.includes(t)))
+  assert.ok(a.body.state.avoided.includes('음주'))
+  // 음주 회피와 두 방문지 모두를 입증할 수 없는 때에는 보류 사유를 화면에 표시해야 한다.
+  if (a.body.options.some(o=>!o.days.some(d=>d.stops.some(s=>s.place.activities.includes('카페'))))) {
+    assert.ok(a.body.travel_notes.some(line=>line.includes('카페') && line.includes('보류')))
+    await results(page).locator('.chat-notes').filter({hasText:'추가 방문은 보류'}).waitFor()
+  }
+  await box.scrollIntoViewIfNeeded()
+  assert.equal(await page.getByRole('alert').count(),0)
+  const b=await follow('카페만 취소해 주세요.',2)
+  assert.deepEqual(b.body.state.desired,['전시'])
+  assert.ok(b.body.state.avoided.includes('음주') && !b.body.state.avoided.includes('카페'))
+  await page.locator('.chat-history summary').click()
+  assert.deepEqual(await page.locator('.chat-turns li').allTextContents(),b.sent.refinements)
+  await results(page).getByRole('button',{name:'여행 스타일 수정',exact:true}).click()
+  await send(page,'2번째 추가 요청 빼기').click()
+  assert.equal(await page.locator('.chat-turns li').count(),1)
+  // 일반적인 '추가'가 실제로 두 활동이 들어 있는 경로를 만드는지도 별도 대화로 확인한다.
+  await openConversation(page)
+  await enterMood(page,'피곤해요.')
+  await send(page,'아직 미정').click()
+  await style.fill('전시를 보고 싶어요.')
+  await postFromScreen(page,recommend,()=>style.press('Enter'))
+  const linked=await follow(text,1)
+  for(const option of linked.body.options) {
+    const activities=option.days.flatMap(day=>day.stops.flatMap(stop=>stop.place.activities))
+    assert.ok(['전시','미술 감상','박물관 탐방','역사'].some(t=>activities.includes(t))
+      && activities.includes('카페'),JSON.stringify(activities))
+  }
+  assert.equal(linked.sent.start_date,null)
+  await box.scrollIntoViewIfNeeded()
+  await box.screenshot({path:path.join(run,'28-refinement-desktop.png')})
+  await page.setViewportSize(mobile)
+  await openConversation(page)
+  await enterMood(page,'프로젝트가 끝나서 피곤하지만 활동적인 경험을 하고 싶어요.')
+  await chooseDates(page,friday,saturday)
+  await style.fill('밤늦게까지 술을 마시며 춤추고 싶어요. 예산 제한 없음. 지나치게 한산한 동네는 피하고 싶어요.')
+  const night=await postFromScreen(page,recommend,()=>style.press('Enter'))
+  await compareCards(page,night.body)
+  const stay=await follow('그 근처에 호텔도 함께 추천해 주세요.',1)
+  assert.ok(stay.body.options.every(o=>o.days[0].lodging_request?.status==='unverified' && o.days[1].free_day))
+  const days=await follow('첫날 밤에 클럽을 가고 둘째 날은 쉬고 싶어요.',2)
+  assert.ok(days.body.options.every(o=>o.days[0].lodging_request?.kind==='호텔'))
+  assert.ok(days.body.options.every(o=>o.days[0].stops.length && o.days[1].stops.length))
+  await box.scrollIntoViewIfNeeded()
+  await box.screenshot({path:path.join(run,'29-refinement-mobile.png')})
+  await capture(page,run,'30-night-mobile')
+  const saved=await postFromScreen(page,'/api/plans',()=>send(page,'TOP 1 코스 선택').click())
+  await page.waitForURL('**/#plan/'+saved.body.id)
+  for (const mode of ['P&J','P','J']) {
+    if(mode!=='P&J') await send(page,mode).click()
+    await page.locator('[data-guide="'+mode+'"]').first().waitFor()
+    await page.getByLabel('숙박 희망',{exact:true}).waitFor()
+    const plan=await (await page.request.get(new URL('/api/plans/'+saved.body.id,page.url()).href)).json()
+    assert.deepEqual(plan.course,saved.body.course)
+    assert.equal(plan.style,mode)
+  }
+  assert.ok(!JSON.stringify(saved.body.course).includes(days.sent.refinements[1]))
+  await writeFile(path.join(run,'refinements.json'),JSON.stringify(rows,null,2),'utf8')
+  assert.ok(await page.evaluate(()=>!localStorage.length && !sessionStorage.length))
+  await link(page,'홈').click()
 }

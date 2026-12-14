@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from . import _016_baseline as baseline
+from ._144_request_scope import personal_words
 
 
 class Contract(BaseModel):
@@ -126,7 +127,10 @@ def remove_value(collections, value):
 
 def analyze(text: str, previous: MindState | None = None) -> MindResult:
     """이전 구조값은 사용자가 명시적으로 보낼 때만 복사해 사용한다. 원문을 반환하거나 보관하지 않는다."""
-    return interpret(text, previous, baseline.extract)
+    # 원래 길이·타입을 먼저 검증하고, 016에는 본인의 활동과 공통 조건만 보낸다.
+    if isinstance(previous, dict):
+        previous = MindState.model_validate(previous)
+    return interpret(text, previous, lambda words: baseline.extract(personal_words(words, previous)))
 
 
 def interpret(text, previous, extract):

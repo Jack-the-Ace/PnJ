@@ -53,6 +53,17 @@
 .chat-cancel { font-size: .83rem; }
 .chat-history summary, .chat-card-notes summary { cursor: pointer; padding: 9px 0; font-size: .89rem; font-weight: 650; }
 .chat-history[open] summary { margin-bottom: 14px; }
+/* 074의 추가 대화도 같은 말풍선과 입력창을 쓴다. 긴 요청은 작은 화면 안에서 줄을 바꾼다. */
+.chat-turns { min-width: 0; padding: 14px 18px; background: #f6f1e5; border-radius: 12px; font-size: .92rem; }
+.chat-turns ol { margin: 6px 0 0; padding-left: 1.3rem; }
+.chat-turns li { overflow-wrap: anywhere; white-space: pre-wrap; padding-block: 3px; }
+.chat-turns .chat-edit { margin-left: 12px; }
+.chat-refine { margin-top: 34px; }
+.chat-refine .chat-messages { min-width: 0; }
+.chat-refine .chat-compose { margin-top: 0; }
+.chat-refine small { color: var(--muted); }
+.chat-refine .chat-wait { padding-top: 0; }
+.chat-result-heading h2 { scroll-margin-top: 100px; }
 .chat-results { margin-top: 32px; }
 .chat-result-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .chat-result-heading h2 { width: fit-content; margin-bottom: 4px; }

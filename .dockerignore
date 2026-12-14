@@ -14,6 +14,8 @@
 # 허용한 소스 폴더 안에 들어가도 인증정보·회원 DB·원본과 검수 자료는 전달하지 않는다.
 **/.env
 **/.env-*
+**/pnj-human-*.json
+**/pnj-practice-*.json
 **/.env.*
 **/*.sqlite*
 **/*.db

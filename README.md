@@ -1,6 +1,62 @@
 # PnJ · 서울 여행 수첩
 
-11차 추가개발의 [사람 검수지](data/processed/phase11-extra/human-v1/review.html)는 브라우저에서 바로 열린다. 자리를 비우기 전 **초안 저장**을 누른다. 규칙·Qwen 비교 재현과 검수 봉인 명령은 [추가 실험 보고서](PHASE11_EXTRA.md)에 있다.
+## 11차 추가개발 5 · 공감 답변을 어디까지 고쳐야 할까요?
+
+기존 앱 실행 방법과 015·144·125는 그대로다. Ollama는 로컬 연구에서만 사용했다. [통제 실험과 보류 이유](PHASE11_AA.md) · [복습 순서](STUDY_GUIDE.md#11-aaae-복습) · [7개 판정 사례](PHASE11_AA_CASES.md)
+
+저장된 결과를 확인하는 순서는 158의 기준 → 159의 절별 진단 → 160의 재검사 → 161의 동일 답변 비교 → 166의 집계 → 167의 사후 반례다. 프로젝트 루트에서 연구 패키지를 설치한 Python으로 아래 명령을 실행하면 모델을 호출하거나 원본을 쓰지 않고 검산할 수 있다. 로컬에 보관한 기존 VZ와 AA 실험 파일이 필요하다.
+
+```powershell
+python -X utf8 -m pytest research/_165_test_aa.py -q
+python -X utf8 -c "from research._166_aa_results import collect; print(collect()[0]['checks'])"
+```
+
+158·161·166·167의 직접 실행은 결과 파일을 새로 쓴다. 161은 설치된 로컬 4B를 구동하므로 결과 확인만 할 때에는 실행하지 않는다. 기존 결과가 있으면 덮어쓰지 않는다. 새 실험은 새 출력 경로·사전 판본·가림 배정·판독을 별도로 준비한다. 기존 사람 평가와 연습지 답변은 사용하지 않는다.
+
+## 11차 추가개발 4 · 동행인과 내 요청을 어떻게 구분하나요?
+
+앱은 기존 명령으로 실행한다. 동행인과 본인이 서로 다른 활동을 원하는 경우를 보완했다. 기존 125가 공감 문장을 만든다. 앱을 켤 때 Ollama를 실행할 필요가 없다. [추천 전후](PHASE11_V_SERVICE.md) · [가린 평가 결과](PHASE11_VZ.md) · [코드 복습](STUDY_GUIDE.md#11-vz-복습)
+
+프로젝트 루트에서 아래 순서로 확인할 수 있다. 백엔드는 전용 가상환경, 연구는 기존 연구 패키지를 설치한 Python을 사용한다. 브라우저 검사는 프런트 빌드 후 별도 DB와 테스트 계정을 만든다.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m pytest tests -q
+python -X utf8 -m pytest research/_099_test_phase11_research.py research/_111_test_scope_study.py research/_126_test_kp.py research/_140_test_empathy_qu.py research/_153_test_vz.py -q
+Set-Location frontend
+npm run lint
+npm run build
+node tests/014_flow.mjs --chat --scope-only
+node tests/014_flow.mjs --chat --refine-only
+Set-Location ..
+```
+
+기존 로컬 결과는 [요약](data/processed/phase11-vz/metrics/summary.json)에서 확인한다. 153은 이 파일이 있을 때 판독 지문과 집계를 재검사한다. 147·150·154는 산출물 덮어쓰기를 거부한다. 새 연구는 [재현 절차](PHASE11_VZ.md#재현과보존)를 먼저 읽는다.
+
+## 11차 추가개발 3 · 일상 대화를 어떻게 읽었나요?
+
+[개정 연습지 129](research/129_practice.html)를 PC의 Chrome이나 Edge로 열면 새 연습 세 문항을 볼 수 있다. 기존 답을 다시 쓸 필요는 없다. 이전 파일은 읽기 전용이며 새 초안과 분리된다. [사용법과 저장 방식](PHASE11_PRACTICE3.md) · [실험 결과](PHASE11_QU.md) · [복습 순서](STUDY_GUIDE.md#11-qu-복습)
+
+기존 앱 실행은 그대로다. 연구용 GPU와 외부 말뭉치는 앱 실행에 필요하지 않다. 저장된 연구 자료부터 확인하려면 프로젝트 루트에서 다음을 실행한다. 128은 `--save` 없이 로컬 자료의 필터 통계만 다시 계산한다. 연구 Python은 로컬 과학 계산 패키지가 설치된 환경이며 앱의 가상환경과 구분한다.
+
+```powershell
+python -X utf8 -m pytest research/_099_test_phase11_research.py research/_111_test_scope_study.py research/_126_test_kp.py research/_140_test_empathy_qu.py -q
+node frontend/tests/112_human_review.mjs --v3
+python -X utf8 -m research._128_empathy_pairs
+```
+
+새로 실험할 때의 실행 순서와 출력 보호 조건은 [연구 보고서](PHASE11_QU.md)에 있다. 기존 파일을 삭제하거나 덮어쓰면서 재실행하지 않는다.
+
+## 추가 대화와 검수 연습
+
+기존 방식으로 `.\start.ps1`을 실행한다. 로그인한 뒤 **나를 위한 서울 여행**에서 추천을 받으면 결과 맨 아래에 **다시 추천받기**가 나타난다. 예를 들어 “전시는 그대로 두고 카페만 추가해 주세요”를 보내고 “카페만 취소해 주세요”로 되돌릴 수 있다. **대화 내용과 조건 수정**에서 지난 요청을 확인하고 **여행 스타일 수정**에서 개별 요청을 뺄 수 있다. 탭을 떠나기 전에 원하는 코스를 선택해 저장한다. 화면을 벗어나면 입력 기록은 사라진다.
+
+[이전 한국어 연습지 120](research/120_practice.html)과 [이전 안내](PHASE11_PRACTICE.md) 및 [당시 결과](PHASE11_KP.md)는 기존 판본 확인용으로 보존한다.
+
+복습할 때는 117의 근거 분리 → 118의 응답 작성 → 125의 단정 방지 → 073의 기분·추천 분리 → 121의 요청 병합 → 074의 결과 화면 순서가 좋다. 실험은 116의 사전 기준부터 읽고 119의 출력과 122의 판독을 대조한다.
+
+11차 [사람 검수 결과](PHASE11_HUMAN.md)는 의도 32건과 공감 12건을 봉인한 기록이다. [로컬 대조표](data/processed/phase11-extra/human-v1/analysis-v1/report.html)에서 당시 답변·평점과 의도 대응 제안을 읽을 수 있다. 개인 검수 자료가 보관된 PC에서만 열린다. [기존 검수지](data/processed/phase11-extra/human-v1/review.html)는 보존용이며 열어도 봉인 결과가 자동 입력되지 않는다.
+
+복습은 [108의 검증·봉인](research/_108_human_study.py) → [114의 방식별 집계](research/_114_human_results.py) → [115의 그래프](research/_115_human_report.py) 순서다. 연구용 Python(pandas·matplotlib 및 기존 프로젝트 의존성, Windows 맑은 고딕)에서 `python -X utf8 -m research._115_human_report analysis-recheck`로 새 폴더에 다시 출력할 수 있다. 기존 폴더명은 거부한다. [당시 검수지 준비·봉인 과정](PHASE11_EXTRA.md)을 반복하지 않는다.
 
 11차 감정·의도·공감 실험은 로컬 연구용 Python에서 진행했다. 개발 서버는 기존 `start.ps1`로 시작한다. 한국어 대화는 공통 해요체를 쓰며, 모델을 재학습하지 않아도 이용할 수 있다. 복습은 **091 데이터 → 092 감정 → 095·096/093 의도 → 094·100 공감 → 097 서비스 응답** 순서다. [실험 결과 및 재현](PHASE11_RESULTS.md) · [코드별 복습](STUDY_GUIDE.md)
 

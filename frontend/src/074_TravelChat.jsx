@@ -26,7 +26,7 @@ function Reply({ children, editing, onEdit, disabled }) {
   </div>
 }
 
-function Messages({ step, changeStep, disabled, moodText, mood, dates, styleText }) {
+function Messages({ step, changeStep, disabled, moodText, mood, dates, styleText, turns, removeTurn }) {
   const index = steps.findIndex(([key]) => key === step)
   return <div className="chat-messages">
     <p className="guide-bubble">{prompts.mood}</p>
@@ -35,24 +35,36 @@ function Messages({ step, changeStep, disabled, moodText, mood, dates, styleText
     {index > 1 && <><Reply editing="날짜" disabled={disabled} onEdit={() => changeStep('dates')}>{dateLabel(dates.start, dates.end)}</Reply>
       <p className="guide-bubble">{prompts.style}</p></>}
     {index > 2 && <Reply editing="여행 스타일" disabled={disabled} onEdit={() => changeStep('style')}>{styleText || '스타일 생략'}</Reply>}
+    {index >= 2 && turns.length > 0 && <div className="chat-turns">
+      <b>{index === 2 ? '함께 반영할 추가 요청' : '추가로 말씀하신 내용'}</b>
+      <ol>{turns.map((text, i) => <li key={i}>{text}
+        {index === 2 && <button type="button" className="chat-edit" disabled={disabled}
+          aria-label={`${i + 1}번째 추가 요청 빼기`} onClick={() => removeTurn(i)}>빼기</button>}</li>)}</ol>
+    </div>}
   </div>
 }
 
 function ChatInput({ step, text, onChange, disabled, submit, skip, retry }) {
   const feeling = step === 'mood'
+  const refine = step === 'result'
+  const composing = useRef(false)
   // [추가 개념] 한글 조합 중 Enter는 글자를 완성한다. 조합이 끝난 Enter만 전송하고 Shift+Enter는 줄바꿈한다.
   function enter(event) {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (event.key !== 'Enter' || event.shiftKey || composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     event.preventDefault()
     if (!event.repeat && !disabled) event.currentTarget.form.requestSubmit()
   }
   return <form className="chat-compose" onSubmit={event => { event.preventDefault(); submit() }}>
-    <label className="sr-only" htmlFor="chat-draft">{feeling ? '현재 기분' : '원하는 여행 스타일'}</label>
+    <label className="sr-only" htmlFor="chat-draft">{refine ? '추가 여행 요청' : feeling ? '현재 기분' : '원하는 여행 스타일'}</label>
     <textarea id="chat-draft" rows="3" maxLength={1000} autoComplete="off" value={text} onChange={event => onChange(event.target.value)}
-      onKeyDown={enter} disabled={disabled} placeholder={feeling ? '지금의 마음을 적어 주세요.' : '하고 싶은 활동이나 가고 싶은 동네, 피하고 싶은 게 있다면 알려 주세요.'}/>
+      onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
+      onKeyDown={enter} disabled={disabled} placeholder={refine ? '예를 들어, 전시는 그대로 두고 카페만 추가해 주세요.' :
+        feeling ? '지금의 마음을 적어 주세요.' : '하고 싶은 활동이나 가고 싶은 동네, 피하고 싶은 게 있다면 알려 주세요.'}/>
     <div className="chat-compose-actions">
-      <button type="button" className="text-button" disabled={disabled} onClick={skip}>{feeling ? '기분 생략' : '스타일 생략'}</button>
-      <button className="btn primary" disabled={disabled}>{retry ? '다시 시도' : '전송'}<Icon name="arrow" size={17}/></button>
+      {refine ? <small>저장한 여행은 그대로예요.</small> :
+        <button type="button" className="text-button" disabled={disabled} onClick={skip}>{feeling ? '기분 생략' : '스타일 생략'}</button>}
+      <button className="btn primary" disabled={disabled || (refine && !text.trim())}>
+        {retry ? '다시 시도' : refine ? '다시 추천받기' : '전송'}<Icon name="arrow" size={17}/></button>
     </div>
   </form>
 }
@@ -94,7 +106,8 @@ function CourseCard({ course, rank, section, busy, choose }) {
       <h3>{course.concept}</h3>
       <ol className="chat-route">{course.days.map(day => <li key={day.day_index}>
         {course.days.length > 1 && <small>{day.day_index}일차 · {day.date}</small>}
-        {day.free_day ? '자유 일정' : day.stops.map(stop => stop.place.name_ko).join(' → ')}</li>)}</ol>
+        {day.free_day ? '자유 일정' : day.stops.map(stop => stop.place.name_ko).join(' → ')}
+        {day.lodging_request && <small>근처 {day.lodging_request.kind} 숙박 희망 · 객실·요금·이동 미확인</small>}</li>)}</ol>
       {course.match_reason && <p className="chat-match">{course.match_kind === 'nearby' && <strong>가까운 대안 · </strong>}{course.match_reason}</p>}
       {reasons.length > 0 && <p className="chat-card-reason">{reasons[0]}</p>}
       {rank && factors}
@@ -146,6 +159,11 @@ export default function TravelChat() {
   const [mood, setMood] = useState(null)
   const [dates, setDates] = useState({ start: '', end: '' })
   const [result, setResult] = useState(null)
+  // 기존 스타일과 후속 발화를 섞어 한 문장으로 만들면 '아까'와 '지금'의 순서가 사라진다.
+  // 탭의 메모리에서만 완성된 요청과 작성 중인 입력을 분리하고 실패한 턴은 기록하지 않는다.
+  const [turns, setTurns] = useState([])
+  const [draft, setDraft] = useState('')
+  const [refineError, setRefineError] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const request = useRef(null)
@@ -154,12 +172,16 @@ export default function TravelChat() {
   // 이 대화의 입력은 화면을 떠날 때 함께 해제한다. 회원 DB·브라우저 저장소·URL에는 기록하지 않는다.
   useEffect(() => () => { request.current?.abort(); request.current = null }, [])
   useEffect(() => {
-    if (step === 'result') resultHeading.current?.focus()
+    if (step === 'result') {
+      resultHeading.current?.focus()
+      resultHeading.current?.scrollIntoView({ block: 'start' })
+    }
     else panel.current?.focus({ preventScroll: true })
-  }, [step])
+  }, [step, result])
 
   function changeStep(nextStep) {
     setError('')
+    setRefineError('')
     setResult(null)
     setStep(nextStep)
   }
@@ -170,13 +192,18 @@ export default function TravelChat() {
     request.current = controller
     setBusy(name)
     setError('')
+    setRefineError('')
+    const fail = name === 'refine' ? setRefineError : setError
     const timeout = window.setTimeout(() => controller.abort(), 120000)
     try {
       const [response] = await Promise.all([api(path, 'POST', payload, controller.signal),
-        name === 'recommend' ? new Promise(resolve => window.setTimeout(resolve, 1000)) : null])
-      if (request.current === controller && !controller.signal.aborted) accept(response)
+        ['recommend', 'refine'].includes(name) ? new Promise(resolve => window.setTimeout(resolve, 1000)) : null])
+      if (request.current === controller) {
+        if (controller.signal.aborted) throw controller.signal.reason
+        accept(response)
+      }
     } catch (problem) {
-      if (request.current === controller) setError(controller.signal.aborted ? '응답이 오래 걸리고 있어요. 입력하신 내용으로 다시 시도해 주세요.' : problem.message)
+      if (request.current === controller) fail(controller.signal.aborted ? '응답이 오래 걸리고 있어요. 입력하신 내용으로 다시 시도해 주세요.' : problem.message)
     } finally {
       window.clearTimeout(timeout)
       if (request.current === controller) { request.current = null; setBusy('') }
@@ -198,13 +225,24 @@ export default function TravelChat() {
     if (skip) setDates({ start: '', end: '' })
     changeStep('style')
   }
-  function recommend(skip = false) {
+  function recommend(skip = false, refine = false) {
+    if (request.current || (refine && !draft.trim())) return
+    if (refine && turns.length >= 32) {
+      setRefineError('추가 요청을 32개까지 담을 수 있어요. 여행 스타일 수정에서 이전 요청을 정리해 주세요.')
+      return
+    }
     const text = skip ? '' : styleText.trim()
+    const next = refine ? [...turns, draft.trim()] : turns
     if (skip) setStyleText('')
-    return send('recommend', '/travel/recommend', { mood: mood.state, text,
+    return send(refine ? 'refine' : 'recommend', '/travel/recommend', { mood: mood.state, text,
+      ...(next.length ? { refinements: next } : {}),
       start_date: dates.start || null, end_date: dates.end || null }, response => {
       if (!response || !Array.isArray(response.options)) throw new Error('여행 코스를 읽지 못했어요. 다시 시도해 주세요.')
-      if (response.status === 'unavailable') { setError(response.message); return }
+      // 해석이 보류된 문장을 다음 턴마다 다시 적용하면 같은 오류가 이어진다. 수정 가능한 초안으로 둔다.
+      if (response.status === 'unavailable' || (refine && ['clarify', 'unsupported'].includes(response.status))) {
+        throw new Error(response.message)
+      }
+      if (refine) { setTurns(next); setDraft('') }
       setStyleText(text)
       setDates({ start: response.start_date || '', end: response.end_date || '' })
       setResult(response); setStep('result')
@@ -216,7 +254,8 @@ export default function TravelChat() {
   function cancel() { request.current?.abort(); request.current = null; setBusy(''); setError('') }
   const index = steps.findIndex(([key]) => key === step)
   const messages = <Messages step={busy === 'recommend' ? 'result' : step} changeStep={changeStep} disabled={Boolean(busy)}
-    moodText={moodText} mood={mood} dates={dates} styleText={styleText}/>
+    moodText={moodText} mood={mood} dates={dates} styleText={styleText}
+    turns={turns} removeTurn={index => setTurns(turns.filter((_, i) => i !== index))}/>
   return <main className="main-pad travel-chat">
     <a className="back-link" href="#home"><Icon name="back" size={16}/>나의 수첩</a>
     <header className="chat-heading"><h1>나를 위한 서울 여행</h1>
@@ -243,5 +282,17 @@ export default function TravelChat() {
       </div>
     </div>
     {step === 'result' && result && <TravelResults result={result} busy={busy} choose={choose} changeStep={changeStep} error={error} headingRef={resultHeading}/>}
+    {step === 'result' && result && <section className="paper chat-panel chat-refine" aria-label="여행 추천 이어가기">
+      <div className="chat-avatar"><span className="chat-avatar-mark" aria-hidden="true">미</span><b>미호</b></div>
+      <div className="chat-messages">
+        {turns.length > 0 && <div className="chat-reply"><p>{turns.at(-1)}</p></div>}
+        <p className="guide-bubble">{turns.length ? '더 바꾸고 싶은 부분이 있으세요? 이어서 말씀해 주세요.' :
+          '마음에 드는 코스가 없으세요? 더 말씀해 주시면 그 내용까지 반영해서 다시 추천해 드릴게요!'}</p>
+        {refineError && <p role="alert" className="error">{refineError}</p>}
+        {busy === 'refine' ? <div><Hourglass/><button className="text-button chat-cancel" type="button" onClick={cancel}>요청 취소</button></div> :
+          <ChatInput step="result" text={draft} onChange={value => { setDraft(value); setRefineError('') }}
+            disabled={Boolean(busy)} submit={() => recommend(false, true)} retry={Boolean(refineError)}/>}
+      </div>
+    </section>}
   </main>
 }

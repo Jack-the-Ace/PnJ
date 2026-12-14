@@ -135,6 +135,9 @@ def targets(text, has_mood=False):
     return sorted(words + situation(text, has_mood))
 
 
+NO_DRINK = re.compile(r"안\s*마(?:시(?:고\s*싶)?|실래|셔)|마시(?:고\s*싶)?(?:지|진|지는)\s*않|마시기\s*싫")
+
+
 def extract(text):
     """절에서 확인한 사실과 수정 지시를 분리한다. 일반 희망에는 변경 이력을 꾸며 넣지 않는다."""
     facts, issues = [], []
@@ -187,7 +190,9 @@ def extract(text):
             korean_prefix = re.search(r"안\s*$", left)
             withdrawn = WITHDRAW.search(right) or re.search(r"\b(?:remove|cancel|drop)\b", left)
             explicit_add = ADD.search(right) or re.search(r"\b(?:add|include)\b", left)
-            negative = AVOID.search(right) or english_neg or korean_prefix
+            # '마시지 않지만 춤은'에서 '지 않'은 술에만 붙는다. 뒤 활동에는 전파하지 않는다.
+            negative = (AVOID.search(right) or english_neg or korean_prefix
+                        or (value == "음주" and (NO_DRINK.search(right) or re.search(r"안\s*당겨", right))))
             if withdrawn:
                 facts.append(("withdraw", (value, None)))
             elif negative:

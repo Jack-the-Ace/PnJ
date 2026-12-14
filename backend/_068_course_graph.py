@@ -127,6 +127,8 @@ def read_request(state):
                 "single_stop": request.single_stop or bool(ONLY.search(request.text)),
                 "fixed_place_id": fixed.place_id if fixed else None, "fixed_time": fixed.time if fixed else None}
     settings["strict_conditions"] = state.get("daily_segment", False)
+    settings["late_night"] = state.get("earlier_turn", {}).get("late_night", False)
+    settings["linked_activities"] = state.get("earlier_turn", {}).get("linked_activities", [])
     return {**base, "status": "ready", "settings": settings, "named_places": eligible_names}
 
 

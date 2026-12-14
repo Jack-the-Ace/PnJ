@@ -229,6 +229,16 @@ def travel_day(order, core, options, facts, places):
         role = "anchor" if place.id == core.id else stop_role(place)
         fixed_time = options.get("fixed_time") if place.id == options.get("fixed_place_id") else None
         stop = make_stop(place, role, detail, fixed_time)
+        if options.get("late_night") and role == "anchor" and features(place) & {"클럽", "자유 댄스", "야간 활동"}:
+            # [PnJ 적용] '밤늦게까지'라는 희망에는 일반 체험 두 구간을 잡아 입장·폐장과 다음 날 충돌을
+            # 검사한다. 공급자 안내가 있는 경우 그대로 두고 집결만 있는 투어는 종료 시각을 추정하지 않는다.
+            if stop["stay"]["status"] == "planning_estimate" and not place.meeting_start:
+                low, high = STAY_ALLOWANCE["activity"]
+                stop["stay"] = {"min_minutes": 2*low, "max_minutes": 2*high, "status":"planning_estimate",
+                                "basis":"오래 즐기고 싶다는 요청에 일반 체험 두 구간을 편성한 예상치예요."}
+                stop["checks"].append("밤늦게까지 머물기를 원하셨어요. 실제 입장 가능 시각·마감·체류 제한을 확인해 주세요.")
+            if not place.opening_windows and not detail.get("opening_windows"):
+                stop["checks"].append("이 날짜의 야간 운영·종료 시각은 회차별로 다시 확인해 주세요.")
         if index:
             allowance = BUFFER_MINUTES + FREE_MINUTES
             elapsed_low += allowance
@@ -473,6 +483,13 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         orders.append([core])
     problems = []
     for order in orders:
+        # ‘유지하고 추가’한 두 희망은 전체 경로에 실제 근거가 있어야 한다. 단일 희망의 근접 대안은 유지한다.
+        linked = options.get("linked_activities", [])
+        if linked and any(
+                not any(evidence(p, features(p), label, day=options["date"]) is True for p in order)
+                for label in linked):
+            problems.append("유지할 활동과 추가한 활동을 함께 할 수 있는 경로를 확인하지 못했어요.")
+            continue
         trip, problem = travel_day(order, core, options, facts, places)
         if problem:
             problems.append(problem)

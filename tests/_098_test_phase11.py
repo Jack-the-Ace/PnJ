@@ -36,7 +36,7 @@ def test_serialized_situation_cannot_be_a_training_utterance(tmp_path, monkeypat
 def test_public_mood_response(text, phrase):
     turn = mood_turn(text)
     assert phrase in turn["empathy"]
-    assert turn["empathy_method"] == "context-haeyo-v3"
+    assert turn["empathy_method"] == "daily-haeyo-v4"
     assert turn["empathy"] not in turn["state"].model_dump_json()
     base = analyze(text).state
     assert all(getattr(base, k) == getattr(turn["state"], k) for k in type(base).model_fields)

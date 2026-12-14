@@ -13,6 +13,8 @@ dist/
 !.env.example
 data/
 .verification/
+pnj-human-*.json
+pnj-practice-*.json
 .dev-run/
 .test-data/
 *.sqlite3*

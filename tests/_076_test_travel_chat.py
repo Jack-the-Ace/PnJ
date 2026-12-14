@@ -16,6 +16,13 @@ from backend._001_database import database
 from backend._004_main import app
 
 
+def future_dates(count=2):
+    """과거 날짜 차단을 우회하지 않고 언제 실행해도 다음 주 이후의 목요일부터 비교한다."""
+    today = datetime.now(chat.KST).date()
+    first = today + timedelta(days=7 + (3 - today.weekday()) % 7)
+    return [(first + timedelta(days=i)).isoformat() for i in range(count)]
+
+
 @pytest.mark.parametrize("first,last", [("2026-12-19",None), (None,"2026-12-19"),
                                         ("2026-12-19","2026-12-18"), ("2026-02-30","2026-03-01")])
 def test_reject_invalid_calendar(first,last):
@@ -79,7 +86,8 @@ def test_no_wish_and_meals():
 
 
 def test_day_specific_wishes_are_not_silently_reassigned():
-    result = chat.merge_turns({"turn": chat.StyleTurn(start_date="2026-12-17",end_date="2026-12-18",
+    first, last = future_dates()
+    result = chat.merge_turns({"turn": chat.StyleTurn(start_date=first,end_date=last,
                         text="첫날은 춤추고 둘째 날은 전시를 보고 싶어")})
     assert result["status"] == "ready"
     assert [s["mind"]["desired"] for s in result["segments"]] == [["춤"], ["전시"]]
@@ -89,7 +97,8 @@ def test_day_specific_wishes_are_not_silently_reassigned():
 
 def test_unscoped_mixed_wishes_share_constraints_without_making_every_day_a_club():
     mood = chat.mood_turn("피곤해. 계단은 피해줘.")["state"]
-    turn = chat.StyleTurn(mood=mood, start_date="2026-12-17", end_date="2026-12-19",
+    first, _, last = future_dates(3)
+    turn = chat.StyleTurn(mood=mood, start_date=first, end_date=last,
                           text="클럽에서 춤추고 싶어. 그리고 박물관에서 전시도 보고 싶어. "
                                "용산구에서 여행할 거야. 미성년자도 입장 가능해야 해. 전체 예산은 3만원 이하.")
     result = chat.merge_turns({"turn": turn})
@@ -142,7 +151,7 @@ def test_select_only_complete_distinct_courses_within_total_budget():
 
 
 def test_trip_budget_at_end_applies_to_all_days_and_total():
-    dates = ["2026-12-17", "2026-12-18"]
+    dates = future_dates()
     request = chat.StyleTurn(start_date=dates[0], end_date=dates[1],
                              text="첫날은 춤추고 둘째 날은 전시를 보고 싶어. 전체 예산은 3만원 이하")
     state = chat.merge_turns({"turn": request})
@@ -166,7 +175,7 @@ def test_all_course_ranks_follow_fit_and_missing_days_have_no_score_penalty():
 
 
 def test_latest_frequency_and_free_day_keep_requested_period():
-    dates = ["2026-12-17", "2026-12-18"]
+    dates = future_dates()
     mood = chat.mood_turn("매일 전시를 보고 싶어")["state"]
     request = chat.StyleTurn(start_date=dates[0], end_date=dates[1], mood=mood, text="매일 말고 한 번만")
     state = chat.merge_turns({"turn": request})
@@ -231,10 +240,11 @@ def test_unsupported_and_failed_mcp_never_return_partial_trip(monkeypatch):
             return {"options":[],"status":"unavailable","message":"MCP 연결 실패","retrieval":[]}
         return {"options":[part("A", request.date,.8)],"status":"ok","retrieval":[]}
     monkeypatch.setattr(chat.courses,"propose",daily)
-    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date="2026-12-12",end_date="2026-12-13"),None))
+    dates = future_dates(5)
+    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date=dates[0],end_date=dates[1]),None))
     assert result["status"]=="unavailable" and result["options"]==[] and "2일차" in result["message"]
     calls.clear()
-    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date="2026-12-12",end_date="2026-12-16"),None))
+    result = asyncio.run(chat.recommend(chat.StyleTurn(start_date=dates[0],end_date=dates[-1]),None))
     assert result["status"]=="unsupported" and not calls
 
 
@@ -269,6 +279,145 @@ def test_conversation_server_ownership_and_raw_boundaries(tmp_path,monkeypatch):
         assert stranger.post("/api/plans", json=addition).status_code == 404
         assert member.post("/api/plans", json=addition).json()["course"]["stop_ids"] == ["extra"]
         plan=member.post("/api/plans",json=choice).json()
+        update = member.post("/api/travel/recommend", json={"mood":m["state"], "text":"전시를 보고 싶어",
+                                                  "refinements":[secret+" 카페도 추가해 주세요."]})
+        assert update.status_code == 200 and secret not in update.text
+        assert "카페" in received[-1][0]
         assert member.patch("/api/plans/"+plan["id"]+"/style",json={"style":"J"}).json()["course"]==plan["course"]
         with database() as conn:
-            assert secret not in conn.execute("SELECT course_json FROM travel_plans").fetchone()[0]
+            rows = conn.execute("SELECT course_json FROM travel_plans").fetchall()
+            assert len(rows) == 2 and all(secret not in row[0] for row in rows)
+
+
+def merged(text, *more, days=1):
+    dates = future_dates(days)
+    turn = chat.StyleTurn(mood=chat.mood_turn("프로젝트가 끝나 피곤해요.")["state"], text=text,
+                          start_date=dates[0], end_date=dates[-1], refinements=list(more))
+    original = turn.model_dump()
+    result = chat.merge_turns({"turn": turn})
+    assert turn.model_dump() == original
+    return result
+
+
+def test_add_drop_then_replace_keeps_other_conditions():
+    old = "종로구에서 전시를 보고 싶어요. 술은 싫어요. 총 예산은 3만원 이하."
+    add = "전시는 그대로 두고 카페만 추가해 주세요."
+    drop = "카페는 빼주세요."
+    before = merged(old, add)
+    assert set(before["earlier_turn"]["linked_activities"]) == {"전시", "카페"}
+    assert merged("전시를 보고 싶어요.", add, days=2)["flexible"]
+    assert merged("전시를 보고 싶어요.", add, drop, days=2)["status"] == "ready"
+    current = merged(old, add, drop, "전시 말고 산책하고 싶어요.")
+    assert current["status"] == "ready" and current["mind"]["desired"] == ["산책"]
+    assert current["mind"]["avoided"] == ["음주"] and current["budget"] == 30000
+    assert "종로구" in current["text"] and current["dates"] == future_dates(1)
+    active = merged(old, "좀 더 신나는 곳으로 바꿔 주세요.")
+    assert active["mind"]["emotions"] == ["피로"] and active["earlier_turn"]["active_preference"]
+    assert active["mind"]["desired"] == ["전시"]
+
+
+@pytest.mark.parametrize("old, additional", [
+    ("전시 보고 싶어요. 술은 싫어요.", "첫날 술 마시고 싶어요."),
+    ("계단은 피하고 싶어요. 산책을 원해요.", "첫날 계단은 필수예요."),
+    ("계단은 피하고 싶어요. 산책을 원해요.", "계단은 필수예요."),
+    ("종로구 전시를 보고 싶어요.", "강남구 호텔을 추천해 주세요."),
+    ("총 예산 3만원 이하. 전시 보고 싶어요.", "호텔은 10만원 이하로 추천해 주세요."),
+    ("첫날 카페 가고 싶어요. 둘째 날 산책하고 싶어요.", "전시로 바꿔주세요."),
+    ("첫날 카페 가고 싶어요. 둘째 날 산책하고 싶어요.", "당일로 바꿔 주세요."),
+])
+def test_do_not_discard_unrelated_constraints(old, additional):
+    result = merged(old, additional, days=2)
+    assert result["status"] == "clarify" and not result["calls"]
+
+
+def test_dated_turn_scope_stay_and_undecided_dates():
+    old = "첫날 카페 가고 싶어요. 둘째 날 산책하고 싶어요."
+    result = merged(old, "카페는 빼주세요.", days=2)
+    assert result["segments"][0] is None and result["segments"][1]["mind"]["desired"] == ["산책"]
+    result = merged(old, "둘째 날은 전시로 바꿔 주세요.", days=2)
+    assert [s["mind"]["desired"] for s in result["segments"]] == [["카페"], ["전시"]]
+    result = merged(old, "2박 3일로 바꿔 주세요. 셋째 날 전시를 보고 싶어요.", days=2)
+    assert result["dates"] == future_dates(3) and result["segments"][2]["mind"]["desired"] == ["전시"]
+    date = future_dates(4)
+    result = merged(old, f"날짜는 {date[2]}부터 {date[3]}까지로 변경", "날짜는 아직 미정이에요.", days=2)
+    assert result["dates"] == [None, None]
+    assert merged("호텔 근처에서만 전시 보고 싶어요.")["status"] == "empty"
+    assert not merged("클럽에 가고 싶어요. 근처 호텔도 추천해 주세요.", "호텔은 이제 필요 없어요.", days=2)["lodging"]
+
+
+def test_late_night_before_stay_and_day_specific_priority(monkeypatch):
+    selected = []
+    async def daily(request, profile, **kwargs):
+        selected.append(request.date)
+        choice = part("dancing", request.date, .6)
+        choice["days"][0]["stops"][0]["place"]["activities"] = ["클럽", "야간 활동"]
+        return {"options":[choice], "status":"ok", "retrieval":[]}
+    monkeypatch.setattr(chat.courses, "propose", daily)
+    overnight = "밤늦게까지 술을 마시며 춤추고 싶어요. 해당 장소 근처 호텔에서 하루 숙박하고 싶어요. 지나치게 한산한 동네는 피하고 싶어요."
+    state = merged(overnight, days=2)
+    assert state["flexible"] and state["after_night"] and state["lodging"] == "호텔"
+    assert "피로" in state["mind"]["emotions"] and set(state["mind"]["desired"]) == {"음주", "춤"}
+    assert any("유동 인구" in note for note in state["notes"])
+    state.update(asyncio.run(chat.get_days({**state, "profile":{}})))
+    result = chat.select_trips(state)["options"][0]
+    first, second = result["days"]
+    assert first["lodging_request"] == {"kind":"호텔", "status":"unverified", "near_place_id":"dancing"}
+    assert second["free_day"] and selected == [future_dates()[0]]
+    other = merged("둘째 날 밤에 클럽 가고 싶어요.", "그 근처에 숙소도 함께 추천해 주세요.", days=2)
+    assert other["segments"][0] is None and "클럽" in other["segments"][1]["mind"]["desired"]
+    assert other["lodging"] == "숙소"
+    changed = merged(overnight, "첫날 밤에 클럽을 가고 둘째 날은 쉬고 싶어요.",
+                     "둘째 날에는 사람이 적은 곳에서 쉬고 싶어요.", days=2)
+    club, rest = changed["segments"]
+    assert club["earlier_turn"]["late_night"] and not rest["earlier_turn"]["late_night"]
+    assert {"클럽", "춤", "음주"}.issubset(club["mind"]["desired"])
+    assert rest["mind"]["desired"] == ["휴식"] and "조용한 환경" in rest["mind"]["preferences"]
+
+
+def test_midnight_estimate_does_not_overwrite_opening_hours():
+    records = chat.catalog.read_places(chat.catalog.RECOMMENDATION_CATALOG)
+    club = next(p for p in records if "NB2" in p.name_ko)
+    friday = future_dates()[1]
+    day, problem = chat.courses.scheduling.travel_day(
+        [club], club, {"date":friday, "start_time":"23:30", "late_night":True},
+        {"places":{}, "legs":[]}, {club.id:club})
+    assert not problem
+    stop = day["stops"][0]
+    assert stop["stay"]["status"] == "planning_estimate" and "다음 날" in stop["hours"]
+    assert stop["next_day_departure_minute"] == 50
+    early = part("club", friday, .75)
+    early["days"] = [day]
+    following = {**part("next", future_dates(3)[-1], .8), "start_time":"00:40"}
+    assert chat.combined_course([early, following], None, [0,1]) is None
+
+
+def test_refinements_size_and_no_error_echo():
+    for values in (["   "], ["전시"] * 33, ["긴" * 1001]):
+        with pytest.raises(ValidationError):
+            chat.StyleTurn(refinements=values)
+    result = merged("검증용표식 " * 130, "전시 " * 130, "카페")
+    assert result["status"] == "clarify" and "검증용표식" not in result["message"]
+
+
+def test_only_optional_addition_may_be_deferred_after_complete_search(monkeypatch):
+    """원래 희망과 회피를 유지하고, 추가 희망만 보류하는 2차 조회는 최대 한 번이다."""
+    calls = []
+    async def available(request, profile, *, earlier_turn, **kwargs):
+        mind = chat.analyze(request.text, request.previous).state
+        assert mind.avoided == ["음주"]
+        assert "전시" in mind.desired and "카페" in mind.desired + mind.required
+        required = set(earlier_turn["linked_activities"])
+        calls.append(required)
+        choices = [part("전시", request.date, .5)] if required == {"전시"} else []
+        return {"options":choices, "status":"ok" if choices else "empty", "retrieval":[], "message":"조건 미확인"}
+    monkeypatch.setattr(chat.courses, "propose", available)
+    previous = "전시를 보고 싶어요. 술은 피하고 싶어요."
+    state = merged(previous, "전시는 그대로 두고 카페만 추가해 주세요.")
+    result = asyncio.run(chat.get_days({**state, "profile":{}}))
+    assert calls == [{"전시", "카페"}, {"전시"}]
+    note = next(n for n in result["notes"] if "카페" in n and "보류" in n)
+    assert note in result["daily"][0][0]["checks"]
+    calls.clear()
+    state = merged(previous, "전시는 그대로 두고 카페는 꼭 추가해 주세요.")
+    result = asyncio.run(chat.get_days({**state, "profile":{}}))
+    assert calls == [{"전시", "카페"}] and result["status"] == "empty"

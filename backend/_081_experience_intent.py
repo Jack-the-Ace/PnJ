@@ -10,10 +10,11 @@ from pydantic import Field
 
 from ._015_intent import Contract
 from . import _016_baseline as rules
+from ._144_request_scope import personal_words
 
 
 Tag = Literal["클럽", "춤", "음주", "댄스 수업", "K-POP", "음악 감상", "조용한 음악 감상",
-              "교류 프로그램", "야간 활동", "자유 댄스", "미성년 입장"]
+              "교류 프로그램", "야간 활동", "자유 댄스", "미성년 입장", "금주 장소"]
 
 
 class ExperienceIntent(Contract):
@@ -54,7 +55,10 @@ MINOR_ADMISSION = re.compile(
 
 def extract_experience(text):
     """같은 절 안에서도 부정·필수 단서가 붙은 대상을 찾아 인접한 다른 활동에 옮기지 않는다."""
+    text = personal_words(text)
     roles = {"미성년 입장": "required"} if MINOR_ADMISSION.search(rules.normalize(text)) else {}
+    if re.search(r"금주\s*(?:장소|시설)", text):
+        roles["금주 장소"] = "required"
     for clause in rules.CLAUSE_BREAK.split(rules.normalize(text)):
         # 책 모임·스포츠 동아리의 '클럽'은 나이트클럽 근거로 쓰지 않는다.
         clause = re.sub(r"(?:북|독서|스포츠|테니스|골프|축구)\s*클럽|\b(?:book|reading|sports?|tennis|golf)\s+clubs?\b", " ", clause)
@@ -71,7 +75,7 @@ def extract_experience(text):
             if tag == "음악 감상" and re.search(r"조용|차분|quiet|peaceful", before, re.I):
                 tag = "조용한 음악 감상"
             negated = NEGATIVE.search(after) or re.search(r"(?:\b(?:avoid|no|without|not|hate)|don't\s+(?:want\s+to\s+)?(?:drink|hear)|안)\s*$", before, re.I)
-            if negated:
+            if negated or (tag == "음주" and (rules.NO_DRINK.search(after) or re.search(r"안\s*당겨", after))):
                 roles[tag] = "avoided"
             elif (re.search(r"(?:꼭|반드시|무조건|필수로|must(?: have| include)?|only)\s*$", before)
                   or re.match(r"^(?:은|는|이|가|도)?\s*(?:꼭|필수|반드시|must|required|가능해야|있어야)", after)):

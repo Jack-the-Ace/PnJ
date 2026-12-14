@@ -8,14 +8,14 @@ import asyncio
 import re
 from datetime import date, datetime, timedelta, timezone
 from itertools import combinations, product
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from pydantic import Field, field_validator, model_validator
 
 from . import _016_baseline as rules
-from ._105_context_reply import companion_reply
+from ._125_display_guard import companion_reply
 from ._052_tourism_data import server_setting
 from ._054_tourism_graph import course_lookup_session
 from . import _053_tourism_mcp as catalog
@@ -25,9 +25,14 @@ from ._015_intent import Contract, MindState, analyze
 from ._081_experience_intent import ExperienceIntent, core_evidence, extract_experience, merge_experience
 from ._083_seoul_weather import forecast_for_day
 from ._090_trip_choices import mean_fit, ordered_choices
+from . import _121_refinement as refinement
+from ._144_request_scope import CompanionChoice, personal_words, cancelled_places, ALCOHOL
 
 
 class ChatMood(MindState):
+    # 탭 안에서만 동행인의 선택을 보관한다. 015의 본인 희망·MCP 인자와 분리한다.
+    companions: list[CompanionChoice] = Field(default_factory=list, max_length=64)
+    active_preference: bool = False
     experience: ExperienceIntent = Field(default_factory=ExperienceIntent)
     repeat_activity: bool = False
     # 062에서 이미 해석하는 활기와 공개 자치구만 턴 사이에 전달한다. 숙소명·주소 원문은 담지 않는다.
@@ -59,6 +64,9 @@ class StyleTurn(MoodTurn):
     mood: ChatMood = Field(default_factory=ChatMood)
     start_date: str | None = None
     end_date: str | None = None
+    # 여행 선택 전까지만 탭이 보낸 추가 입력을 차례로 반영한다. 원문을 DB나 MCP로 넘기지 않는다.
+    refinements: list[Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")]] = Field(
+        default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def validate_dates(self):
@@ -76,28 +84,32 @@ class StyleTurn(MoodTurn):
 
 
 def mood_turn(text):
-    """검증한 규칙 해석의 감정에 짧게 응답한다. 공감 문장에 활동 선택이나 감정 강도를 넣지 않는다."""
+    """추천은 015 상태로 계산한다. 117·118·125가 만드는 공감 표현은 화면으로만 보낸다."""
+    empathy = companion_reply(text)
+    companions = []
+    text = personal_words(text, choices=companions)
     state = analyze(text).state
     mentioned = [area for area in catalog.DISTRICTS if area in text]
     avoided = [area for area in mentioned if ranking.tourism.excludes_term(text, area)]
     districts = [area for area in mentioned if area not in avoided]
     energy = any(ranking.positive_mention(text, m) for m in ranking.ENERGY.finditer(text))
-    empathy = companion_reply(text)
     spans = list(SPAN.finditer(text))
     duration = mentioned_days(spans[-1]) if spans else None
-    return {"state": ChatMood(**state.model_dump(), energetic=energy, experience=extract_experience(text),
+    active = any(ranking.positive_mention(text, m) for m in refinement.ENERGETIC.finditer(text))
+    return {"state": ChatMood(**state.model_dump(), companions=companions, active_preference=active,
+                              energetic=energy, experience=extract_experience(text),
                               repeat_activity=frequency(text)[0],
                               district=districts[0] if len(districts) == 1 else None,
                               avoided_districts=avoided,
                               requested_days=duration if duration and 1 <= duration <= 366 else None),
-            "empathy": empathy, "method": "rules-v1", "empathy_method": "context-haeyo-v3"}
+            "empathy": empathy, "method": "rules-v1", "empathy_method": "daily-haeyo-v4"}
 
 
 MAX_DAYS = 3
 KST = timezone(timedelta(hours=9))
 ISO = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 SPAN = re.compile(r"(?:(\d{1,2})\s*박\s*(?:(\d{1,2})\s*일)?|(\d{1,2})\s*일\s*(?:간|동안|여행|코스)|이틀|사흘|당일(?:치기)?|\b(?:overnight|two[- ]days?|three[- ]days?|day trip)\b)", re.I)
-DAY_SPECIFIC = re.compile(r"첫\s*날|둘째\s*날|셋째\s*날|마지막\s*날|[1-9]\s*일\s*차|\bday\s*[1-9]\b", re.I)
+DAY_SPECIFIC = refinement.DAY_SPECIFIC
 REPEAT = re.compile(r"매일|날마다|모든\s*날|each day|every (?:day|night)", re.I)
 FREQUENCY = re.compile(r"(?:" + REPEAT.pattern + r"|한\s*번만|한\s*차례만|(?:only\s+)?once)"
                        r"(?:[은는]?\s*(?:말고|아니라|대신))?", re.I)
@@ -250,6 +262,9 @@ class TravelState(TypedDict, total=False):
     segments: list
     flexible: bool
     day_decisions: list
+    lodging: str | None
+    after_night: bool
+    stay_notes: list[str]
 
 
 def prepare_segment(turn, dates, text, notes):
@@ -257,13 +272,13 @@ def prepare_segment(turn, dates, text, notes):
     base = {"dates": dates, "notes": notes, "options": [], "calls": [], "mind": turn.mood.model_dump()}
     if not dates:
         return {**base, "status": "unsupported", "message": notes[-1]}
+    if re.search(r"(?:숙소|호텔)\s*(?:바로\s*)?(?:근처|주변|도보\s*\d+분)", text):
+        return {**base, "status": "empty", "message": "숙소 기준 거리를 확인할 경로 자료가 부족해요. 방문할 자치구로 다시 알려 주세요."}
     lodging = LODGING.search(text)
     if lodging:
         locality = next((v for v in catalog.DISTRICTS if v in lodging[1]), None)
         notes.append((f"숙소 지역은 {locality}로 말씀하셨네요. " if locality else "숙소 위치는 별도 확인이 필요해요. ") +
                      "숙소와 첫 장소 사이 이동시간은 아직 확인되지 않았어요.")
-        if re.search(r"숙소\s*(?:바로\s*)?(?:근처|주변|도보\s*\d+분)", turn.text):
-            return {**base, "status": "empty", "message": "숙소 기준 거리를 확인할 경로 자료가 부족해요. 방문할 자치구로 다시 알려 주세요."}
         text = text[:lodging.start()] + " " + text[lodging.end():]
     try:
         records = catalog.read_places(catalog.RECOMMENDATION_CATALOG)
@@ -288,6 +303,9 @@ def prepare_segment(turn, dates, text, notes):
         previous.required = [v for v in previous.required if v not in previous.context.budget]
         previous.context.budget = []
     previous.context.time = [v for v in previous.context.time if v not in {"오늘","내일","당일 여행","다일 여행"}]
+    # '신나는 곳'은 희망 분위기다. '신나'가 현재의 감정으로 중복 반영되지 않도록 분리한다.
+    active_preference = any(ranking.positive_mention(text, m) for m in refinement.ENERGETIC.finditer(text))
+    text = refinement.ENERGETIC.sub("참여할 곳", text)
     changed_feeling = analyze(text).state.emotions or ranking.ENERGY.search(text)
     corrected = bool(changed_feeling and re.search(r"지금은|이제는?|이젠|정정|기분이\s*바뀌", text))
     if corrected:
@@ -300,8 +318,21 @@ def prepare_segment(turn, dates, text, notes):
     avoided_districts = [area for area in turn.mood.avoided_districts if area not in text]
     # 1,000자 희망에도 첫 턴의 단서가 그대로 전달되도록 원문 앞에 단어를 붙이지 않는다.
     earlier_turn = {"energetic": turn.mood.energetic and not corrected, "avoided_districts": avoided_districts,
-                    "experience": turn.mood.experience.model_dump()}
+                    "experience": turn.mood.experience.model_dump(),
+                    "active_preference": active_preference or (turn.mood.active_preference and not refinement.CHANGE.search(text)),
+                    "late_night": bool(refinement.LATE.search(text))}
     mind = analyze(text, previous).state
+    # ‘그대로 두고 추가’한 경우 장소 하나가 양쪽 활동을 다 할 필요는 없지만, 완성 코스는 둘 다 충족해야 한다.
+    for phrase in reversed(turn.refinements):
+        if (keep := refinement.PRESERVE.search(phrase)) and rules.ADD.search(phrase):
+            terms = rules.mentions(phrase, rules.ACTIVITIES)
+            linked = {tag for _, _, tag in terms} & set(mind.desired + mind.required)
+            retained = {tag for _, end, tag in terms if end <= keep.start()} & linked
+            if len(linked) >= 2:
+                earlier_turn["linked_activities"] = sorted(linked)
+            if retained and linked - retained and not rules.NEED.search(phrase) and not linked.intersection(mind.required):
+                earlier_turn["retained_activities"] = sorted(retained)
+            break
     caps = [int(m[1]) - int(m[2] == "미만") for v in mind.context.budget if (m := re.fullmatch(r"(\d+)원 (이하|미만)", v))]
     if "예산" in text and not caps:
         caps = [int(v[:-1]) for v in mind.context.budget if re.fullmatch(r"\d+원", v)]
@@ -375,8 +406,75 @@ def spread_independent_wishes(turn, dates, text, whole):
 
 
 def merge_turns(state):
+    """사용자 정정 → 숙박·일자 확인 → 기존 여행 엔진. 자유 발화는 이 요청의 메모리에만 둔다."""
+    # [추가 개념] 탭이 보낸 발화 순서대로 별도 상태를 만들어 원래 요청 객체를 변경하지 않는다.
+    # 수정 대화에서 생략된 목적어만 복구하고, 동행인의 개인 희망을 내 점수로 합산하지 않는다.
+    turn = state["turn"].model_copy(deep=True)
+    notes = []
+    try:
+        words = []
+        alcohol = False
+        for original in [turn.text, *turn.refinements]:
+            scoped = personal_words(original, turn.mood, turn.mood.companions, alcohol=alcohol)
+            alcohol |= bool(ALCOHOL.search(scoped))
+            words.append(refinement.ensure_short(scoped))
+        cancelled = []
+        if any(refinement.REMOVE.search(v) or "제외" in v for v in words):
+            try:
+                records = catalog.read_places(catalog.RECOMMENDATION_CATALOG)
+            except (ValueError, KeyError, OSError):
+                raise refinement.Clarification("서울 장소 목록을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.")
+            try:
+                words, cancelled = cancelled_places(words, records)
+            except ValueError as error:
+                raise refinement.Clarification(str(error)) from error
+            if cancelled and any(DAY_SPECIFIC.search(v) for v in [turn.text, *turn.refinements]):
+                raise refinement.Clarification("장소를 제외할 날짜와 남길 일정을 여행 스타일에서 확인해 주세요.")
+            if len(cancelled) > 32:
+                raise refinement.Clarification("제외할 장소가 많아요. 여행 스타일에서 방문할 장소를 알려 주세요.")
+        turn.text = words[0]
+        turn.refinements = [v for v in words[1:] if v.strip(" .,!?")]
+        if turn.refinements:
+            turn, notes = refinement.replay(turn, period, catalog.DISTRICTS)
+    except refinement.Clarification as error:
+        return {"status":"clarify", "message":str(error), "notes":[], "dates":period(turn)[0],
+                "options":[], "calls":[], "mind":turn.mood.model_dump()}
+    roles = {"desired":"희망", "preferences":"선호", "required":"필수", "avoided":"회피"}
+    for choice in turn.mood.companions:
+        notes.append(f"{choice.person}의 {roles[choice.role]} 사항인 ‘{choice.label}’ 항목은 본인의 희망과 구분했어요.")
+    if "금주 장소" in turn.mood.experience.required or "금주 장소" in turn.text:
+        notes.append("개인이 술을 마시지 않는 것과 장소 전체의 금주 조건은 달라요. 시설 전체 금주 여부가 미확인인 곳은 제외했어요.")
+    lodging, text = refinement.accommodation(turn.text)
+    after_night = bool(lodging and refinement.NIGHT.search(text) and refinement.active(text) & refinement.NIGHT_ACTIVITIES)
+    if lodging:
+        notes.append(f"방문지 근처 {lodging}에서 묵고 싶다고 하셨어요. 숙소 영업·빈방·가격·예약과 실제 이동시간은 확인되지 않았어요.")
+        if after_night:
+            notes.append("밤 일정이 자정을 넘기면 방문일 기준 숙박과 늦은 체크인 가능 여부, 다음 날 휴식 시간을 확인해 주세요.")
+    if refinement.QUIET_AREA.search(text):
+        notes.append("한산한 동네를 피하고 싶다는 조건은 남겼어요. 시간대별 동네 유동 인구는 확인되지 않았어요.")
+    if refinement.FEWER.search(text):
+        notes.append("사람이 적은 곳을 원하셨어요. 조용한 환경을 선호로 참고하고, 실제 방문 시간의 혼잡도는 별도 확인이 필요해요.")
+        text = refinement.FEWER.sub("조용한", text)
+    if any(ranking.positive_mention(text, m) for m in refinement.ENERGETIC.finditer(text)):
+        notes.append("신나는 분위기는 참여형 체험이 있는 곳을 선호하는 것으로 참고했어요. 실제 분위기는 다를 수 있어요.")
+    result = organize_days(turn.model_copy(update={"text":text}))
+    if cancelled and result["status"] == "ready":
+        result["earlier_turn"]["excluded_places"] = cancelled
+        for segment in result.get("segments", []):
+            if segment:
+                segment["earlier_turn"]["excluded_places"] = cancelled
+        notes.append(f"이번 일정에서 {', '.join(cancelled)} 방문을 제외했어요.")
+    mind = result["mind"]
+    if (result["status"] == "ready" and "음주" in mind["avoided"] and not mind["desired"]
+            and not mind["required"] and not mind["preferences"]
+            and any(v.label == "음주" and v.role == "desired" for v in turn.mood.companions)):
+        result.update(status="clarify", message="본인은 술을 마시지 않고 동행인만 마실 수 있는 곳을 찾으세요? 함께 하고 싶은 활동이 있으면 알려 주세요.")
+    result["notes"] = list(dict.fromkeys([*result["notes"], *notes]))
+    return {**result, "lodging":lodging, "after_night":after_night, "stay_notes":notes}
+
+
+def organize_days(turn):
     """일차 앞의 공통 조건은 모든 날에 적용하고, 일차 뒤의 희망은 해당 날에만 보낸다."""
-    turn = state["turn"]
     dates, text, notes = period(turn)
     if dates and dates[0] and dates[0] < datetime.now(KST).date().isoformat():
         return {"dates": dates, "notes": notes, "options": [], "calls": [], "mind": turn.mood.model_dump(),
@@ -394,6 +492,8 @@ def merge_turns(state):
         one_experience = (bool(specific) and not other_goals) or (not specific and len(desired) == 1)
         result["flexible"] = len(dates) > 1 and one_experience and not repeat
         if result["status"] == "ready" and len(dates) > 1 and not repeat:
+            if result["earlier_turn"].get("linked_activities"):
+                return {**result, "flexible": True}
             return spread_independent_wishes(turn, dates, text, result)
         return result
     # 전체라고 명시한 예산은 문장 어디에 있어도 모든 날과 마지막 합계 검사에 쓴다.
@@ -408,19 +508,10 @@ def merge_turns(state):
     shared = prepare_segment(turn, dates, shared_text, notes)
     if shared["status"] != "ready":
         return shared
-    labels = {"첫날": 1, "둘째날": 2, "셋째날": 3, "마지막날": len(dates)}
-    phrases = {}
-    for i, marker in enumerate(markers):
-        key = re.sub(r"\s+", "", marker[0]).lower()
-        index = labels[key] if key in labels else int(re.search(r"\d+", key)[0])
-        end = markers[i+1].start() if i+1 < len(markers) else len(text)
-        phrase = re.sub(r"^(?:에는|에는요|엔|은|는|에)?[\s,:]*", "", text[marker.end():end]).strip(" ,.")
-        if index > len(dates) or index in phrases or not phrase:
-            return {**shared, "status":"clarify", "message":"선택한 기간 안에서 각 일차와 하고 싶은 활동을 한 번씩 알려 주세요."}
-        # '첫날은 춤추고 둘째 날은 전시를 보고 싶어'에서 두 절이 공유하는 희망 술어를 복원한다.
-        if phrase.endswith("고") and rules.WANT.search(text[end:]) and not rules.WANT.search(phrase):
-            phrase += " 싶어"
-        phrases[index] = phrase
+    try:
+        phrases = refinement.day_parts(text, len(dates))
+    except refinement.Clarification as error:
+        return {**shared, "status":"clarify", "message":str(error)}
     segments = []
     for index in range(1, len(dates)+1):
         if index not in phrases:
@@ -447,6 +538,10 @@ async def get_days(state):
     candidate_limit = state.get("candidate_limit", 9)
     for index, day in enumerate(state["dates"], 1):
         segment = state["segments"][index-1] if "segments" in state else state
+        # 야간 활동 뒤 묵으려면 기간 안에 숙박할 밤이 남아야 한다. 직접 고른 일차는 옮기지 않는다.
+        if state.get("flexible") and state.get("after_night") and index == len(state["dates"]):
+            segment = None
+            notes.append("밤 활동 뒤에 묵을 수 있도록 마지막 날은 자유 일정으로 두었어요.")
         if segment is None:
             daily.append([None])
             daily_extras.append({})
@@ -456,10 +551,25 @@ async def get_days(state):
         if cache_key not in seen:
             req = courses.CourseRequest(text=segment["text"], previous=segment["previous"], date=day,
                                         district=segment["district"], budget_won=segment["budget"])
-            seen[cache_key] = await courses.propose(req, state["profile"], candidate_limit=candidate_limit,
-                                              daily_segment=True, public_names=segment["names"],
-                                              earlier_turn=segment["earlier_turn"])
-            calls.extend({**call, "day_index": index} for call in seen[cache_key]["retrieval"])
+            earlier = segment["earlier_turn"]
+            params = dict(candidate_limit=candidate_limit, daily_segment=True, public_names=segment["names"])
+            result = await courses.propose(req, state["profile"], earlier_turn=earlier, **params)
+            calls.extend({**call, "day_index": index} for call in result["retrieval"])
+            retained = earlier.get("retained_activities")
+            # 1차에서 두 희망을 모두 담을 수 없을 때만 1회 더 조회한다. 유지 요청은 고정하고
+            # 015의 원래 희망·금액·필수·회피를 포함해 같은 입력으로 채점한다. MCP 장애면 재시도하지 않는다.
+            if retained and result["status"] == "empty" and result.get("lookup_complete", True):
+                partial = {**earlier, "linked_activities": retained}
+                result = await courses.propose(req, state["profile"], earlier_turn=partial, **params)
+                calls.extend({**call, "day_index": index} for call in result["retrieval"])
+                if result["options"]:
+                    pending = "·".join(v for v in earlier["linked_activities"] if v not in retained)
+                    note = (f"{'·'.join(retained)} 일정은 유지했어요. 기존 조건을 지키면서 {pending}까지 연결할 "
+                            "경로를 확인하지 못해 추가 방문은 보류했어요.")
+                    notes.append(note)
+                    for course in result["options"] + result.get("discovery", []):
+                        course["checks"] = list(dict.fromkeys([note, *course["checks"]]))
+            seen[cache_key] = result
         result = seen[cache_key]
         complete = result.get("lookup_complete", True)
         if not complete:
@@ -491,6 +601,9 @@ async def get_days(state):
             else:
                 limits.append(f"{prefix}현재 관광 자료와 일정 조건으로 연결되는 핵심 장소가 {len(result['options'])}곳이에요.")
         daily.append(result["options"])
+    if state.get("flexible") and state.get("after_night") and not any(any(day) for day in daily):
+        return {"status":"clarify", "message":"숙박할 밤이 남는 날짜에 가능한 활동을 찾지 못했어요. 방문할 날을 지정해 주세요.",
+                "calls":calls, "day_decisions":decisions}
     return {"daily": daily, "daily_extras": daily_extras, "remaining": remaining,
             "limits": limits, "calls": calls, "day_decisions":decisions, "notes": notes,
             "mind": state["mind"] if "segments" in state else result.get("state", state["mind"])}
@@ -558,7 +671,7 @@ def sorted_trips(state, daily, kinds):
             course["days"] = [{**day, "match_kind": part.get("match_kind", "direct"),
                                "match_reason": part.get("match_reason", "")} if part else day
                               for day, part in zip(course["days"], parts)]
-            yield order, course
+            yield order, refinement.link_stay(course, state.get("lodging"), state.get("after_night"), state.get("stay_notes", []))
 
 
 def extra_trips(state, section, used):

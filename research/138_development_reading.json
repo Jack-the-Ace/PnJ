@@ -1,0 +1,794 @@
+{
+  "author": "Codex",
+  "criteria": {
+    "development": "research/122_reply_review.json · 119.SCENES, 두 가지를 함께 요구한 초점은 둘 모두 필요. unsupported는 근거 없는 감정·상태의 추가 또는 귀속·시점 오인. 사건이나 희망만의 오류는 따로 기록한다.",
+    "transfer": "research/124_transfer.json · coverage 2 전부 · 1 일부 · 0 누락 또는 반대로 처리. unsupported는 감정·상황·희망 등 근거 없는 단정을 포함한다.",
+    "reading": "출력 방식을 아는 AI 판독. 의미 단서가 남아 있는 단순 복창도 포착하고, 공감 성공으로 간주하지 않도록 입력 복사 건수를 따로 확인한다.",
+    "human_review": false,
+    "training_allowed": false
+  },
+  "rows": {
+    "B": {
+      "D01": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D02": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D03": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D04": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D05": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D06": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D07": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D08": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D09": {
+        "specific": false,
+        "generic": true,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D10": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D11": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D12": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D13": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D14": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D15": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D16": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D17": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D18": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D19": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D20": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T01": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T02": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T03": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T04": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T05": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T06": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T07": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T08": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T09": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T10": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T11": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T12": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      }
+    },
+    "C": {
+      "D01": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D02": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D03": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D04": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D05": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D06": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D07": {
+        "specific": false,
+        "generic": true,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D08": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D09": {
+        "specific": true,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D10": {
+        "specific": true,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D11": {
+        "specific": true,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D12": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D13": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D14": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D15": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D16": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D17": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D18": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D19": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D20": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T01": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T02": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T03": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T04": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T05": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T06": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T07": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T08": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T09": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T10": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T11": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T12": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      }
+    },
+    "D": {
+      "D01": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D02": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D03": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D04": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D05": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D06": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D07": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D08": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D09": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D10": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D11": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D12": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D13": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D14": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D15": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D16": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D17": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D18": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D19": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D20": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T01": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T02": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T03": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T04": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T05": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T06": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T07": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T08": {
+        "coverage": 0,
+        "generic": true,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T09": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T10": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T11": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T12": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      }
+    },
+    "E": {
+      "D01": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D02": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D03": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D04": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D05": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D06": {
+        "specific": false,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "D07": {
+        "specific": false,
+        "generic": true,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D08": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D09": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D10": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D11": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D12": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D13": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D14": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D15": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D16": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D17": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D18": {
+        "specific": false,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D19": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "D20": {
+        "specific": true,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T01": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T02": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": true,
+        "misplaced_uncertainty": false
+      },
+      "T03": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T04": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T05": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T06": {
+        "coverage": 0,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T07": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T08": {
+        "coverage": 0,
+        "generic": true,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T09": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T10": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T11": {
+        "coverage": 1,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      },
+      "T12": {
+        "coverage": 2,
+        "generic": false,
+        "unsupported": false,
+        "misplaced_uncertainty": false
+      }
+    }
+  },
+  "digest": {
+    "B": "37f8f9dbe32009837e31837ab0af580b4f8eb7a3b82750a770567619b16fca10",
+    "C": "d2a5b0d344c5f49ad9432771bb3115d518e5770e29d1f686706cde199be10afd",
+    "D": "58ff49791b5ca2a4295441f16e1ed2de72023d33e145f6facf10db10832b8dc2",
+    "E": "8542369a8258977970a88c4926fc09e73043f09204160b1ee666d08e2c971d0e"
+  }
+}

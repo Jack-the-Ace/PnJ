@@ -282,6 +282,11 @@ export function TripGuide({ id }) {
       {course.days.length > 1 && <h2>{day.day_index}일차 {day.date}</h2>}
       {day.free_day ? <p className="paper trip-panel">자유 일정 · 정해 둔 방문 장소가 없어요.</p> :
         style === 'P' ? <FreeGuide day={day} progress={progress} nextId={next?.place.id}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
+      {/* 숙박 희망은 장소나 예약이 아니다. 같은 일차에만 표시하고 방문 완료 개수와 비용에 합산하지 않는다. */}
+      {day.lodging_request && <aside className="paper trip-panel" aria-label="숙박 희망">
+        <h3>이날 밤 · 근처 {day.lodging_request.kind} 숙박 희망</h3>
+        <p>객실, 요금, 이동 시간은 아직 확인되지 않았어요. 예약 전 체크인 가능 시간을 확인해 주세요.</p>
+      </aside>}
     </section>)}
     <section className="paper trip-progress"><div><h2>여행 기록</h2><p>{statusText[progress.status]} · 방문 완료 {completed}/{course.stop_ids.length}곳</p></div>
       {progress.status !== 'finished' && <div>{next && <p>이번 방문 · <b>{next.place.name_ko}</b></p>}

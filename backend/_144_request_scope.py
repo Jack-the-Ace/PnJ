@@ -1,0 +1,128 @@
+"""11-V. 현재 요청에서 인물별 활동·조건 범위를 구분한다.
+06/03 Kiwi 셀 4의 전처리, 08/02 langgraph_conditional_edge.py 21~48·94~103행의 분기 방식을 따른다.
+"""
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from . import _016_baseline as rules
+
+
+# [PnJ 적용] 같은 활동이어도 누구의 희망인지에 따라 점수에 넣을지가 달라진다.
+# 탭에는 허용된 관계명과 활동·조건만 보낸다. 사용자 이름·원문은 담지 않는다.
+PEOPLE = r"친구|동행인?|일행|동생|언니|오빠|누나|형|어머니|엄마|아버지|아빠|이모|손님|부모님|할머니|할아버지|아이"
+OTHER = re.compile(r"(?<![가-힣])(" + PEOPLE + r")(?:들)?(?:은|는|이(?=\s)|가|께서|에게는|한테는)")
+SELF = re.compile(r"(?<![가-힣])(?:저는|나는|난|전|제가|내가|저만|나만|본인은)(?=\s)")
+BOUNDARY = re.compile(r"[.?!。;\n]|,(?!\d)")
+ACCESS = re.compile(r"계단.{0,13}(?:(?:쓸|이용할|오를|걸을)\s*수\s*없|못|불가|어려|힘들|피하|피해|없이|없는)")
+WHEEL = re.compile(r"휠체어.{0,12}(?:필수|가능|접근|이용|타|쓰|사용|들어|갈\s*수)")
+ALCOHOL = re.compile(rules.ACTIVITIES["음주"], re.I)
+VENUE = re.compile(
+    r"(?:주류|술|음주)(?:을|를|가|이)?\s*(?:마실\s*수\s*있는|파는|판매(?:하는)?|가능한|허용하는)\s*"
+    r"(?:곳|장소|식당|가게|매장)(?:는|은|을|를)?\s*(?:(?:전부|다|모두|꼭)\s*)?(?:피하(?:고\s*싶)?|피해|싫|제외|금지|안\s*가)(?:어요|요)?")
+OTHER_DRINK = re.compile(r"커피|음료|물(?:은|을|이|도)|주스|우유|차(?:는|를|도)|라떼|콜라|에이드|탄산")
+
+
+class CompanionChoice(BaseModel):
+    """동행인의 개인 선택과 동행인 때문에 공통으로 필요한 접근 조건을 구분한다."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    person: str
+    role: Literal["desired", "avoided", "preferences", "required"]
+    label: str
+
+    @model_validator(mode="after")
+    def permitted(self):
+        if not re.fullmatch(PEOPLE, self.person) or self.label not in rules.ACTIVITIES.keys() | rules.CONDITIONS.keys():
+            raise ValueError("동행인의 관계와 활동을 확인해 주세요.")
+        return self
+
+
+def remember(choices, person, role, label):
+    """같은 동행인이 같은 활동을 정정할 때만 이전 선택을 대체한다."""
+    choices[:] = [v for v in choices if (v.person, v.label) != (person, label)]
+    if role:
+        choices.append(CompanionChoice(person=person, role=role, label=label))
+
+
+def personal_words(text, previous=None, choices=None, *, alcohol=False):
+    """여행 해석용 절과 별도 동행인 태그로 나눈다. 공감용 원문은 수정하지 않는다."""
+    if choices is None:
+        choices = []
+    if previous:
+        alcohol |= "음주" in previous.desired + previous.avoided + previous.required + previous.preferences
+    alcohol |= any(v.label == "음주" for v in choices)
+    pieces = []
+    last = 0
+    for hit in OTHER.finditer(text):
+        end = min((m.start() for p in (BOUNDARY, SELF, OTHER) if (m := p.search(text, hit.end()))),
+                  default=len(text))
+        phrase = text[hit.end():end]
+        # 인물 자체가 목적어인 '친구가 필요해'나 단순 동행 설명에는 적용하지 않는다.
+        if not (rules.WANT.search(phrase) or rules.AVOID.search(phrase) or rules.PREFER.search(phrase)
+                or rules.WITHDRAW.search(phrase) or rules.NO_DRINK.search(phrase)
+                or re.search(r"해도\s*되|마셔도|마신대|마실래|안\s*당겨", phrase)
+                or ACCESS.search(phrase) or WHEEL.search(phrase)):
+            continue
+        # 연령·식품·예산과 미지원 필수 조건은 공통 검사 경로를 생략하지 않는다.
+        if re.search(r"미성년|\d+\s*세|알레르|알러지|예산|원\s*(?:이하|미만)|첫\s*날|둘째\s*날|\d+\s*일차", phrase):
+            continue
+        safety = []
+        if ACCESS.search(phrase):
+            remember(choices, hit[1], "avoided", "계단")
+            safety.append("계단 피하기")
+        if WHEEL.search(phrase) and not re.search(r"필수.{0,4}아니|필요\s*없", phrase):
+            remember(choices, hit[1], "required", "휠체어 접근")
+            safety.append("휠체어 필수")
+        if not safety and (rules.NEED.search(phrase) or VENUE.search(phrase)):
+            continue
+        alcohol |= bool(ALCOHOL.search(phrase))
+        facts, _ = rules.extract(phrase)
+        for role, label in facts:
+            if role == "withdraw":
+                remember(choices, hit[1], None, label[0])
+            elif role in {"desired", "avoided", "preferences"} and label in rules.ACTIVITIES.keys() | rules.CONDITIONS.keys():
+                if label not in {"계단", "휠체어 접근"}:
+                    remember(choices, hit[1], role, label)
+        if alcohol and rules.NO_DRINK.search(phrase) and not OTHER_DRINK.search(phrase):
+            remember(choices, hit[1], "avoided", "음주")
+        pieces.extend([text[last:hit.start()], ". ".join(safety) + ". " if safety else ""])
+        last = end
+    clean = "".join([*pieces, text[last:]]).strip(" ,.?!") if pieces else text
+    # 목적어가 빠졌을 때에만 직전 술 문맥을 빌린다. '오늘'은 거절의 대상이 아니다.
+    # 여행지에서 술 자체를 팔지 않아야 한다는 조건은 개인 비음주와 따로 검사한다.
+    clean = VENUE.sub("금주 장소", clean)
+    if alcohol or ALCOHOL.search(clean):
+        def fill(match):
+            clause = re.split(r"[.,?!;]|지만|는데", clean[:match.start()])[-1]
+            if ALCOHOL.search(clause) or OTHER_DRINK.search(clause):
+                return match[0]
+            # 원래 거절 동사와 어미를 그대로 둔다. '안 마실래요'를 평소 '싫어한다'로 바꾸지 않는다.
+            return "술을 " + match[0]
+        clean = rules.NO_DRINK.sub(fill, clean)
+        # '안 당긴다'는 술 외에도 쓰이므로 단일 동행인 희망이고 본인 절에 목적어가 없을 때만 적용한다.
+        if {x.label for x in choices if x.role == "desired"} == {"음주"}:
+            clean = re.sub(r"((?:저는|나는|난|전)\s*(?:별로\s*)?)(안\s*당겨)", r"\1술은 \2", clean)
+    return clean
+
+
+def cancelled_places(words, records):
+    """공개 이름과 바로 뒤 취소 동사가 맞을 때만 이번 계획의 제외 장소를 분리한다.
+
+    활동명(예: 미술관)이 포함된 고유명을 121에 남기면 활동 전체의 취소로 커진다.
+    날짜별 지정은 다른 날까지 취소하지 않도록 별도 확인한다.
+    """
+    cancelled = []
+    joined = "\n".join(words)
+    names = {p.name_ko for p in records if p.name_ko and p.name_ko in joined}
+    for name in sorted(names, key=lambda s: (-len(s), s)):
+        target = re.compile(re.escape(name) + r"(?:만|은|는|을|를)?\s*(?:방문|일정)?(?:만|은|는|을|를)?\s*"
+                            r"(?:취소|제외|빼)(?:해\s*주세요|해|줘|고|하고|주세요)?")
+        indices = [i for i, v in enumerate(words) if target.search(v)]
+        if indices:
+            # 나중에 같은 곳을 다시 넣었다면 이전 제외가 새 요청을 무조건 덮으면 안 된다.
+            if any(name in v for v in words[indices[-1] + 1:]):
+                raise ValueError("앞서 취소한 장소를 다시 방문하실까요? 여행 스타일에서 최종 방문지만 알려 주세요.")
+            cancelled.append(name)
+            words = [target.sub("", v).replace(name, "") for v in words]
+    return words, cancelled
