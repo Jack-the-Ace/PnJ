@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
+import { PlaceStatus, PlacePhoto, PlaceName } from './183_PlaceView.jsx'
 import { PreviousMind } from './017_Mind.jsx'
 
 const districts = '강남구 강동구 강북구 강서구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 동작구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 종로구 중구 중랑구'.split(' ')
@@ -22,20 +23,17 @@ function webLink(value) {
 }
 
 function Place({ place }) {
-  const image = webLink(place.image_url)
+  // 단일 장소 화면도 같은 ID로 권리·오류 처리와 안내 링크를 결정한다.
   const link = webLink(place.source_url)
   const operator = webLink(place.operator_url)
   const retrieved = Date.parse(place.retrieved_at)
   const period = [place.event_start, place.event_end].filter(Boolean)
   const activities = place.activities || []
   return <article className="paper tourism-place" data-place-id={place.id}>
-    {image?.startsWith('https://') && place.image_license && <figure className="tourism-image">
-      <img src={image} alt={place.name_ko + ' 대표 사진'} loading="lazy" referrerPolicy="no-referrer"/>
-      <figcaption>{[place.image_credit, place.image_license].filter(Boolean).join(' · ')}</figcaption>
-    </figure>}
+    <PlacePhoto place={place}/>
     <div className="tourism-place-content">
       <p className="section-context"><Icon name="pin" size={16}/>{[place.district, place.category || (place.kind === 'event' ? '행사' : '장소')].filter(Boolean).join(' · ')}</p>
-      <h3>{place.name_ko}</h3>
+      <h3 aria-label={place.name_ko}><PlaceName place={place}/></h3>
       {place.name_en && <p className="tourism-en" lang="en">{place.name_en}</p>}
       {place.reason && <p className="tourism-reason">{place.reason}</p>}
       <dl className="tourism-facts">
@@ -109,6 +107,7 @@ export default function Tourism({ previous, useMind }) {
         <div className="mind-memory"><PreviousMind state={previous}/></div></div>}
       <button className="btn primary" disabled={busy}>{busy ? '조회 중…' : '후보 조회'}<Icon name="arrow" size={16}/></button>
     </form>
+    {(busy || error || result && !['empty','ok'].includes(result.status)) && <PlaceStatus/>}
     {error && <p className="error" role="alert">{error}</p>}
     {busy && <p className="tourism-notice" role="status">관광 자료에서 조건에 맞는 후보를 찾고 있어요.</p>}
     {result && <section className="tourism-results" aria-label="관광 조회 결과">

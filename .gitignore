@@ -37,3 +37,6 @@ checkpoints/
 *.joblib
 pytorch_model*.bin
 adapter_model*.bin
+
+# 다른 PC에서 실수로 원본 폴더를 작업 트리 안에 둬도 추적하지 않는다.
+PnJ_DataSets/

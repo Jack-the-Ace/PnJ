@@ -33,6 +33,20 @@ def database(write=False):
         connection.close()
 
 
+def add_member_columns(db):
+    """기존 users 행에 임의 기본값을 넣지 않는다. 같은 연결에서 전체 전환을 확정한다."""
+    # [추가 개념] PRAGMA로 실제 열을 먼저 읽는다. 서버를 다시 켜도 누락된 열만 추가한다.
+    # 아래 SQL 이름은 고정한 목록뿐이다. ALTER도 바깥 BEGIN IMMEDIATE 안에서 실행해야
+    # 중간 오류가 났을 때 신규 열과 이후 표 작업이 함께 취소된다.
+    # 여행 친구를 고르지 않은 회원은 NULL이다. 새 친구를 추가할 때 표를 다시 만들지 않도록
+    # 허용 ID는 002에서 확인하고 DB에는 사진 경로나 회원의 외모 관련 정보가 들어가지 않는다.
+    existing = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+    for name, kind in (("gender", "TEXT"), ("age", "INTEGER"), ("country", "TEXT"),
+                       ("region", "TEXT"), ("mbti", "TEXT"), ("avatar_id", "TEXT")):
+        if name not in existing:
+            db.execute(f"ALTER TABLE users ADD COLUMN {name} {kind}")
+
+
 def initialize():
     """최초 실행에서 저장 공간을 준비한다. 재시작할 때 기존 행을 그대로 사용한다."""
     database_path().parent.mkdir(parents=True, exist_ok=True)
@@ -43,6 +57,7 @@ def initialize():
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL
         )""")
+        add_member_columns(db)
         db.execute("""CREATE TABLE IF NOT EXISTS sessions (
             token_hash TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

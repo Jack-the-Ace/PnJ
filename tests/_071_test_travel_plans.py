@@ -231,7 +231,8 @@ def test_proposal_expiry_ownership_style_progress_and_relogin(tmp_path, monkeypa
         assert first.get("/api/plans").status_code == 401
         for i, client in enumerate([first, other]):
             auth = {"nickname": "격리", "email": f"phase9-{i}@example.com", "password": "course-test-only"}
-            assert client.post("/api/register", json={**auth, "password_confirm": auth["password"]}).status_code == 201
+            assert client.post("/api/register", json={**auth, "password_confirm": auth["password"],
+                               "gender": "other", "age": 30, "country": "KR", "region": "서울"}).status_code == 201
         def offer():
             return first.post("/api/courses/propose", json={"text": "저장하지 않을 문장"}).json()["options"][0]["option_id"]
         payload = {"option_id": offer(), "style": "P&J"}

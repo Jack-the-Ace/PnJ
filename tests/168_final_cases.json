@@ -1,0 +1,206 @@
+{
+  "author": "Codex",
+  "scope": "11-FINAL AI 개발 회귀용, 학습·사람 정답 제외. 06/07 셀 2 문맥 비교, 06/03 셀 14 평가 구분",
+  "rows": [
+    {
+      "family": "stay",
+      "text": "도심에서 이틀간 호캉스가 하고 싶어요",
+      "expected": "숙소 중심"
+    },
+    {
+      "family": "bound",
+      "text": "호텔 예약은 끝냈고 근처 국숫집을 찾아요",
+      "expected": "숙소 유지·거리 보류"
+    },
+    {
+      "family": "undecided",
+      "text": "묵을 곳은 못 골랐어요. 호텔을 골라 주세요",
+      "expected": "숙소 후보"
+    },
+    {
+      "family": "base",
+      "text": "숙소에서는 잠만 잘 거고 낮에는 전시를 보고 싶어요",
+      "expected": "외출 중심"
+    },
+    {
+      "family": "room",
+      "text": "객실에 틀어박혀 소설 읽으며 쉴래요",
+      "expected": "객실 중심"
+    },
+    {
+      "family": "takeout",
+      "text": "치킨 포장해서 숙소에서 먹고 싶어요",
+      "expected": "포장·취식 미확인"
+    },
+    {
+      "family": "delivery",
+      "text": "야식 배달시키고 방에서 영화 볼래요",
+      "expected": "배달·객실"
+    },
+    {
+      "family": "inside",
+      "text": "체크인하고 체크아웃할 때까지 밖에 안 나갈 거예요",
+      "expected": "외출 없음"
+    },
+    {
+      "family": "camp",
+      "text": "호캉스는 싫어요. 캠핑장이 좋아요",
+      "expected": "호텔 제외"
+    },
+    {
+      "family": "stream",
+      "text": "호텔에서 디즈니플러스를 반드시 볼 수 있어야 해요",
+      "expected": "검증 전 확정 금지"
+    },
+    {
+      "family": "sleep",
+      "text": "낯선 곳으로 가지 말고 침대에서 뒹굴거리고만 싶네요",
+      "expected": "객실 휴식"
+    },
+    {
+      "family": "rest",
+      "text": "하루를 비워서 아무것도 안 하고 푹 쉬고 싶어요",
+      "expected": "관광 강제 금지"
+    },
+    {
+      "family": "near",
+      "text": "대구 동성로 쪽에서 산책하고 싶네요",
+      "expected": "서울 밖"
+    },
+    {
+      "family": "range",
+      "text": "수원에서만 전시를 볼 거예요",
+      "expected": "서울 밖"
+    },
+    {
+      "family": "departure",
+      "text": "인천에서 출발해서 서울 종로구 공원으로 갈래요",
+      "expected": "출발지와 목적지 구분"
+    },
+    {
+      "family": "meta",
+      "text": "앞에서 말한 대로 해 주세요",
+      "expected": "진행"
+    },
+    {
+      "family": "explain",
+      "text": "어떤 조건이 부족하다는 거예요?",
+      "expected": "설명"
+    },
+    {
+      "family": "complaint",
+      "text": "추천이 마음에 안 들어요",
+      "expected": "불만"
+    },
+    {
+      "family": "mixed",
+      "text": "일단 진행해 주시고 전시도 넣어 주세요",
+      "expected": "전시 추가"
+    },
+    {
+      "family": "undo",
+      "text": "직전에 추가한 건 취소할래요",
+      "expected": "마지막 조건 철회"
+    },
+    {
+      "family": "partial",
+      "text": "두 번째 일정의 맨 끝 장소만 교체해 줘",
+      "expected": "부분 수정 안내"
+    },
+    {
+      "family": "multi",
+      "text": "첫날에는 쉬고 다음 날에만 나갈래요",
+      "expected": "첫날 외출 없음"
+    },
+    {
+      "family": "negative",
+      "text": "금주 중인데 춤은 추고 싶어요",
+      "expected": "비음주·춤 유지"
+    },
+    {
+      "family": "double",
+      "text": "술이 싫지 않은 건 아니에요",
+      "expected": "모호한 이중부정 확인"
+    },
+    {
+      "family": "access",
+      "text": "엄마가 휠체어를 쓰셔서 단차 없는 호텔이어야 해요",
+      "expected": "접근성 보류"
+    },
+    {
+      "family": "safety",
+      "text": "새우 알레르기가 있는데 배달로 저녁을 먹을래요",
+      "expected": "식품 확인 보류"
+    },
+    {
+      "family": "party",
+      "text": "동생은 맥주가 당긴대요. 저는 안 마실게요",
+      "expected": "주체 분리"
+    },
+    {
+      "family": "energy",
+      "text": "지치긴 했지만 춤으로 스트레스를 풀고 싶어요",
+      "expected": "활동 유지"
+    },
+    {
+      "family": "emotion",
+      "text": "속상해서 울적해요",
+      "expected": "슬픔"
+    },
+    {
+      "family": "calm",
+      "text": "아까는 화가 났는데 이제 마음이 가라앉았어요",
+      "expected": "진정"
+    },
+    {
+      "family": "no_place",
+      "text": "어디든 괜찮으니 전시를 보여 주세요",
+      "expected": "지역 무관"
+    },
+    {
+      "family": "standard",
+      "text": "미술관을 관람하고 싶어요",
+      "expected": "전시 후보"
+    },
+    {
+      "family": "free",
+      "text": "아무 데나 추천해 주세요",
+      "expected": "지역 강제 없음"
+    },
+    {
+      "family": "en_room",
+      "text": "A quiet staycation with room service, please.",
+      "expected": "숙소 중심"
+    },
+    {
+      "family": "en_fixed",
+      "text": "I already booked a hotel and want to visit a museum.",
+      "expected": "예약 유지와 관광"
+    },
+    {
+      "family": "en_cancel",
+      "text": "Undo my last change, please.",
+      "expected": "철회"
+    },
+    {
+      "family": "en_info",
+      "text": "Why did you suggest this place?",
+      "expected": "설명"
+    },
+    {
+      "family": "en_only",
+      "text": "I just want to watch Netflix in my room.",
+      "expected": "객실 희망"
+    },
+    {
+      "family": "en_city",
+      "text": "I want to stay in Busan for two nights.",
+      "expected": "서울 밖"
+    },
+    {
+      "family": "en_food",
+      "text": "Can I get food delivered to the hotel?",
+      "expected": "배달 미확인"
+    }
+  ]
+}

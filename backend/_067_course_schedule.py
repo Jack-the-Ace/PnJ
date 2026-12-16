@@ -481,8 +481,17 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         orders = []
         orders.extend([core, p] for p in surroundings)
         orders.append([core])
+        if options.get("activity_order"):
+            # 순서가 필요한 경우 역방향도 후보로 넣되 이동 정보는 travel_day에서 새 방향으로 다시 확인한다.
+            orders.extend([p, core] for p in surroundings)
     problems = []
     for order in orders:
+        if sequence := options.get("activity_order"):
+            if len(order) != len(sequence) or any(
+                    evidence(p, features(p), label, day=options["date"]) is not True
+                    for p, label in zip(order, sequence)):
+                problems.append("말씀하신 순서대로 방문할 수 있는 코스를 찾지 못했어요.")
+                continue
         # ‘유지하고 추가’한 두 희망은 전체 경로에 실제 근거가 있어야 한다. 단일 희망의 근접 대안은 유지한다.
         linked = options.get("linked_activities", [])
         if linked and any(
@@ -494,11 +503,12 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         if problem:
             problems.append(problem)
             continue
+        extra_visit = len(order) > 1 and not other_id
+        if (options.get("strict_conditions") or extra_visit) and options["budget_won"] is not None and trip["cost"]["unknown_count"]:
+            problems.append("전체 비용을 확인할 수 없어 예산 상한에 맞는 코스로 제안하기 어려워요.")
+            continue
         # 자동으로 추가한 장소 때문에 명시적 예산/시간을 지킬지 모르게 되는 경우 더 짧은 코스를 먼저 검토한다.
-        if len(order) > 1 and not other_id:
-            if options["budget_won"] is not None and trip["cost"]["unknown_count"]:
-                problems.append("주변 장소까지 포함한 전체 비용을 확인할 수 없어요.")
-                continue
+        if extra_visit:
             limit = options.get("duration_minutes")
             if limit is not None and (trip["elapsed_max_minutes"] is None or trip["elapsed_max_minutes"] > limit):
                 problems.append("주변 방문까지 포함한 전체 소요시간이 희망 시간 내에 들어오는지 확인할 수 없어요.")

@@ -40,6 +40,7 @@ def enroll(client, alias, targets):
     """정방향·역방향을 맞춰 합성 응답 36개를 제출하고 서버가 계산한 프로필을 비교에 쓴다."""
     password = "SyntheticStudy2026!"
     signed = client.post("/api/register", json={"email": f"phase8-{alias}@example.com", "nickname": alias,
+                         "gender": "other", "age": 30, "country": "KR", "region": "서울",
                          "password": password, "password_confirm": password})
     signed.raise_for_status()
     draft = signed.json()["draft"]

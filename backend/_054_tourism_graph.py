@@ -262,7 +262,8 @@ async def request_mcp(state, tool_name):
             stage = "schema"
             # 배포판의 속성 이름 차이와 관계없이 MCP wire 이름 inputSchema로 읽는다.
             schema = tool.model_dump(by_alias=True)["inputSchema"]
-            arguments = {"filters": state["filters"].model_dump()}
+            # 호텔 목록은 인자 없이 조회하고 요청 조건과의 비교는 서버에서만 수행한다.
+            arguments = {} if tool_name == "seoul_hotels" else {"filters": state["filters"].model_dump()}
             Draft202012Validator(schema).validate(arguments)
             stage = "tool"
             result = await client.call_tool(tool.name, arguments, raise_on_error=False)

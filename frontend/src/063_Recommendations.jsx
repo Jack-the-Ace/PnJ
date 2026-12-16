@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
+import { PlaceStatus, PlacePhoto, PlaceName } from './183_PlaceView.jsx'
 
 const components = { activity: '현재 활동', mood: '현재 상태', profile: '평소 성향', semantic: '의미 유사도' }
 const percent = number => (number * 100).toFixed(1)
@@ -28,12 +29,10 @@ export function RecommendationResults({ result }) {
     {result.recommendations.map(rec => {
       const place = rec.place
       return <article className="paper rec-card" key={place.id} data-recommendation-id={place.id}>
-        {place.image_url && place.image_license && <figure className="rec-photo">
-          <img src={place.image_url} alt={place.name_ko + ' 대표 사진'} loading="lazy" referrerPolicy="no-referrer"/>
-          <figcaption>{[place.image_credit, place.image_license].filter(Boolean).join(' · ')}</figcaption></figure>}
+        <PlacePhoto place={place}/>
         <div className="rec-content"><div className="rec-kicker"><span>{rec.rank}순위</span>
           <span>{[place.district, place.kind === 'event' ? '행사' : '한 장소 경험'].filter(Boolean).join(' · ')}</span></div>
-          <h3>{rec.concept}</h3><p className="rec-stop"><Icon name="pin" size={16}/><span>방문 1</span><b>{place.name_ko}</b></p>
+          <h3>{rec.concept}</h3><p className="rec-stop"><Icon name="pin" size={16}/><span>방문 1</span><b><PlaceName place={place}/></b></p>
           <ul className="rec-reasons">{[...rec.reasons, ...rec.profile_reasons].map((reason, i) => <li key={i}>{reason}</li>)}</ul>
           {place.activity_basis && <details className="tourism-description"><summary>활동을 확인한 근거</summary><p>{place.activity_basis}</p></details>}
           <dl className="tourism-facts">
@@ -89,6 +88,7 @@ export default function Recommendations({ previous, previousSummary }) {
       <label className="field rec-date">방문 날짜 (선택)<input type="date" value={date} disabled={busy} onChange={event => setDate(event.target.value)}/></label>
       <div className="mind-actions"><button className="btn primary" disabled={busy}>{busy ? '경험을 고르는 중…' : '여행 경험 추천받기'}<Icon name="arrow" size={16}/></button></div>
     </form>
+    {(busy || error || result?.status==='unavailable') && <PlaceStatus/>}
     {error && <p className="error" role="alert">{error}</p>}
     <RecommendationResults result={result}/>
   </main>

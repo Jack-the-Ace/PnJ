@@ -167,3 +167,44 @@ def test_display_does_not_promote_a_description_to_a_preference():
     assert "부담이 되시는군요" in display_reply("요즘 조금 부담스러워요.")
     assert display_reply("붐비는 버스를 타고 왔어요.").endswith("?")
     assert "사람이 붐비는 곳" in display_reply("사람이 많은 곳에 가고 싶어요.")
+
+
+# 11-FINAL-C. 표시용으로 확인된 느낌과 추천용 015의 감정 분류를 따로 대조한다.
+@pytest.mark.parametrize("text,expected", [
+    ("과제를 마저 해야 하는데 감기에 걸려서 울적해요.", ("과제", "감기", "울적")),
+    ("프로젝트를 열심히 해야 하는데 감기에 걸려서 기분이 우울해...", ("프로젝트", "감기", "우울")),
+    ("오늘 기분이 꿀꿀해. 혼술하고 싶어.", ("울적", "혼자", "한잔")),
+    ("기분이 좀 가라앉았어요.", ("기분", "처지")),
+    ("걱정했는데 이제 마음이 놓여요.", ("마음이 놓",)),
+    ("감기에 걸렸지만 오늘만큼은 춤추고 싶어요.", ("감기", "춤")),
+    ("기분은 괜찮은데 그냥 쉬고 싶어요.", ("괜찮", "쉬고")),
+    ("오늘은 아무것도 하고 싶지 않아.", ("아무것도", "싶지 않")),
+])
+def test_empathy_uses_confirmed_situation_and_keeps_recommendation(text,expected):
+    initial = analyze(text).state
+    result = mood_turn(text)
+    reply = result["empathy"]
+    assert all(part in reply for part in expected)
+    assert "마음이 가라앉으셨군요" not in reply and reply.endswith("요.")
+    assert initial.emotions == result["state"].emotions
+    assert initial.desired == result["state"].desired
+
+
+@pytest.mark.parametrize("text", [
+    "친구가 감기에 걸려서 울적하대요.", "감기에 걸리면 어쩌죠?",
+    "감기에 걸렸었는데 이제 다 나았어요.", "울적한 노래를 듣고 싶어요.",
+    "기분이 꿀꿀한 건 아니에요.", "기분이 가라앉으면 얘기할게요.", "기분은 괜찮지 않아요.",
+    "마음이 가라앉지 않아요.", "어제는 우울했어요.", "우울증을 다룬 책을 읽고 싶어요.",
+])
+def test_display_does_not_assert_a_negation_report_or_hypothesis(text):
+    data = describe(text)
+    assert not data["emotions"] and "감기" not in data["events"]
+
+
+@pytest.mark.parametrize("before", ["화가 났었는데", "아까는 화가 났는데", "걱정했는데"])
+def test_current_calm_is_not_previous_upset(before):
+    text = before + " 이제 마음이 가라앉았어요."
+    data = describe(text)
+    assert data["emotions"] == ["진정"] and data["past_emotions"]
+    assert "차분" in display_reply(text)
+    assert "차분" not in display_reply("마음이 가라앉았어요.")

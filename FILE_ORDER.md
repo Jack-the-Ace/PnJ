@@ -1,6 +1,6 @@
 # 파일 생성 순서
 
-다음 번호는 **168**이다. 000부터 167까지 프로젝트 전체에서 한 번씩 썼다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
+다음 번호는 **222**이다. [12차-4 표정 전환과 검증](MD모음_PHASE/PHASE12.md#12차-4)을 확인한다. 000부터 221까지 프로젝트 전체에서 한 번씩 썼다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
 
 | 번호 | 실제 경로 | 역할과 입출력 | 수업에서 연결한 내용 | 새로 추가한 개념 |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@
 | 071 | `tests/_071_test_travel_plans.py` | 격리 DB·공개 장소 → 계약·예약·회원 격리·경합 검증 | 08/02 langgraph_conditional_edge.py 95–127행 경로별 동작 | 만료·재로그인·지연·의미 중복의 회귀 검사 |
 | 072 | `frontend/tests/072_courses.mjs` | 격리 회원과 Chrome → 세 모드·불가능한 일정·저장 화면 대조 | 09/01 github_mcp_client.py 81–98행 오류·반환 확인 | 화면과 서버 순서 대조, 전환 도중 재추천 감시 |
 | 073 | `backend/_073_travel_chat.py` | 구조화한 기분·기간·최신 스타일·회원 성향 → 날짜별 실코스 최대 3개 | 08/01 langgraph_basic.py 29–66행, 08/02 langgraph_conditional_edge.py 95–127행 상태·노드·조건부 종료 | 대화 턴 병합, 일정 조합의 중복 방문·전체 비용 검사 |
-| 074 | `frontend/src/074_TravelChat.jsx` | 미호와의 대화 → 날짜·스타일 편집, 로딩·오류 복구·후보 선택 | 08/02 위 분기, 09/01 github_mcp_client.py 84–98행 응답·오류 확인 | 한글 조합 중 전송 방지, 요청 취소·중복 방지, 결과 제목으로 초점 이동 |
+| 074 | `frontend/src/074_TravelChat.jsx` | 여행 친구와의 대화 → 날짜·스타일 편집, 로딩·오류 복구·후보 선택 | 08/02 위 분기, 09/01 github_mcp_client.py 84–98행 응답·오류 확인 | 한글 조합 중 전송 방지, 요청 취소·중복 방지, 결과 제목으로 초점 이동 |
 | 075 | `frontend/tests/075_travel_chat.mjs` | 격리 브라우저 → 대화·TOP 3·회원별 저장·서버 응답 대조 | 09/01 github_mcp_client.py 73–98행 반환값 확인 | 사진 디코딩·화면 배치·중복 요청 수·재시도 확인 |
 | 076 | `tests/_076_test_travel_chat.py` | 날짜·코스·격리 회원 → 누락·정정·필수 조건·소유권 회귀 | 08/02 langgraph_conditional_edge.py 95–127행 경로 분기 | 날짜 미정·기간 한도·일부 날짜 조회 실패·원문 비저장 검사 |
 | 077 | `backend/077_gwanak_places.json` | 관악구 TourAPI 4개 공식 레코드 → 053에서 지역 조회와 추천에 병합 | 01_Python/02_module.py 19–23행 HTTP 응답 확인을 자료 점검에 적용 | 공식 장소 ID·활동 근거·사진 권리·확인 시점, 미확인 필드 분리 |
@@ -172,19 +172,79 @@
 | 165 | `research/_165_test_aa.py` | 반례·오류 주입 → 분기와 회복 검사 | 08/02 94~119행, 08/03 129~140행 | 실제 호출과 모의 오류 분리 |
 | 166 | `research/_166_aa_results.py` | 판독·배정·원본 대조 → 집계와 그래프 | 03/02 셀 23·24 | 같은 답변 비교와 가공 전후 비교 |
 | 167 | `research/_167_safety_cases.py` | 사후 정상·위험 16쌍 → 차단 및 수정 반례 | 06/07 셀 2 | 고정 평가와 별도 집계 |
+| 168 | `tests/168_final_cases.json` | 한국어·영어 40가족 → 기대 상태 | 06/07 셀 2, 06/03 셀 14 | 수정 전 작성한 AI 개발 사례 |
+| 169 | `backend/169_seoul_hotels.json` | 영문 TourAPI·공개 안내 → 서울 숙박 6곳과 출처 | 01/01 56~95행, 03/02 셀 14·21·23 | 시설 안내와 미확인 객실 조건 분리 |
+| 170 | `backend/_170_dialog.py` | 후속 대화 → 목적·지역·숙박 희망과 유효 조건 | 01/01 56~95행, 06/07 셀 2, 08/02 94~119행 | 대화 표시 이력과 계산 입력 분리 |
+| 171 | `backend/_171_stay.py` | 조건과 MCP 숙소 → 시설 근거·연박 일정 | 09/01 38~56행, 08/02 94~119행 | 숙박 방문 한 건과 날짜별 활동 |
+| 172 | `tests/_172_test_final.py` | 168과 경계·반례 → 해석·조회·저장 검증 | 06/07 셀 2, 08/02 94~119행 | 합성 조건과 응답 대역 구분 |
+| 173 | `research/_173_final_metrics.py` | 격리 실행 기록 → 항목별 표와 중복 비교 그림 | 03/02 셀 23·24 | 일차별 코스 쌍과 방문 건수의 분모 구분 |
+| 174 | `tests/174_plus_dialog_cases.json` | 개발 42·별도 20가족, 기대 의미와 반례 | 06/07 셀 2 | 학습·사람 평가와 분리 |
+| 175 | `backend/175_daily_words.json` | 직접 작성한 표현 101개와 표기·의미·반례·허용 범위 | 06/03 셀 4·6·14 | 검토 중인 표현은 서비스에서 제외 |
+| 176 | `backend/_176_talk.py` | 첫 발화와 유효한 탭 단서 → 표시 문구 | 01/01 56~105행, 08/02 94~119행 | 125 판정 보존, 점수와 분리 |
+| 177 | `research/_177_plus_dialog.py` | 같은 입력 A/B/C 비교 및 마지막 12가족 확인 | 03/02 셀 14·21·23, 06/07 셀 2 | 중복 점검·구간별 지연·새 실행 파일 |
+| 178 | `tests/_178_test_talk.py` | 웃음·반어·주체·정정·영어 회귀 | 06/07 셀 2, 08/02 94~119행 | 긍정과 반례를 따로 검사 |
+| 179 | `research/_179_place_photos.py` | 공공 사진 조회와 검증 → 지점별 목록과 원본 캐시 | 01/02 19~23행, 03/02 셀 14·21·23, 09/01 38~68행 | 사진 크기·권리·지문과 재사용 |
+| 180 | `frontend/src/180_place_photos.json` | 공개 장소 ID → 305개 대표 사진 정보 | 179의 공개 결과 | 파일명·원본 주소·크기·저작자·권리 유형 |
+| 181 | `backend/_181_amenities.py` | 호텔 시설 출처 및 별도의 합성 후기 분류 | 01/01 56~95행, 06/07 셀 2 | 조건부·미확인·불일치 구분 |
+| 182 | `frontend/src/182_trip_story.js` | 확정된 방문 → 대표 사진·제목·이유·주의사항 | 01/01 56~105행, 08/02 94~119행 | 대표 방문과 사진의 장소 ID 일치 |
+| 183 | `frontend/src/183_PlaceView.jsx` | 사진·상세·네이버 검색·호텔 안내 | 09/01 35~56행, 기존 070 | 로딩 실패 대체·기본 대화상자 |
+| 184 | `frontend/src/184_trip.css` | 추천과 안내의 PC·모바일 배치 | 기존 012, 08/02 단계 구분 | 이미지 비율 보존·키보드 초점 |
+| 185 | `tests/_185_test_plus.py` | 호텔 조건·후기·캐시·표시 경계 | 01/01 56~105행, 08/02 94~119행 | 격리 서버·그룹 가정 비교 |
+| 186 | `research/_186_corpus.py` | 외부 경로·배열 읽기 | 01/01 56~90, 02/02 4~6 | 윈도 경로와 버퍼 한도 |
+| 187 | `research/_187_sns.py` | 114 전수·71678 표본 | 03/02 셀 14·21·23, 06/03 셀 4·6 | 역할 순번과 중복 지문 |
+| 188 | `research/_188_terms.py` | 71614·KoCulture·175 대조 | 03/02 셀 21·23, 06/03 셀 4·6 | 표기·뜻·구간·출처 검사 |
+| 189 | `tests/189_context_cases.json` | 첫 60가족 | 06/07 셀 2 | 합성 기준 사전 고정 |
+| 190 | `research/_190_context_eval.py` | 가림 판독·속도·그림 | 03/02 셀 14·21·23~26 | 문항별 고유 응답 및 분모 |
+| 191 | `tests/191_context_reading.json` | 189 판독 | 190과 같음 | Codex 판독 |
+| 192 | `research/_192_storage_audit.py` | 폴더 지문·압축·링크 | 01/01 56~90, 03/02 셀 23 | 원본을 쓰지 않는 집계 |
+| 193 | `backend/_193_turn.py` | 후속 대화·조건 확인 | 06/06 셀 2·3, 08/02 94~116 | 행동 분기·근거 없는 확정 방지 |
+| 194 | `research/_194_test_corpora.py` | 읽기·중복·경로 시험 | 01/01 56~92, 03/02 셀 21·23 | 격리 합성 파일과 손상 반례 |
+| 195 | `tests/195_targeted_turns.json` | 기능별 48가족 | 06/07 셀 2 | 반례 포함 목적 표본 |
+| 196 | `tests/196_transfer.json` | 후속 50가족 | 06/07 셀 2 | 기존 상황과 분리 |
+| 197 | `tests/197_transfer_reading.json` | 196 판독 | 190과 같음 | Codex 판독 |
+| 198 | `research/_198_target_check.py` | 195의 A~D 비교 | 03/02 셀 23, 06/03 셀 4 | 결과 안내와 공감 분리 |
+| 199 | `tests/199_target_reading.json` | 표적 가림 판독 | 198과 같음 | 부분 반영과 금지 오류 분리 |
+| 200 | `research/_200_semantic_probe.py` | 060 로컬 SBERT 보조 실험 | 06/07 셀 2·3, 06/03 셀 14 | 표지 간 차이와 보류 |
+| 201 | `tests/_201_test_conversation.py` | 여행 해석 및 화면 회귀 | 01/01 56~90, 08/02 94~116 | 조건·주체·재추천 반례 |
+| 202 | `research/_202_final_plus_report.py` | 서비스 문구 재실행·분포 그림 | 03/02 셀 14·21·23·24 | 선택적 반영 후 별도 회귀 |
+| 203 | `tests/203_fresh_turns.json` | 합성 36가족, 기대 의미·금지·공감 필요성 | 06/07 셀 2 | 최초 평가 뒤 회귀로 구분 |
+| 204 | `research/_204_turn_review.py` | 과거 실행 재현, 실제 073 응답 수집·판독 집계 | 06/03 셀 14, 08/02 94~116행, 03/02 셀 23 | 판본별 지문, 이름 가림, 분모 분리 |
+| 205 | `frontend/src/205_MemberFields.jsx` | 가입·수정 공용 한영 입력과 오류 | 01/01 69~72행 | 생략과 삭제, 계정 전환 보호 |
+| 206 | `tests/_206_test_member.py` | 합성 DB 전환과 회원 권한 검사 | 01/01 121~128행 | 트랜잭션 중단 주입 |
+| 207 | `backend/_207_course_evidence.py` | 장소·일정 → 한영 조건별 근거 | 01/01 56~90행, 08/02 94~116행 | 제안 시점의 근거 보존 |
+| 208 | `tests/_208_test_course_evidence.py` | 조건 위반·동점·숙박 회귀 | 01/01 56~90행 | 근거와 순위 분리 검증 |
+| 209 | `backend/_209_voice.py` | 사건과 현재 상태 → 기본·T·F 표현 | 06/06 셀 3, 08/02 94~116행 | 추천 입력과 분리 |
+| 210 | `tests/_210_test_voice.py` | 주체·시점·중지·정정과 말투 비교 | 06/07 셀 2, 08/02 94~116행 | 동일 상태 및 보류 확인 |
+| 211 | `frontend/src/211_travel_friends.json` | 여행 친구 목록 → 공통 허용 ID·이름·표식·이미지 | 01/01 56~83행 | 활성 여부·개별 전신·구도 좌표 분리 |
+| 212 | `frontend/src/212_TravelFriend.jsx` | 서버 선택 → 회원별 표시와 선택 창 | 01/01 56~83행, 08/02 94~112행 | Context·탭 간 변경 통지·모달 |
+| 213 | `frontend/src/213_friend.css` | 212 → 공통 배경·인물 교대·원형 표식 | 212의 목록, 기존 012 | 반응형 배치·키보드 초점 |
+| 214 | `tests/_214_test_avatar_matrix.py` | 5상태 × 3말투 → 실제 대화·코스·저장 비교 | 01/01 56~95행, 08/02 94~116행, 09/01 35~54행 | 가변 키 분리·지문 대조 |
+| 215 | `frontend/tests/215_travel_friend.mjs` | 014 합성 회원 → 두 탭·한영 선택·복원·이미지 검증 | 01/01 56~83행 | 메모리 빌드와 지연 응답 |
+| 216 | `frontend/tests/216_friend_cache.mjs` | 정면·경청·전신·호텔 그림 → 개발 중 교체와 재빌드·새로고침 및 선택 보존 비교 | 01/01 56~83행, 08/02 94~116행 | 파일 지문과 브라우저 캐시 |
+| 217 | `frontend/tests/217_friend_lineup.mjs` | 215 선택 창과 격리 도형 → 네 화면 크기에서 앞뒤 배치·비율·실패 복구 측정 | 01/01 56~83행, 08/02 94~116행 | 전환 중간 화면과 가림 검사 |
+| 218 | `frontend/src/218_place_kind.js` | 공개 업종·활동 근거 → 14개 장소 유형 또는 공통 그림 | 01/01 56~83행, 08/02 94~116행 | 표시와 추천 조건 분리 |
+| 219 | `frontend/tests/219_place_images.mjs` | 합성 장소와 로컬 사진 → 이미지 순서·지연·오류·복구 검증 | 01/01 56~83행, 08/02 94~116행 | 격리 브라우저 요청 제어 |
+| 220 | `frontend/tests/220_friend_chat.mjs` | 014의 합성 회원 → 첫 인사·작은 프로필·지연 중 변경과 재시도 검증 | 01/01 56~83행, 08/02 94~116행 | 응답 전달 시점 제어, 가상 시계, 표시 크기 측정 |
+| 221 | `frontend/tests/221_friend_expressions.mjs` | 014 합성 회원·220 동작 → 유리 환영·경청과 준의 표시·전송·복구 검사 | 01/01 56~83행, 08/02 94~116행 | 디코딩, 프레임별 표시 수, 응답 보류와 오류 재현 |
 
-11-AA~AE [수업 위치와 복습표](STUDY_GUIDE.md#11-aaae-복습). 고정 문서명 `PHASE11_AA.md`, `PHASE11_AA_SCENES.md`, `PHASE11_AA_CASES.md`, 실행으로 생성한 JSON·그림·백업은 번호 대상에서 제외했다.
+[12차 수업 위치와 복습](STUDY_GUIDE.md#12차-여행-친구-복습) · 승인 이미지 파일은 자산명으로 관리한다. 검증용 DB·JSON·화면 캡처는 자동 산출물이다.
 
-11-V~Z의 실제 수업 전체 경로는 [복습표](STUDY_GUIDE.md#11-vz-복습)에 있다. 고정 문서명 `PHASE11_V_SERVICE.md`, `PHASE11_VZ_SCENES.md`, `PHASE11_VZ_PRACTICE.md`, `PHASE11_VZ.md`와 실행 산출물·백업은 번호 대상에서 제외했다. 기존 075 브라우저 테스트에 검사를 추가했다.
+[11차 최종보강 1](MD모음_PHASE/PHASE11_FINAL_PLUS1.md)에서 각 수업과 함수의 연결을 확인한다. PHASE 보고서와 실행 산출물은 고정 경로 예외다.
+
+11차 마무리 [수업 위치와 복습표](STUDY_GUIDE.md#11차-마무리-복습). `MD모음_PHASE/PHASE11_FINAL.md`와 `MD모음_PHASE/PHASE11_FINAL_BROWSER.md`, `MD모음_PHASE/PHASE11_FINAL_DATA.md`, `MD모음_PHASE/PHASE11_FINAL_RANK.md`는 고정 문서명이다. 검증용 DB·백업·캡처·지문 및 실행으로 만든 CSV·JSON·그림은 번호에서 제외한다.
+
+11-AA~AE [수업 위치와 복습표](STUDY_GUIDE.md#11-aaae-복습). 고정 문서명 `MD모음_PHASE/PHASE11_AA.md`, `MD모음_PHASE/PHASE11_AA_SCENES.md`, `MD모음_PHASE/PHASE11_AA_CASES.md`, 실행으로 생성한 JSON·그림·백업은 번호 대상에서 제외했다.
+
+11-V~Z의 실제 수업 전체 경로는 [복습표](STUDY_GUIDE.md#11-vz-복습)에 있다. 고정 문서명 `MD모음_PHASE/PHASE11_V_SERVICE.md`, `MD모음_PHASE/PHASE11_VZ_SCENES.md`, `MD모음_PHASE/PHASE11_VZ_PRACTICE.md`, `MD모음_PHASE/PHASE11_VZ.md`와 실행 산출물·백업은 번호 대상에서 제외했다. 기존 075 브라우저 테스트에 검사를 추가했다.
 
 
 수업 위치는 기준 경로 `C:\Users\mbc\MBCA\00_Remind`에서 시작한다. **Python 기초**는 `01_Python/01_basic.py`, **Python 모듈**은 `01_Python/02_module.py`, **시각화 노트북**은 `03_데이터분석 및 시각화/02 데이터분석 및 시각화.ipynb`다. 셀 번호는 마크다운 셀을 포함해 위에서부터 1로 센다. 수업의 Python 그래프를 브라우저에 실행하는 방식 대신 축과 값의 대응 원리를 React SVG에서 구현했다.
 
 ## 고정 이름과 생성물
 
-`PHASE11_HUMAN.md`는 1인 검수 결과와 사전 채점안 문서다. 다운로드 원본 보관본은 제출 파일명을 유지한다. 108의 두 봉인 파일과 115가 만든 `analysis-v1/` 아래 `comparison.png`, `report.html`, `empathy.json`, `intent-proposal.json`은 생성물이다. 모두 로컬 검수 자료로 분리하며, 113은 직접 작성한 자료여서 번호를 부여했다.
+`MD모음_PHASE/PHASE11_HUMAN.md`는 1인 검수 결과와 사전 채점안 문서다. 다운로드 원본 보관본은 제출 파일명을 유지한다. 108의 두 봉인 파일과 115가 만든 `analysis-v1/` 아래 `comparison.png`, `report.html`, `empathy.json`, `intent-proposal.json`은 생성물이다. 모두 로컬 검수 자료로 분리하며, 113은 직접 작성한 자료여서 번호를 부여했다.
 
-`PHASE11_KP.md`, `PHASE11_DAILY.md`, `PHASE11_TRANSFER.md`, `PHASE11_PRACTICE.md`, `PHASE11_REFINEMENT.md`는 실험·검증 문서다. `data/processed/phase11-kp/`와 `.verification/` 안의 실행 결과·백업과 연습지 다운로드 파일은 자동 생성물이다.
+`MD모음_PHASE/PHASE11_KP.md`, `MD모음_PHASE/PHASE11_DAILY.md`, `MD모음_PHASE/PHASE11_TRANSFER.md`, `MD모음_PHASE/PHASE11_PRACTICE.md`, `MD모음_PHASE/PHASE11_REFINEMENT.md`는 실험·검증 문서다. `data/processed/phase11-kp/`와 `.verification/` 안의 실행 결과·백업과 연습지 다운로드 파일은 자동 생성물이다.
 
 | 실제 경로 | 이름을 유지하는 이유 |
 |---|---|
@@ -199,18 +259,20 @@
 | `AGENTS.md`, `FILE_ORDER.md`, `README.md`, `STUDY_GUIDE.md`, `IMPLEMENTATION_STATUS.md` | 요청한 작업 지침·순서·실행·복습·검증 문서 |
 | `INTENT_DATA.md` | 2차 해석 데이터의 출처·라벨·분할·수업 코드 연구 기록. 사람이 읽는 문서 |
 | `MODEL_COMPARISON.md` | 3차 모델별 결과·외부 자료 출처/이용조건·수업 위치·파인튜닝 준비 기록 |
-| `PHASE4_DATA.md`, `PHASE4_CLASSIFIERS.md`, `PHASE4_RESULTS.md` | 4차 원천 데이터 통계·분류기 학습 기록·여행 평가와 복습 안내 |
-| `PHASE5_REVIEW.md`, `PHASE5_AUDIT.md` | 5차 검수·학습·비교 실행 안내, 원천 집계와 여행 발화 분포 재점검 |
-| `PHASE6_RESULTS.md`, `CODEX_REVIEW.md`, `PHASE6_QLORA.md` | 6차 최초 실행 기록, 재개 후 문장별 검수와 실제 QLoRA 실험 보고서 |
-| `PHASE7_DATA.md`, `PHASE7_RESULTS.md` | 관광 표본 수집·권리·키·원천 매뉴얼, 실제 MCP·그래프·검색·화면 검증 기록 |
-| `PHASE8_DATA.md`, `PHASE8_SEARCH.md`, `PHASE8_SCORING.md`, `PHASE8_RESULTS.md` | 추천 데이터·검색 비교·성향 설정과 실제 A–F 실험을 설명하는 문서 |
+| `MD모음_PHASE/PHASE4_DATA.md`, `MD모음_PHASE/PHASE4_CLASSIFIERS.md`, `MD모음_PHASE/PHASE4_RESULTS.md` | 4차 원천 데이터 통계·분류기 학습 기록·여행 평가와 복습 안내 |
+| `MD모음_PHASE/PHASE5_REVIEW.md`, `MD모음_PHASE/PHASE5_AUDIT.md` | 5차 검수·학습·비교 실행 안내, 원천 집계와 여행 발화 분포 재점검 |
+| `MD모음_PHASE/PHASE6_RESULTS.md`, `CODEX_REVIEW.md`, `MD모음_PHASE/PHASE6_QLORA.md` | 6차 최초 실행 기록, 재개 후 문장별 검수와 실제 QLoRA 실험 보고서 |
+| `MD모음_PHASE/PHASE7_DATA.md`, `MD모음_PHASE/PHASE7_RESULTS.md` | 관광 표본 수집·권리·키·원천 매뉴얼, 실제 MCP·그래프·검색·화면 검증 기록 |
+| `MD모음_PHASE/PHASE8_DATA.md`, `MD모음_PHASE/PHASE8_SEARCH.md`, `MD모음_PHASE/PHASE8_SCORING.md`, `MD모음_PHASE/PHASE8_RESULTS.md` | 추천 데이터·검색 비교·성향 설정과 실제 A–F 실험을 설명하는 문서 |
 
 가상환경, node_modules, 패키지 캐시, 배포 빌드, 테스트 스크린샷·임시 DB 등 실행 중 생성하는 파일에는 번호를 붙이지 않는다.
-9차 결과 문서 `PHASE9_DATA.md`, `PHASE9_SCHEDULE.md`, `PHASE9_UI.md`, `PHASE9_RESULTS.md`는 근거·계산·화면·검증을 읽기 위한 문서다. 공급자 응답과 컴파일된 그래프 도식도 실행 산출물이다.
-10차의 `PHASE10_DIAGNOSIS.md`, `PHASE10_UI.md`, `PHASE10_RESULTS.md`에는 변경 전후 응답, 회원 비교, 화면 및 검증 결과를 기록했다. 격리 실험 응답·실행 화면·원천 조회 결과에는 번호를 붙이지 않는다.
-10차 보완의 `PHASE10_EXPERIENCES.md`, `PHASE10_EXPANSION.md`, `PHASE10_NIGHTLIFE.md`는 각각 동일 요청 전후 비교, 지역·활동 분포, 시설별 활동·입장 근거를 기록한 문서다.
+9차 결과 문서 `MD모음_PHASE/PHASE9_DATA.md`, `MD모음_PHASE/PHASE9_SCHEDULE.md`, `MD모음_PHASE/PHASE9_UI.md`, `MD모음_PHASE/PHASE9_RESULTS.md`는 근거·계산·화면·검증을 읽기 위한 문서다. 공급자 응답과 컴파일된 그래프 도식도 실행 산출물이다.
+10차의 `MD모음_PHASE/PHASE10_DIAGNOSIS.md`, `MD모음_PHASE/PHASE10_UI.md`, `MD모음_PHASE/PHASE10_RESULTS.md`에는 변경 전후 응답, 회원 비교, 화면 및 검증 결과를 기록했다. 격리 실험 응답·실행 화면·원천 조회 결과에는 번호를 붙이지 않는다.
+10차 보완의 `MD모음_PHASE/PHASE10_EXPERIENCES.md`, `MD모음_PHASE/PHASE10_EXPANSION.md`, `MD모음_PHASE/PHASE10_NIGHTLIFE.md`는 각각 동일 요청 전후 비교, 지역·활동 분포, 시설별 활동·입장 근거를 기록한 문서다.
 외부 원본 GoEmotions 파일은 출처의 파일명을 유지한다. 연구 실행이 출력한 JSON 보고서와 SFT JSONL도 생성물이다.
 
-`PHASE10_API_READINESS.md`, `PHASE10_WEATHER.md`, `PHASE10_TOURISM_REFRESH.md`, `PHASE10_DATA_AUDIT.md`는 추가개발 2의 인증·요금, 예보, 관광 자료, 감정·공감 자료 검증 문서다.
+`MD모음_PHASE/PHASE10_API_READINESS.md`, `MD모음_PHASE/PHASE10_WEATHER.md`, `MD모음_PHASE/PHASE10_TOURISM_REFRESH.md`, `MD모음_PHASE/PHASE10_DATA_AUDIT.md`는 추가개발 2의 인증·요금, 예보, 관광 자료, 감정·공감 자료 검증 문서다.
 
-`PHASE10_BULK.md`, `PHASE10_FINAL.md`는 대량 수집의 집계·재현과 추천 정책·화면의 최종 검증 기록이다. 089가 만드는 날짜별 원천·파생 JSON·벡터에는 번호를 부여하지 않는다.
+`MD모음_PHASE/PHASE10_BULK.md`, `MD모음_PHASE/PHASE10_FINAL.md`는 대량 수집의 집계·재현과 추천 정책·화면의 최종 검증 기록이다. 089가 만드는 날짜별 원천·파생 JSON·벡터에는 번호를 부여하지 않는다.
+
+11차 보완의 PHASE11_PLUS와 DIALOG·DATA·PHOTO·LINKS는 개발 문서다. 179가 만든 180은 프런트에서 직접 가져오므로 번호를 붙였다. 배포처 원본 파일명, 캐시, 개별 실험 결과와 격리 화면은 번호를 매기지 않는다.

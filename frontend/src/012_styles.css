@@ -12,7 +12,7 @@
   --paper: #fffef7;
 }
 
-/* 홈은 두 진입점만 사용한다. 대화 화면의 넓은 여백과 미호 표식 자리는 이후 캐릭터 그림으로 교체할 수 있다. */
+/* 홈은 두 진입점만 사용한다. 대화 화면의 넓은 여백과 여행 친구 표식 자리는 이후 캐릭터 그림으로 교체할 수 있다. */
 .travel-home { min-height: 65vh; }
 .travel-home .home-grid { margin-top: clamp(25px, 4vw, 48px); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .travel-home .home-chat { background: #e9efdf; border-color: #bacbb1; }
@@ -29,7 +29,6 @@
 .chat-steps .is-done { color: #3c5f47; }
 .chat-panel { padding: clamp(18px, 3.6vw, 43px); display: grid; grid-template-columns: 60px minmax(0, 1fr); column-gap: 20px; align-items: start; }
 .chat-avatar { display: grid; justify-items: center; gap: 7px; color: var(--green); font-size: .92rem; }
-.chat-avatar-mark { width: 52px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50% 50% 42% 48%; color: #eef3df; background: #395e43; font: 600 24px/1 "Batang", Georgia, serif; }
 .chat-messages { display: grid; gap: 17px; }
 .guide-bubble { justify-self: start; background: #edf2e6; color: #28462f; padding: 15px 22px; border-radius: 3px 17px 17px; font-size: clamp(1rem, 1.6vw, 1.14rem); white-space: pre-wrap; }
 .chat-reply { justify-self: end; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 12px; max-width: min(95%, 650px); }
@@ -109,7 +108,6 @@
   .chat-heading { display: grid; gap: 12px; margin-bottom: 16px; }
   .chat-panel { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .chat-avatar { display: flex; gap: 8px; align-items: center; }
-  .chat-avatar-mark { width: 33px; font-size: 17px; }
   .chat-active { grid-column: 1; }
   .guide-bubble { padding: 12px 15px; }
   .chat-messages { gap: 10px; }
@@ -205,6 +203,22 @@ nav a[aria-current], nav a:hover { text-decoration: underline; }
 .full { width: 100%; }
 .form-switch { margin-top: 18px; font-size: .87rem; text-align: center; color: var(--muted); }
 .form-switch a { font-weight: 750; margin-left: 4px; }
+/* 205. 나라와 지역을 별도로 받고, 좁은 화면에서는 라벨·설명·오류를 입력칸 아래로 이어 준다. */
+.member-register { max-width: 680px; margin-inline: auto; }
+.member-title { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.member-title .text-button { font-size: .92rem; text-decoration: underline; text-underline-offset: 4px; }
+.member-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 18px; align-items: start; }
+.member-fields .field { min-width: 0; }
+.member-fields small { color: var(--muted); font-weight: 450; line-height: 1.55; font-size: .84rem; }
+.member-fields select { width: 100%; min-height: 46px; padding: 9px 10px; border: 1px solid #b9c3b5; border-radius: 7px; background: white; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 400; }
+.member-mbti { grid-column: 1/-1; border-radius: 10px; background: #edf2e6; padding: 14px; }
+.member-issue { color: #922f22; font-size: .88rem; line-height: 1.5; }
+.field [aria-invalid="true"] { border-color: #a63a2c; }
+.member-editor { margin-top: 20px; padding: clamp(16px,3vw,35px); }
+.member-editor fieldset { min-width: 0; padding: 0; border: 0; margin: 15px 0 2px; }
+@media (max-width: 560px) {
+  .member-fields { grid-template-columns: minmax(0,1fr); }
+}
 .error, .notice { background: #fbede3; border: 1px solid #eac5b7; color: #843b30; border-radius: 7px; padding: 10px 12px; font-size: .9rem; }
 .error { margin-block: 12px; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }

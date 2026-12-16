@@ -146,7 +146,8 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
     const headers = { Origin: origin }
     const password = 'PnJ-browser-partition-2026'
     const created = await other.request.post(origin + '/api/register', { headers,
-      data: { nickname: '코스격리검증', email: 'courses-other-' + Date.now() + '@example.com', password, password_confirm: password } })
+      data: { nickname: '코스격리검증', email: 'courses-other-' + Date.now() + '@example.com', password, password_confirm: password,
+        gender: 'other', age: 30, country: 'KR', region: '서울' } })
     assert.equal(created.status(), 201)
     assert.deepEqual((await (await other.request.get(origin + '/api/plans')).json()).plans, [])
     assert.equal((await other.request.get(origin + persisted)).status(), 404)

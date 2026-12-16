@@ -5,12 +5,35 @@
 !backend/
 !backend/*.py
 !backend/000_questionnaire.json
+!backend/175_daily_words.json
+**/data/processed/**
+**/PnJ_DataSets/**
 !frontend/
 !frontend/package*.json
 !frontend/index.html
 !frontend/vite.config.js
 !frontend/src/
 !frontend/src/**
+frontend/src/images/Avatar/**
+# 현재 승인한 정면과 전신만 전달한다. 준도 승인 후 두 이름을 여기에 추가한다.
+!frontend/src/images/Avatar/Yuri_1.png
+!frontend/src/images/Avatar/Yuri_chat_1.png
+!frontend/src/images/Avatar/Jun_1.png
+!frontend/src/images/Avatar/Jun_전신.webp
+!frontend/src/images/Avatar/Yuri_전신.png
+!frontend/src/images/Avatar/Min_1.png
+!frontend/src/images/Avatar/Min_전신1.png
+!frontend/src/images/Avatar/Mia_1.png
+!frontend/src/images/Avatar/Mia_전신1.png
+!frontend/src/images/Avatar/Yuri_1.webp
+!frontend/src/images/Avatar/Yuri_전신.webp
+!frontend/src/images/Avatar/Min_1.webp
+!frontend/src/images/Avatar/Min_전신1.webp
+!frontend/src/images/Avatar/Mia_1.webp
+!frontend/src/images/Avatar/Mia_전신1.webp
+frontend/src/images/장소_기본_이미지/**
+!frontend/src/images/장소_기본_이미지/PnJ_기본사진_*.png
+!frontend/src/images/장소_기본_이미지/PnJ_기본사진_*.webp
 # 허용한 소스 폴더 안에 들어가도 인증정보·회원 DB·원본과 검수 자료는 전달하지 않는다.
 **/.env
 **/.env-*

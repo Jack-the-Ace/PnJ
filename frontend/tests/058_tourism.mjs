@@ -1,9 +1,39 @@
 // 역할: 014의 격리 회원으로 장소·행사 조회와 개인화 추천 서버 응답을 실제 브라우저에 대조한다.
 // [수업 기반] 09 MCP 연동/01 github_mcp_client.py 81~98행의 응답 확인과 항목 순회.
 // 입력은 소량 확보한 정제 관광 자료와 실제 HTTP 응답이다. 모의 응답 없이 화면 캡처·검증 결과를 남긴다.
+import { placeKind } from '../src/218_place_kind.js'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+
+// 원천 주소와 브라우저가 실제 읽는 로컬 캐시의 주소를 구분하고 장소 ID·사진 출처·표시 권리를 함께 대조한다.
+const library = JSON.parse(await readFile(new URL('../src/180_place_photos.json',import.meta.url),'utf8')).photos
+async function verifyPhoto(card,original) {
+  const local = library[original.id]
+  const frame = card.locator('figure.place-view')
+  assert.equal(await frame.getAttribute('data-id'),original.id)
+  const src = local ? '/api/place-photos/'+local.file :
+    original.image_license && original.image_credit && original.image_url?.startsWith('https://tong.visitkorea.or.kr/') ? original.image_url : ''
+  await frame.scrollIntoViewIfNeeded()
+  await frame.locator('xpath=self::*[@data-stage!="loading"]').waitFor()
+  const photo = frame.locator('img')
+  await photo.evaluate(el=>el.decode())
+  assert.equal(await frame.locator('a.place-frame').getAttribute('href'), await card.locator('.place-search').getAttribute('href'))
+  if(src) {
+    assert.equal(await photo.count(),1)
+    assert.equal(await photo.getAttribute('src'),src)
+    const source = frame.locator('figcaption a')
+    assert.equal(await source.getAttribute('href'),local?.url || original.image_url)
+    const caption=await source.innerText()
+    assert.ok(caption.includes(local?.credit || original.image_credit) && caption.includes(local?.license || original.image_license))
+  } else {
+    assert.equal(await frame.getAttribute('data-kind'),'illustration')
+    assert.equal(await frame.locator('figcaption a').count(),0)
+    const type = placeKind(original)
+    if (type==='일반음식점') assert.ok(original.category==='일반음식점' || original.activities?.includes('식사'))
+    assert.equal(await photo.getAttribute('alt'),(type==='디폴트'?'PnJ':type)+' 대표 일러스트')
+  }
+}
 
 // 053이 두 카탈로그에 합치는 관악구·서울 일반·야간 보완본도 실제 ID·출처 비교에 포함한다.
 async function publicRows(project, catalogueFile) {
@@ -50,7 +80,7 @@ async function verifyPlaces(page, result, catalogue) {
       assert.equal(await source.getByRole('link', { name: /운영기관 안내/ }).getAttribute('href'), new URL(original.operator_url).href)
     }
     assert.equal(await source.locator('time').getAttribute('datetime'), place.retrieved_at)
-    assert.equal(await card.locator('img').count(), place.image_url?.startsWith('https://') && place.image_license ? 1 : 0)
+    await verifyPhoto(card,original)
     if (!place.hours) assert.match(await card.getByText('운영시간', { exact: true }).locator('..').innerText(), /확인 필요/)
     if (!place.cost_verified) assert.match(await card.getByText('이용요금', { exact: true }).locator('..').innerText(), /확인 필요/)
   }
@@ -161,12 +191,7 @@ async function verifyRecommendationCards(page, result, catalogue) {
     assert.equal(new URL(await card.getByRole('link', { name: /자료 출처/ }).getAttribute('href')).href,
       new URL(original.source_url).href)
     assert.equal(await card.locator('time').getAttribute('datetime'), original.retrieved_at)
-    const photo = card.locator('img')
-    assert.equal(await photo.count(), original.image_url && original.image_license ? 1 : 0)
-    if (await photo.count()) {
-      assert.equal(await photo.getAttribute('src'), original.image_url)
-      assert.ok(display.includes(original.image_credit) && display.includes(original.image_license))
-    }
+    await verifyPhoto(card,original)
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.ok(overflow <= 1, '추천 화면 가로 넘침 ' + overflow)

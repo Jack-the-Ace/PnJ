@@ -1,0 +1,286 @@
+/* [PnJ 적용] 012의 색과 간격을 이어받아 212 선택 카드와 대화 표식의 공간을 확보한다. */
+.friend-setting, .friend-preview, .friend-kicker, .friend-buttons {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px;
+}
+.friend-setting { margin-block: 22px; padding: clamp(16px, 3vw, 26px); }
+.friend-setting > .btn, .friend-preview button { margin-left: auto; }
+.friend-setting > div h2 { font-size: 1rem; font-weight: 600; color: var(--muted); }
+.friend-setting > div p { font-size: 1.18rem; font-weight: 750; line-height: 1.45; }
+.friend-mark {
+  background: #e6ecd9; color: #274d3b; position: relative; display: inline-grid;
+  inline-size: 3.25rem; aspect-ratio: 1; flex: none; border-radius: 50%; overflow: hidden;
+  place-items: center; font: 700 1rem/1 Georgia, 'Malgun Gothic', sans-serif;
+  letter-spacing: -.035em; border: 1px solid rgb(31 62 45 / 9%); vertical-align: middle;
+}
+.friend-mark[data-color="peach"] { color: #773721; background: #ffd6bf; }
+.friend-mark[data-color="sky"] { color: #214e66; background: #c7e6f6; }
+.friend-mark[data-color="lavender"] { color: #534174; background: #e4daf9; }
+.friend-mark[data-color="forest"] { color: #fcf9e7; background: #23503e; }
+.friend-welcome-photo { display: contents; }
+.friend-mark img[hidden] { display: none; }
+.friend-photo { position: absolute; inset: 0; overflow: hidden; background: inherit; }
+.friend-photo img { position: absolute; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.friend-setting > .friend-mark { width: 3.6rem; }
+.chat-panel:has(.friend-opener) { grid-template-columns: 7.6rem minmax(0,1fr); }
+.friend-opener {
+  display: grid; justify-items: center; gap: .36rem; width: 100%; min-width: 0; min-height: 44px;
+  color: var(--green); padding: 0; border: none; background: transparent; border-radius: 10px;
+}
+.friend-opener > span:last-child { font-size: .81rem; text-underline-offset: .22em; text-decoration: underline; }
+.friend-opener:hover b { text-decoration: underline; text-underline-offset: .22em; }
+.chat-avatar { min-width: 0; text-align: center; }
+body:has(.friend-dialog[open]) { overflow: hidden; }
+
+/* 074의 첫 인사에만 정면 원본을 펼친다. 버튼 안의 그림은 패널 왼쪽에 놓고
+   오른쪽 이름과 함께 한 번만 키보드로 방문한다. 선택창의 전신은 요청하지 않는다. */
+.travel-chat .chat-panel.chat-welcome {
+  position: relative; --portrait: 36%; min-height: clamp(330px, 33vw, 400px);
+  grid-template-columns: var(--portrait) minmax(0,1fr); grid-template-rows: auto auto auto;
+  align-content: center; column-gap: clamp(14px, 3vw, 44px); row-gap: 0;
+  padding: clamp(22px,3vw,42px) clamp(26px,4vw,60px) clamp(22px,3vw,42px) 0;
+}
+.chat-welcome > :is(.chat-avatar,.chat-messages,.chat-active) { grid-column: 2; }
+.chat-welcome .chat-avatar { justify-items: start; }
+.chat-welcome .friend-opener {
+  display: flex; align-items: center; flex-wrap: wrap; width: fit-content; max-width: 100%;
+  gap: 3px 14px; text-align: left;
+}
+.chat-welcome .friend-opener b { font-size: 1.15rem; }
+.chat-welcome .friend-opener > span:last-child { margin: 0; font-weight: 550; color: #456350; }
+.chat-welcome .friend-opener .friend-greeting {
+  position: absolute; inset: 0 auto 0 0; width: var(--portrait); height: 100%;
+  aspect-ratio: auto; border-radius: 23px 0 0 23px; border: none; overflow: hidden;
+  background: linear-gradient(90deg,#e0efea,transparent),linear-gradient(130deg,#f8f2da, var(--paper) 65%);
+  mask-image: linear-gradient(to right,black 91%, transparent);
+}
+.friend-greeting .friend-sky { height: 87%; top: auto; bottom: 0; opacity: .56; }
+.friend-greeting img {
+  position: absolute; width: 100%; height: 100%; left: 0; bottom: 0;
+  object-fit: contain; object-position: center bottom;
+  transform: translateY(var(--headroom));
+}
+.friend-greeting .friend-standin { top: 10%; height: 240%; color: #295b4b; }
+.travel-chat:is([data-activity="reply"],[data-activity="recommend"]) .friend-opener .friend-mark,
+.travel-chat[data-activity="refine"] .chat-refine .friend-mark {
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px #789a72;
+}
+.friend-monogram { position: relative; font: italic 700 clamp(2rem,5vw,4rem)/1 Georgia,serif; color: var(--green); }
+.chat-welcome .guide-bubble {
+  padding: 0; border-radius: 0; background: transparent;
+  font-weight: 650; line-height: 1.48; letter-spacing: -.04em;
+  font-size: clamp(1.32rem,2.1vw,1.85rem); max-width: 15em; text-wrap: balance;
+}
+.chat-welcome .chat-compose { margin-top: 22px; padding: 0; border: none; }
+.chat-panel:not(.chat-welcome) .friend-opener .friend-mark { animation: meet-friend .22s ease-out; }
+@keyframes meet-friend { from { opacity: .65; transform: translateY(3px); } }
+/* 실제 대기 문구는 계속 읽을 수 있도록 두고 움직임만 한 번으로 제한한다. */
+.travel-chat .chat-hourglass { animation-iteration-count: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel:not(.chat-welcome) .friend-opener .friend-mark { animation: none; }
+}
+@media (max-width: 760px) {
+  .travel-chat .chat-panel.chat-welcome {
+    --portrait: clamp(100px,33vw,162px);
+    padding: 13px 16px 18px; column-gap: 10px; min-height: 0;
+    grid-template-columns: calc(var(--portrait) - 16px) minmax(0,1fr);
+    grid-template-rows: auto minmax(calc(var(--portrait) - 45px),auto) auto;
+  }
+  .chat-welcome .friend-opener { gap: 3px 10px; padding-bottom: 5px; }
+  .chat-welcome .friend-opener .friend-greeting {
+    height: calc(var(--portrait) + 10px); border-radius: 23px 0 0;
+    mask-image: linear-gradient(black 88%, transparent);
+    background: linear-gradient(135deg,#def0e8,transparent 69%);
+  }
+  .friend-greeting .friend-sky { mask-image: linear-gradient(to right,black 40%,transparent); }
+  .chat-welcome .friend-opener b { font-size: 1rem; }
+  .chat-welcome .guide-bubble { font-size: clamp(1rem,4.5vw,1.2rem); line-height: 1.48; }
+  .chat-welcome > .chat-active { grid-column: 1 / -1; }
+  .chat-welcome .chat-compose { margin-top: 14px; }
+}
+@media (max-height: 580px) {
+  .travel-chat.main-pad { padding-block: 12px; }
+  .chat-welcome .chat-compose textarea { height: 5rem; min-height: 4rem; }
+}
+.friend-dialog {
+  box-sizing: border-box; margin: auto; border: 1px solid #daddce; border-radius: 26px;
+  background: var(--paper); color: var(--ink); width: min(76rem, calc(100% - 2rem));
+  max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); padding: 1.25rem 1.65rem; overflow: auto;
+  overscroll-behavior: contain; text-align: left; font-size: 1rem; box-shadow: 0 22px 80px #0f261d38;
+  overflow-wrap: anywhere; word-break: keep-all;
+}
+.friend-dialog[open] { display: flex; flex-direction: column; height: min(866px, calc(100dvh - 2rem)); }
+.friend-dialog > * { flex-shrink: 0; }
+.friend-dialog::backdrop { background: rgb(16 39 28 / 52%); }
+.friend-kicker { color: var(--green); gap: 7px; font-size: .95rem; font-weight: 700; }
+.friend-close {
+  position: absolute; top: 1.25rem; right: 1.25rem; background: transparent; width: 44px; height: 44px;
+  border-radius: 50%; border: 1px solid var(--line); font: 300 26px/1 system-ui;
+}
+.friend-close:hover { background: #eef1e7; }
+.friend-dialog h2 { color: var(--ink); font-size: clamp(1.46rem, 2.7vw, 1.88rem); margin: .2rem 2rem .14rem 0; text-wrap: balance; }
+.friend-dialog p { color: var(--muted); line-height: 1.55; }
+.friend-dialog p.error { color: #923621; margin: .85rem 0; }
+.friend-dialog .friend-layout {
+  display: grid; grid-template-columns: minmax(12rem,18%) minmax(0,1fr); margin-top: .7rem; gap: 1.3rem;
+  flex: 1 0 21rem;
+}
+.friend-grid {
+  min-inline-size: 0; padding: 0; margin: 0; border: 0; display: grid; grid-auto-rows: 1fr; gap: .7rem;
+}
+.friend-choice {
+  position: relative; display: flex; align-items: center; gap: .9rem; padding: .65rem .85rem;
+  cursor: pointer; background: #fbfaf2; border: 1px solid #d5d9ca; border-radius: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+.friend-choice:hover { border-color: #74977d; }
+.friend-choice:has(input:checked) { background: #eaf2df; border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.friend-choice:has(input:focus-visible), .friend-dialog button:focus-visible { outline: 3px solid #985911; outline-offset: 2px; }
+.friend-choice input { position: absolute; width: 100%; height: 100%; margin: 0; inset: 0; opacity: 0; cursor: inherit; z-index: 1; }
+.friend-check { margin-left: auto; display: grid; place-items: center; border-radius: 50%; }
+.friend-choice input:checked ~ .friend-check { background: var(--green); color: white; padding: 3px; }
+.friend-choice strong { font-size: 1.1rem; line-height: 1.4; }
+.friend-choice small { display: block; color: var(--muted); font-size: .84rem; font-weight: 450; }
+.friend-dialog .friend-hint { font-size: .84rem; margin-top: .4rem; text-wrap: balance; }
+.friend-choice .friend-mark { width: clamp(3rem,4.9vw,4.2rem); }
+
+/* 원본 이미지마다 다른 투명 여백은 212가 환산한다. 네 명 모두 같은 배경에서만 잘린다. */
+.friend-scene {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 19px;
+  background: linear-gradient(167deg,#d9ebe6 0%,#f8f2dc 37%,#fbe2c1 66%,#dae5c4);
+  min-height: 0; width: 100%; align-self: stretch; overflow: clip;
+}
+.friend-scene::before {
+  content: ""; position: absolute; width: 13%; aspect-ratio: 1; top: 6%; left: 69%;
+  border-radius: 50%; background: #ffe2a5bb;
+}
+.friend-sky { width: 100%; height: 100%; position: absolute; inset: 0; opacity: .82; }
+.scene-label {
+  position: absolute; top: 1rem; left: 1rem; background: #fffef5ed; border-radius: 999px;
+  padding: .42rem .86rem; color: var(--green); font-size: .85rem; font-weight: 700; z-index: 6;
+}
+/* 버튼은 서로 겹치지 않는 자리 폭으로 한정한다. 이미지의 투명한 모서리는
+   옆 친구를 가리지 않고, 이름표와 몸통 모두 마우스와 터치로 고를 수 있다. */
+.scene-label span { font-weight: 500; }
+.scene-label b { margin-inline: .18rem; }
+.friend-figure {
+  --spot: 12%; --size: 58%; --foot: 83%; --ease: 400ms cubic-bezier(.28,.65,.28,1);
+  position: absolute; left: var(--spot); top: calc(var(--foot) - var(--size) * var(--back-scale)); width: 19%; height: calc(var(--size) * var(--back-scale));
+  appearance: none; border: 0; padding: 0; background: none; transform: translateX(-50%); overflow: visible;
+  transition: left var(--ease), top var(--ease), height var(--ease), width var(--ease);
+  z-index: 2; touch-action: manipulation;
+}
+.friend-figure[data-seat="0"] {
+  --spot: 41%; top: 6.5%; height: var(--front-size); width: 34%; z-index: 5;
+}
+.friend-figure[data-seat="2"] { --spot: 69%; --size: 61%; --foot: 86%; z-index: 3; }
+.friend-figure[data-seat="3"] { --spot: 89.5%; --size: 54%; --foot: 80%; }
+.friend-figure[data-seat="4"] { --spot: 23%; --size: 40%; --foot: 65%; width: 11%; z-index: 1; }
+.friend-figure:disabled { opacity: 1; }
+.friend-figure::before {
+  content: ""; position: absolute; bottom: -2.5%; left: 8%; width: 84%; height: 5%;
+  background: radial-gradient(ellipse,#253e3963,transparent 69%); pointer-events: none;
+}
+.friend-body, .friend-standin {
+  position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none;
+  transform: translateX(-50%); pointer-events: none; user-select: none;
+}
+.friend-figure[data-color="peach"] { color: #d57e62; }
+.friend-figure[data-color="sky"] { color: #4787ac; }
+.friend-figure[data-color="lavender"] { color: #927bb7; }
+.friend-figure[data-color="forest"] { color: #295b4b; }
+.friend-figure:not([data-seat="0"]) :is(.friend-body,.friend-standin) { filter: saturate(.8); }
+.figure-name {
+  position: absolute; top: calc(100% + .45rem); left: 50%; transform: translateX(-50%); box-shadow: 0 3px 9px #152e261a;
+  font-size: 1rem; padding: .29rem 1.13rem; color: var(--ink); font-weight: 700; line-height: 1.42;
+  background: var(--paper); border-radius: 3rem; white-space: nowrap;
+}
+.friend-figure:is(:hover,:focus-visible) .figure-name { background: var(--green); color: white; }
+.friend-dialog .friend-figure:focus-visible { outline: none; }
+.friend-figure:focus-visible .figure-name, .friend-scene:has([data-seat="0"]:focus-visible) .scene-label {
+  outline: 3px solid #985911; outline-offset: 2px;
+}
+/* 앞쪽 친구의 이름은 왼쪽 위 미리보기에서 읽는다. 하단의 옷과 손을 가리지 않는다. */
+.friend-figure[data-seat="0"] .figure-name { display: none; }
+.friend-scene[data-preview="default"] .friend-figure { visibility: hidden; }
+.scene-default {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  gap: 10px; color: var(--ink); font-weight: 700; background: #fffef7a8;
+}
+.scene-default .friend-mark { width: 7rem; font-size: 2rem; }
+
+.friend-footer {
+  display: flex; flex-wrap: wrap; gap: .9rem; justify-content: space-between;
+  border-top: 1px solid var(--line); padding-top: .62rem; margin-top: .55rem;
+}
+.friend-preview { column-gap: 1.15rem; flex-grow: 1; }
+.friend-preview div { display: flex; flex-wrap: wrap; gap: .45rem; align-items: baseline; }
+.friend-preview div span { color: var(--muted); font-size: .9rem; }
+.friend-preview button { min-height: 44px; margin: 0; font-size: .92rem; color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+.friend-buttons { gap: 10px; justify-content: end; }
+.friend-buttons .btn { padding-inline: 1.35rem; }
+.friend-buttons .btn:disabled, .friend-preview button:disabled { cursor: default; }
+
+/* 전신 네 장이 모두 있어 안내 한 줄이 사라져도 무대 높이를 제한한다. */
+@media(min-width: 921px) {
+  .friend-dialog .friend-layout { max-height: 650px; }
+}
+@media(max-width: 920px) {
+  .friend-dialog[open] { height: fit-content; }
+  .friend-dialog .friend-layout { grid-template-columns: 1fr; gap: .9rem; margin-top: 1rem; flex: none; }
+  .friend-choice .friend-mark { width: 3.1rem; }
+  .friend-scene { grid-row: 1; min-height: 0; height: clamp(18rem,45dvh,32rem); max-height: 82vw; }
+  .friend-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .48rem; }
+  .friend-choice { flex-direction: column; align-items: center; justify-content: center; padding: .6rem .1rem; gap: .3rem; }
+  .friend-choice strong { font-size: .95rem; }
+  .friend-choice small { display: none; }
+  .friend-check { position: absolute; top: .25rem; right: .25rem; }
+  .friend-choice input:checked ~ .friend-check { padding: 2px; }
+  .friend-preview { justify-content: space-between; }
+  .friend-buttons { margin-left: auto; }
+}
+@media(max-width: 650px) {
+  .chat-panel:has(.friend-opener) { grid-template-columns: minmax(0, 1fr); }
+  .chat-avatar { flex-wrap: wrap; }
+  .friend-opener { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; text-align: left; }
+  /* 작은 화면에서도 입 모양이 보이도록 PC와 같은 원형 크기를 유지한다. */
+  .friend-opener .friend-mark { width: 3.25rem; font-size: .88rem; }
+  .friend-opener > span:last-child { margin-left: auto; }
+  .friend-setting { gap: .72rem; }
+  .friend-setting > .btn { width: 100%; }
+  .friend-dialog { padding: .88rem .7rem; border-radius: 19px; max-width: calc(100% - 1rem); width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  .friend-dialog h2 { margin: .54rem 0 .28rem; font-size: 1.36rem; }
+  .friend-dialog #friend-hint { font-size: .88rem; text-wrap: balance; }
+  .friend-close { top: .45rem; right: .45rem; border: 0; }
+  .friend-dialog .friend-layout { gap: .68rem; margin-top: .68rem; }
+  .friend-scene { height: clamp(15rem,42dvh,24rem); max-height: calc(86vw - 2rem); border-radius: 15px; }
+  .friend-scene::before { width: 17%; }
+  .friend-figure { --spot: 10.5%; --foot: 80%; --size: 50%; width: 19%; }
+  .friend-figure[data-seat="0"] { --spot: 40%; width: 38%; }
+  .friend-figure[data-seat="2"] { --spot: 69%; --foot: 84%; --size: 54%; }
+  .friend-figure[data-seat="3"] { --spot: 89.7%; --foot: 77%; --size: 47%; }
+  .scene-label { display: grid; justify-items: center; line-height: 1.4; border-radius: .7rem;
+    font-size: .69rem; left: .48rem; top: .48rem; padding: .27rem .52rem; }
+  .scene-label b { font-size: .91rem; }
+  .figure-name { font-size: .77rem; padding: .22rem .56rem; top: calc(100% + .24rem); }
+  .friend-grid { gap: .38rem; }
+  .friend-choice .friend-mark { width: min(2.85rem,86%); font-size: .83rem; }
+  .friend-choice { border-radius: .78rem; }
+  .friend-check svg { width: .75rem; height: .75rem; }
+  .friend-dialog .friend-hint { text-align: center; font-size: .82rem; margin-top: .5rem; }
+  .friend-footer { gap: .55rem; padding-top: .45rem; margin-top: .65rem; }
+  .friend-preview { gap: .4rem; }
+  .friend-preview div { display: grid; gap: .1rem; }
+  .friend-preview div span { font-size: .8rem; }
+  .friend-preview button { font-size: .84rem; margin-left: auto; }
+  .friend-buttons { width: 100%; }
+  .friend-buttons .btn { padding-inline: .55rem; flex: 1; min-width: 0; }
+  .friend-buttons .primary { flex: 2; }
+}
+@media (max-width: 355px) {
+  .friend-dialog .friend-buttons .btn { gap: .32rem; font-size: .88rem; padding-inline: .28rem; }
+  .friend-buttons .primary { flex: 2.4; }
+  .friend-dialog .friend-hint { font-size: .77rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friend-figure { transition: none; }
+}

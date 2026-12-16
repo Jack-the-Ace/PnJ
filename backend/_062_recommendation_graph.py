@@ -46,6 +46,7 @@ class RecommendationState(TypedDict, total=False):
     experience_intent: dict
     core_activities: list[str]
     expanded: bool
+    strict: bool
 
 
 # 015의 감정 계약은 그대로 두고, 관광 원천이 뒷받침하는 활동 어휘만 보충한다.
@@ -175,6 +176,13 @@ def prepare_request(state):
             elif replacement and any(re.search(pattern, before, re.I) for pattern in ACTIVITY_HINTS.values()):
                 mind = analyze(replacement, mind).state
     earlier_turn = state.get("earlier_turn", {})
+    # 073에서 함께 방문하기로 해석한 희망은 067이 두 장소에 나눠 확인한다.
+    # 015를 다시 통과하며 '전시를 보고, …' 같은 앞 절이 사라져도 같은 조건으로 채점한다.
+    # 철회·회피·필수로 분류된 대상은 새 희망으로 되살리거나 중복 가산하지 않는다.
+    linked = [v for v in earlier_turn.get("linked_activities", []) if v in rules.ACTIVITIES
+              and v not in mind.required + mind.avoided + avoided + mind.preferences]
+    if linked:
+        mind = mind.model_copy(update={"desired": list(dict.fromkeys([*linked, *mind.desired]))})
     # 신나는 곳을 '지금 기쁘다'는 기분으로 덮어쓰지 않는다. 추론한 선호는 점수의 기존 선호 칸만 쓴다.
     if earlier_turn.get("active_preference") and "체험" not in mind.avoided + avoided:
         soft.append("체험")
@@ -325,11 +333,29 @@ async def rank_results(state):
     mind = state["mind"]
     if state["soft_conditions"]:
         mind = mind.model_copy(update={"preferences": list(dict.fromkeys([*mind.preferences, *state["soft_conditions"]]))})
+    # 단일 장소 API에서도 필수·회피가 미확인인 곳을 순위에 넣지 않는다.
+    # 061의 판정 결과를 재사용하고, 선호나 요금 정보만 비어 있는 곳은 남긴다.
+    # 먼저 3개로 자르면 4위 아래에서 조건이 확인된 후보를 놓칠 수 있다.
+    limit = state.get("candidate_limit", 3)
+    strict = state.get("strict") and not state.get("expanded")
     result = ranking.rank_candidates(places, mind, state["filters"], state["profile"], similarities,
                                      mode=state["mode"], context_emotions=state["extras"],
                                      core_activities=state.get("core_activities", []),
-                                     independent_semantic=state["independent"], candidate_limit=state.get("candidate_limit", 3),
+                                     independent_semantic=state["independent"], candidate_limit=len(places) if strict else limit,
                                      expanded=state.get("expanded", False))
+    if strict and result["recommendations"]:
+        rows = result["recommendations"]
+        valid = [item for item in rows if all("unknown" not in item["trace"]["rules"][k].values()
+                                               for k in ("required", "avoided"))]
+        if len(rows) > len(valid):
+            result["excluded_counts"]["필수·회피 조건 충족 미확인"] = len(rows) - len(valid)
+        result["eligible_count"] = len(valid)
+        result["recommendations"] = ranking.select_by_fit(valid, limit)
+        count = len(result["recommendations"])
+        if count:
+            result["message"] = f"조회한 자료에서 현재 희망과 조건에 맞는 후보 {count}곳을 찾았어요."
+        else:
+            result["message"] = "필수·회피 조건을 확인할 근거가 부족해요. 조건은 유지한 채 다른 활동도 찾아볼까요?"
     if not places and state["scope"] == "full" and state["public_filter"].district and not state.get("named_places"):
         kind_label = {"event": "행사", "place": "장소", None: "관광 후보"}[state["public_filter"].kind]
         result["message"] = f"현재 자료에 {state['public_filter'].district}의 {kind_label}가 아직 없어요."
@@ -368,13 +394,14 @@ GRAPH = builder.compile()
 
 
 async def recommendation_state(request, profile, mode="combined", named_places=None, *, candidate_limit=3,
-                               earlier_turn=None, expanded=False):
+                               earlier_turn=None, expanded=False, strict=False):
     """062 결과와 검사 조건을 같은 실행에서 얻어 9차 주변 장소에 동일한 제약을 적용한다."""
     if candidate_limit < 1 or (not expanded and candidate_limit > 9):
         raise ValueError("핵심 후보 수의 범위를 확인해 주세요.")
     with tracing_context(enabled=False):
         state = await GRAPH.ainvoke({"request": request, "profile": profile, "mode": mode, "named_places": named_places or {},
-                                     "candidate_limit": candidate_limit, "earlier_turn": earlier_turn or {}, "expanded": expanded},
+                                     "candidate_limit": candidate_limit, "earlier_turn": earlier_turn or {},
+                                     "expanded": expanded, "strict": strict},
                                     config={"recursion_limit": 16})
     result = state["ranked"]
     if state["failure"] and state.get("earlier", {}).get("recommendations"):
@@ -382,9 +409,9 @@ async def recommendation_state(request, profile, mode="combined", named_places=N
     return {**state, "ranked": result}
 
 
-async def run_recommendations(request, profile, mode="combined"):
+async def run_recommendations(request, profile, mode="combined", *, strict=False):
     """인증된 회원의 최신 점수만 받아 실행한다. 비교 모드는 연구 코드에서만 변경한다."""
-    state = await recommendation_state(request, profile, mode)
+    state = await recommendation_state(request, profile, mode, strict=strict)
     result = state["ranked"]
     return {**result, "status": "ok" if result["recommendations"] else ("unavailable" if state["failure"] else "empty"),
             "experience_intent": state["experience_intent"], "core_activities": state["core_activities"],

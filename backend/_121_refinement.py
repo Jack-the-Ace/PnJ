@@ -79,6 +79,10 @@ def distribute(parts, latest, length):
             continue
         matches = [day for day, now in targeted.items() if wishes & now or
                    (wishes & NIGHT_ACTIVITIES and now & NIGHT_ACTIVITIES)]
+        # "둘째 날에만 외출"처럼 외출일을 하나 지정하면 날짜 없던 활동을 그날로 옮긴다.
+        only = [day for day in targeted if re.search(r"^만\s*(?:외출|나갈|나가)", latest[day])]
+        if len(only) == 1 and not matches:
+            matches = only
         free = [day for day in range(1, length+1) if day not in targeted and day not in parts]
         if not matches and not free:
             raise Clarification("앞서 원하신 활동은 어느 날에 넣을까요? 날짜와 함께 유지할 활동을 알려 주세요.")

@@ -3,5 +3,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './007_App.jsx'
 import './012_styles.css'
+import './184_trip.css'
 
 createRoot(document.getElementById('root')).render(<App />)

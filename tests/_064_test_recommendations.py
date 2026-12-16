@@ -44,6 +44,31 @@ def install_transport(monkeypatch, rows, reply=None):
     return calls
 
 
+def test_no_profile_vs_neutral_profile_and_no_activity_evidence():
+    rows = [place("exhibition", ["전시"]), place("walk", ["산책"])]
+    filters = catalog.SearchFilter()
+    mind = MindState(emotions=["슬픔"])
+    unscored = ranking.rank_candidates(rows, mind, filters, None, expanded=True)
+    assert all(c["score"] is None for c in unscored["recommendations"])
+    neutral = ranking.rank_candidates(rows, mind, filters, dict.fromkeys(ranking.TRAITS, 50), expanded=True)
+    for c in neutral["recommendations"]:
+        components = c["trace"]["components"]
+        assert c["score"] == .5
+        assert components["profile"]["effective_weight"] == 1
+        assert all(components[key]["value"] is None for key in ["activity", "mood", "semantic"])
+        assert c["trace"]["positive_coverage"] == {"matched": [], "requested": []}
+
+
+def test_same_name_and_address_spacing_does_not_duplicate_facilities():
+    rows = [place(key, ["전시"], name_ko=name, address=address)
+            for key, name, address in [("A", "시험 전시관", "서울 종로구 1"),
+                                       ("B", "시험전시관", "서울 종로구  1"),
+                                       ("C", "두번째 전시관", "서울 종로구 1")]]
+    result = ranking.rank_candidates(rows, MindState(desired=["전시"]), catalog.SearchFilter(), None)
+    assert [c["place"]["id"] for c in result["recommendations"]] == ["A", "C"]
+    assert result["excluded_counts"]["같은 장소"] == 1
+
+
 def test_expanded_pool_preserves_constraints_and_compares_one_activity_scale(monkeypatch):
     """금주 춤 희망에서 직접 참여·청음 대안·무관한 장소의 구분과 사용한 가중치를 검증한다."""
     rows = [place("lesson", ["춤", "음주 없는 활동"]), place("listen", ["음악 감상", "음주 없는 활동"]),
@@ -119,6 +144,7 @@ def test_authenticated_members_use_own_latest_profile_and_search_is_read_only(tm
         assert first.post("/api/recommendations", json={"text": "춤추고 싶어"}).status_code == 401
         for i, (client, target) in enumerate(((first, 1), (second, 5))):
             credentials = {"email": f"rec{i}@example.com", "nickname": "검사용",
+                           "gender": "other", "age": 30, "country": "KR", "region": "서울",
                            "password": "phase8testpass", "password_confirm": "phase8testpass"}
             registered = client.post("/api/register", json=credentials)
             assert registered.status_code == 201

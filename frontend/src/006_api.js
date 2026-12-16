@@ -2,20 +2,25 @@
 // 수업 외 추가: 브라우저 fetch, HttpOnly 세션 쿠키, HTTP 상태별 처리.
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, fields = []) {
     super(message)
     this.status = status
+    this.fields = fields
   }
 }
 
 // 쿠키는 브라우저가 보낸다. 페이지가 직접 비밀번호나 인증 토큰을 저장할 필요가 없다.
-export async function api(path, method = 'GET', body, signal) {
+export async function api(path, method = 'GET', body, signal, account) {
   let response
   try {
     response = await fetch('/api' + path, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      // 회원별 설정 요청에서 탭의 예상 소유자를 덧붙인다. 인증은 기존 세션 쿠키로만 한다.
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(account === undefined ? {} : { 'X-PnJ-Account': String(account) }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
       signal,
@@ -28,11 +33,11 @@ export async function api(path, method = 'GET', body, signal) {
   if (response.status === 204) return null
   const result = await response.json().catch(() => null)
   if (!response.ok) {
-    if (response.status === 401 && !['/login', '/me'].includes(path)) {
-      window.dispatchEvent(new Event('pnj-session-ended'))
+    if (response.status === 401 && !signal?.aborted && !['/login', '/me'].includes(path)) {
+      window.dispatchEvent(new window.CustomEvent('pnj-session-ended', { detail:account }))
     }
     const detail = typeof result?.detail === 'string' ? result.detail : '입력 내용과 서버 연결을 확인해 주세요.'
-    throw new ApiError(response.status, detail)
+    throw new ApiError(response.status, detail, result?.fields)
   }
   return result
 }

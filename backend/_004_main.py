@@ -8,7 +8,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+import re
 from fastapi.staticfiles import StaticFiles
 
 from . import _002_accounts as accounts
@@ -51,7 +52,8 @@ async def browser_boundary(request: Request, call_next):
                     headers={"Cache-Control": "no-store"},
                 )
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        if request.scope.get("endpoint") is not public_photo or response.status_code != 200:
+            response.headers["Cache-Control"] = "no-store"
         return response
     return await call_next(request)
 
@@ -67,7 +69,14 @@ async def invalid_request(request: Request, exc: RequestValidationError):
                  "password_confirm": "비밀번호 확인", "answers": "문항 응답(1~5의 정수)"}
         field = next((names[key] for key in error["loc"] if key in names), "입력값")
         message = f"{field} 형식을 확인해 주세요."
-    return JSONResponse({"detail": message}, status_code=422)
+    result = {"detail": message}
+    if request.url.path in ("/api/register", "/api/me/profile", "/api/login"):
+        # 오류를 해당 칸에 표시할 수 있도록 필드 이름만 보낸다. 오류 객체의 input에는 비밀번호도 있다.
+        result["fields"] = list(dict.fromkeys(
+            item["loc"][1] for item in exc.errors()
+            if len(item["loc"]) > 1 and item["loc"][1] in accounts.Registration.model_fields
+        ))
+    return JSONResponse(result, status_code=422)
 
 
 @app.post("/api/register", status_code=201)
@@ -106,6 +115,31 @@ def me(request: Request):
         return assessments.member_state(db, accounts.current_user(db, request)["id"])
 
 
+@app.get("/api/me/profile")
+def member_profile(request: Request):
+    with database() as db:
+        return accounts.profile(db, request)
+
+
+@app.patch("/api/me/profile")
+def update_profile(data: accounts.ProfilePatch, request: Request):
+    with database(write=True) as db:
+        return accounts.profile(db, request, data)
+
+
+# 여행 친구를 바꿀 때 프로필 전체나 여행 요청을 다시 보내지 않는다.
+@app.get("/api/me/avatar")
+def member_avatar(request: Request):
+    with database() as db:
+        return accounts.avatar(db, request)
+
+
+@app.patch("/api/me/avatar")
+def update_avatar(data: accounts.AvatarPatch, request: Request):
+    with database(write=True) as db:
+        return accounts.avatar(db, request, data)
+
+
 @app.get("/api/questionnaire")
 def questionnaire():
     return assessments.QUESTIONNAIRE
@@ -140,7 +174,7 @@ async def recommendations(data: TourismRequest, request: Request):
     with database() as db:
         owner = accounts.current_user(db, request)["id"]
         latest = assessments.as_result(db.execute(assessments.HISTORY_SQL + " LIMIT 1", (owner,)).fetchone())
-    return await run_recommendations(data, latest["scores"] if latest else None)
+    return await run_recommendations(data, latest["scores"] if latest else None, strict=True)
 
 
 @app.get("/api/courses/places")
@@ -164,8 +198,9 @@ async def propose_courses(data: courses.CourseRequest, request: Request):
 def chat_mood(data: chat.MoodTurn, request: Request):
     """기분 입력은 서버에서 해석하고 그 요청에서 마친다. 대화 원문을 DB에 넣지 않는다."""
     with database() as db:
-        accounts.current_user(db, request)
-    return chat.mood_turn(data.text)
+        owner = accounts.current_user(db, request)["id"]
+        style = accounts.tone(db, owner)
+    return chat.mood_turn(data.text, tone=style)
 
 
 @app.post("/api/travel/recommend")
@@ -178,7 +213,9 @@ async def member_proposal(data, request, build):
     with database() as db:
         owner = accounts.current_user(db, request)["id"]
         latest = assessments.as_result(db.execute(assessments.HISTORY_SQL + " LIMIT 1", (owner,)).fetchone())
-    result = await build(data, latest["scores"] if latest else None)
+        # 말투는 추천 점수·서버 도구의 입력에서 분리한다. 매 요청 본인의 최신 선택만 읽는다.
+        options = {"tone":accounts.tone(db,owner)} if build is chat.recommend else {}
+    result = await build(data, latest["scores"] if latest else None, **options)
     sections = [name for name in ("options", "related", "discovery") if result.get(name)]
     if sections:
         with database(write=True) as db:
@@ -258,6 +295,19 @@ def result(assessment_id: int, request: Request):
         if not row["completed_at"]:
             raise HTTPException(404, "완료한 결과가 없습니다.")
         return assessments.as_result(row)
+
+
+# [추가 개념] 공개 사진 원본만 별도 제공한다. 입력은 파일 내용의 SHA-256과 확장자다.
+# 개인 경로나 URL을 받지 않으며 회원별 API와 달리 같은 사진만 브라우저가 재사용할 수 있다.
+@app.get("/api/place-photos/{filename}")
+def public_photo(filename: str):
+    if not re.fullmatch(r"[0-9a-f]{64}\.(?:jpg|png)", filename):
+        raise HTTPException(404, "등록되지 않은 사진이에요.")
+    root = PROJECT / "data" / "cache" / "phase11-plus"
+    image = root / filename
+    if not image.is_file() or image.is_symlink() or image.resolve().parent != root.resolve():
+        raise HTTPException(404, "사진을 찾지 못했어요.")
+    return FileResponse(image, headers={"Cache-Control":"public, max-age=86400", "X-Content-Type-Options":"nosniff"})
 
 
 # Vite 개발 중에는 프록시를 쓴다. 빌드가 있으면 같은 서버가 / 와 /assets 를 제공한다.

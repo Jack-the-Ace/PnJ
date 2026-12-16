@@ -10,7 +10,14 @@ from ._117_daily_context import describe
 MOODS = {
     "기쁨": ("기쁨", "joy", *FEELINGS["기쁨"]),
     "짜증": ("짜증", "frustration", *FEELINGS["짜증"]),
-    "슬픔": ("슬픔", "sadness", *FEELINGS["슬픔"]),
+    # [변경 이유] 슬픔과 격한 기분이 진정되는 상황은 다르다. 097의 영어 응답은 그대로 둔다.
+    "슬픔": ("슬픔", "sadness", "슬픈 마음이 드시는군요.", FEELINGS["슬픔"][1]),
+    "우울함": ("우울한 마음", "feeling down", "기분이 우울하시군요.", FEELINGS["슬픔"][1]),
+    "울적함": ("울적한 마음", "low spirits", "기분이 울적하시군요.", FEELINGS["슬픔"][1]),
+    "괜찮음": ("괜찮은 기분", "feeling okay", "기분은 괜찮으시군요.", "You're feeling okay."),
+    "기분 처짐": ("가라앉은 기분", "low spirits", "기분이 좀 처지셨군요.", FEELINGS["슬픔"][1]),
+    "가라앉음": ("가라앉은 마음", "a shift in mood", "마음이 가라앉았다고 하셨네요.", "You mentioned a change in mood."),
+    "진정": ("차분함", "calm", "이제는 마음이 한결 차분해지셨군요.", "You feel calmer now."),
     "불안": ("걱정", "worry", *FEELINGS["불안"]),
     "설렘": ("설렘", "excitement", *FEELINGS["설렘"]),
     "외로움": ("외로움", "loneliness", *FEELINGS["외로움"]),
@@ -36,6 +43,7 @@ GOALS = {
     "집에 있기": ("집에 머물고 싶은", "staying home"),
     "외출": ("밖에 나가고 싶은", "going out"),
     "음주": ("술을 마시고 싶은", "having a drink"),
+    "혼술": ("혼자 한잔하고 싶은", "having a drink on your own"),
     "클럽": ("클럽에 가고 싶은", "going clubbing"),
     "공연 관람": ("공연을 보고 싶은", "seeing the show"),
     "신나게 놀기": ("신나게 놀고 싶은", "having a good time"),
@@ -55,6 +63,10 @@ TERMS = {
     "도보 이동": ("오래 걷는 길", "long walks"), "수면": ("잠을 자는 것", "sleeping"),
 }
 EVENTS = {
+    "감기": ("감기에 걸리셨군요.", "You mentioned catching a cold."),
+    "할 일": ("해야 할 일이 있으시군요.", "You've got things to get done."),
+    "활동 미희망": ("지금은 아무것도 하고 싶지 않으시군요. 일정을 꼭 채우지 않아도 괜찮아요.",
+                 "You don't feel like doing anything right now. It's okay to leave some time open."),
     "마무리": ("일을 마치셨군요.", "You've finished what you were working on."),
     "일상 반복": ("비슷한 하루가 반복되고 있군요.", "It's been the same routine lately."),
     "혼자 지냄": ("혼자 지내고 계시는군요.", "You've been spending time on your own."),
@@ -90,7 +102,7 @@ def feeling(data, en):
     if moods:
         if moods == ["피로"] and data["wishes"] and not (data["avoided"] or data["required"]):
             ko, english = GOALS[data["wishes"][0]]
-            return (f"피곤한 중에도 {ko} 마음이 있으시군요.",
+            return (f"피곤해도 {ko} 마음이 드시는군요.",
                     f"Even with that tiredness, {english} still appeals to you.")[en]
         if moods == ["불안"] and "상대 반응" in events:
             return EVENTS["상대 반응"][en]
@@ -229,6 +241,24 @@ def respond(data):
                 f"Would something without {item} suit you better?")[en]
 
     reaction = feeling(data, en)
+    # [PnJ 적용] 감기는 직접 들은 상황으로만 언급하고 휴식 희망이나 인과관계를 만들지 않는다.
+    # 여행 조건이 있으면 기존 request의 필수·회피 표현을 보존한다. 표시 문장은 추천 입력에 돌려보내지 않는다.
+    simple_wish = len(data["wishes"]) == 1 and not any(data[k] for k in (
+        "required", "avoided", "preferences", "changes", "conditional", "unknown", "past_wishes"))
+    if not en and simple_wish:
+        goal = GOALS[data["wishes"][0]][0].removesuffix(" 싶은")
+        if "감기" in events and not reaction and not data.get("task"):
+            return f"감기에 걸리셨지만 {goal} 싶으시군요."
+        if moods == ["괜찮음"] and not events:
+            return f"기분은 괜찮고, 그냥 {goal} 싶으시군요."
+        if moods in (["울적함"], ["우울함"]) and not events:
+            return f"{reaction.removesuffix('군요.')}네요. {goal} 싶으시군요."
+    if not en and "감기" in events:
+        task = data.get("task")
+        lead = f"{particle(task,'을를')} 해야 하는데 감기까지 걸리셨네요." if task else EVENTS["감기"][0]
+        return " ".join(piece for piece in [lead, reaction, activity] if piece)
+    if not en and "활동 미희망" in events and not activity:
+        return (reaction + " " + EVENTS["활동 미희망"][0]).strip()
     if moods == ["피로"] and data["wishes"] and not (data["avoided"] or data["required"]):
         activity = ("편한 속도로 즐길 방법을 함께 살펴봐요.", "We can look for a way to enjoy it at your pace.")[en]
     if reaction and activity:
@@ -285,5 +315,5 @@ def companion_reply(text, *, style=None, previous=None):
     elif data["wishes"]:
         tag = "activity"
     elif moods:
-        tag = "bright" if moods[0] in {"설렘","기쁨","홀가분함","뿌듯함","평온","안심"} else "uneasy"
+        tag = "bright" if moods[0] in {"설렘","기쁨","홀가분함","뿌듯함","평온","안심","진정"} else "uneasy"
     return result + " " + FOLLOW[tag][int(style=="F")][int(data["language"]=="en")]

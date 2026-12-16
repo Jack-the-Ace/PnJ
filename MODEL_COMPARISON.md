@@ -1,6 +1,6 @@
 # PnJ 감정·여행 의도 모델 비교
 
-이 문서는 3차 당시의 고정 기록이다. 실제 AI Hub 파일 입수 후 수행한 감정 분류 학습, 새 여행 평가와 QLoRA 배치 실측은 [4차 보고서](PHASE4_RESULTS.md)에 기록했다.
+이 문서는 3차 당시의 고정 기록이다. 실제 AI Hub 파일 입수 후 수행한 감정 분류 학습, 새 여행 평가와 QLoRA 배치 실측은 [4차 보고서](MD모음_PHASE/PHASE4_RESULTS.md)에 기록했다.
 
 2026-12-08, `scope-final-1` 8문장에 기존 규칙, 다국어 BERT, Qwen, EXAONE을 실제로 실행했다. 규칙은 식사·전시·쇼핑 회피와 등산→독서 정정을 처리했다. Qwen은 배터리 비유에서 피로를 읽었지만 허용되지 않은 여행 시점을 생성했다. 앱의 기본 해석기는 계속 `rules-v1`이다.
 
@@ -122,7 +122,7 @@ Qwen의 허용값 지정 후 주체·시점은 각 1/4, 부정 반전은 1/1 오
 
 ## 재현과 복습
 
-프로젝트 루트의 PowerShell에서 아래 명령을 실행한다. 앱 venv만으로 규칙·스키마를 확인할 수 있다. psutil이 없으면 메모리 항목은 null이다. 모델 비교는 이미 해당 가중치·라이브러리가 있는 연구용 Python에서 실행한다. `--bert-dir`에는 로컬 스냅숏 디렉터리를 넘긴다. Ollama는 이미 실행 중이어야 하며 설치된 태그만 조회한다. 5차부터 학습용 JSONL은 검수 후 041로 내보낸다. [승인과 현재 명령](PHASE5_REVIEW.md)
+프로젝트 루트의 PowerShell에서 아래 명령을 실행한다. 앱 venv만으로 규칙·스키마를 확인할 수 있다. psutil이 없으면 메모리 항목은 null이다. 모델 비교는 이미 해당 가중치·라이브러리가 있는 연구용 Python에서 실행한다. `--bert-dir`에는 로컬 스냅숏 디렉터리를 넘긴다. Ollama는 이미 실행 중이어야 하며 설치된 태그만 조회한다. 5차부터 학습용 JSONL은 검수 후 041로 내보낸다. [승인과 현재 명령](MD모음_PHASE/PHASE5_REVIEW.md)
 
 ```powershell
 .\.venv\Scripts\python.exe -m research._024_compare rules --split validation

@@ -1,5 +1,7 @@
 // 역할: 로그인 상태와 URL을 읽고 첫 화면·검사·결과·수첩을 연결한다. 회원 상태의 기준은 /me 응답이다.
 // 수업 외 추가: React 컴포넌트, 해시 주소, 같은 출처의 인증 요청.
+import { PlaceLanguage, PlaceStatus } from './183_PlaceView.jsx'
+import { FriendName, FriendProvider } from './212_TravelFriend.jsx'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { api } from './006_api.js'
 import Auth from './008_Auth.jsx'
@@ -44,7 +46,7 @@ function Landing() {
   </main>
 }
 
-function Home({ session, startSurvey, busy }) {
+function Home({ session, startSurvey, busy, lang }) {
   const { user, latest, draft } = session
   return <main className="main-pad travel-home">
     <div className="section-context"><Icon name="book" size={17}/> 나의 여행 수첩</div>
@@ -56,8 +58,9 @@ function Home({ session, startSurvey, busy }) {
         {(draft || !latest) && <button className={'btn ' + (latest ? 'secondary' : 'primary')} onClick={startSurvey} disabled={busy}>{draft ? '검사 이어가기' : '검사 시작'}<Icon name="arrow" size={16}/></button>}</div>
     </section><section className="paper home-chat">
       <span className="icon-tile"><Icon name="compass"/></span><h2>나를 위한 서울 여행</h2>
-      <p>미호에게 오늘의 마음을 들려주세요. 하고 싶은 일에 어울리는 서울 코스를 함께 골라요.</p>
-      <div className="action-row"><a className="btn primary" href="#travel">미호와 여행 찾기<Icon name="arrow" size={16}/></a></div>
+      <p>{lang==='en' ? <>Tell <FriendName/> how you feel today. Let’s find a trip in Seoul together.</> :
+        <><FriendName/>에게 오늘의 마음을 들려주세요. 하고 싶은 일에 어울리는 서울 코스를 함께 골라요.</>}</p>
+      <div className="action-row"><a className="btn primary" href="#travel"><FriendName withTrip/><Icon name="arrow" size={16}/></a></div>
     </section></div>
   </main>
 }
@@ -65,6 +68,8 @@ function Home({ session, startSurvey, busy }) {
 export default function App() {
   const route = useSyncExternalStore(watchRoute, readRoute)
   const [session, setSession] = useState(null)
+  // 언어는 탭의 표시 설정이다. 회원정보나 성향·여행 조건에 저장하지 않는다.
+  const [lang, setLang] = useState('ko')
   const [questionnaire, setQuestionnaire] = useState(null)
   const [loading, setLoading] = useState(true)
   const [fatal, setFatal] = useState('')
@@ -93,6 +98,7 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [route])
 
+  const owner = session?.user.id
   useEffect(() => {
     function reloadAccount() {
       setLoading(true)
@@ -102,7 +108,9 @@ export default function App() {
       setRetry(value => value + 1)
     }
     function restored(event) { if (event.persisted) reloadAccount() }
-    function expired() {
+    function expired(event) {
+      // 이전 계정에서 보낸 설정 요청의 늦은 오류로 새 세션을 닫지 않는다.
+      if (event.detail != null && event.detail !== owner) return
       setSession(null)
       setNotice('세션이 만료되었어요. 로그인 후 저장한 기록을 이어가세요.')
       window.location.hash = 'login'
@@ -115,7 +123,7 @@ export default function App() {
       window.removeEventListener('pageshow', restored)
       window.removeEventListener('pnj-session-ended', expired)
     }
-  }, [])
+  }, [owner])
 
   function signedIn(state) {
     accountChanges?.postMessage('changed')
@@ -161,15 +169,15 @@ export default function App() {
 
   let content
   if (loading) content = <main className="main-pad"><p role="status">수첩을 불러오는 중…</p></main>
-  else if (fatal) content = <main className="main-pad"><p role="alert" className="error">{fatal}</p><button className="btn secondary" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></main>
+  else if (fatal) content = <main className="main-pad"><PlaceStatus/><p role="alert" className="error">{fatal}</p><button className="btn secondary" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></main>
   else if (!session) {
-    content = route === 'start' ? <Landing/> : <Auth key={route} register={route === 'register'} onSuccess={signedIn}/>
-  } else if (route === 'me') content = <MyPage session={session} startSurvey={startSurvey} logout={signOut} busy={busy}/>
-  else if (route === 'travel') content = <TravelChat key={session.user.id}/>
+    content = route === 'start' ? <Landing/> : <Auth key={route} register={route === 'register'} onSuccess={signedIn} lang={lang} onLanguage={setLang}/>
+  } else if (route === 'me') content = <MyPage key={session.user.id} session={session} startSurvey={startSurvey} logout={signOut} busy={busy} lang={lang} onLanguage={setLang}/>
+  else if (route === 'travel') content = <TravelChat key={session.user.id} lang={lang} onLanguage={setLang}/>
   else if (route === 'mind') content = <Mind key={session.user.id} previous={session.mind} onRemember={rememberMind}/>
   else if (route === 'courses' || route === 'courses-mind') content = <CourseFinder key={session.user.id + route} previous={session.mind} reuseInitially={route === 'courses-mind'}/>
   else if (route === 'plans') content = <SavedPlans key={session.user.id}/>
-  else if (route.startsWith('plan/')) content = <TripGuide key={session.user.id + route} id={route.slice(5)}/>
+  else if (route.startsWith('plan/')) content = <TripGuide key={session.user.id + route} id={route.slice(5)} lang={lang} onLanguage={setLang}/>
   else if (route === 'recommend' || route === 'recommend-mind') content = <Recommendations key={session.user.id + route}
     previous={route === 'recommend-mind' ? session.mind : null}
     previousSummary={session.mind && <PreviousMind state={session.mind}/>}/>
@@ -178,7 +186,7 @@ export default function App() {
   else if (route === 'survey' && session.draft) content = <Survey draft={session.draft} questionnaire={questionnaire}
     onSaved={draft => setSession(current => ({ ...current, draft }))}
     onComplete={completed} onConflict={async () => setSession(await api('/me'))}/>
-  else content = <Home session={session} startSurvey={startSurvey} busy={busy}/>
+  else content = <Home lang={lang} session={session} startSurvey={startSurvey} busy={busy}/>
 
   return <div className="site"><header className="masthead"><div className="wrap masthead-inner">
     <a className="brand" href={session ? '#home' : '#start'} aria-label="PnJ 첫 화면"><span className="brand-mark"><Icon name="map" size={21}/></span>PnJ</a>
@@ -186,7 +194,7 @@ export default function App() {
       ? <><a href="#home" aria-current={route === 'home' ? 'page' : undefined}>홈</a><a href="#me" aria-current={route === 'me' ? 'page' : undefined}><Icon name="user" size={16}/>마이페이지</a></>
       : <a className="login-link" href="#login"><Icon name="user" size={16}/>로그인</a>}</nav>
   </div></header>
-    <div className="wrap body-wrap">{notice && <div className="notice" role="alert">{notice}<button onClick={() => setNotice('')} aria-label="알림 닫기">×</button></div>}{content}</div>
+    <div className="wrap body-wrap"><PlaceLanguage lang={lang}>{notice && <div className="notice" role="alert">{notice}<button onClick={() => setNotice('')} aria-label="알림 닫기">×</button></div>}{session ? <FriendProvider key={session.user.id} owner={session.user.id} lang={lang}>{content}</FriendProvider> : content}</PlaceLanguage></div>
     <footer className="wrap footer"><span className="footer-brand">PnJ</span><span>서울 여행 수첩</span></footer>
   </div>
 }

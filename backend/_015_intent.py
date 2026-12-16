@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 from . import _016_baseline as baseline
 from ._144_request_scope import personal_words
+from ._193_turn import mood_scope
 
 
 class Contract(BaseModel):
@@ -130,7 +131,9 @@ def analyze(text: str, previous: MindState | None = None) -> MindResult:
     # 원래 길이·타입을 먼저 검증하고, 016에는 본인의 활동과 공통 조건만 보낸다.
     if isinstance(previous, dict):
         previous = MindState.model_validate(previous)
-    return interpret(text, previous, lambda words: baseline.extract(personal_words(words, previous)))
+    # 073과 같은 감정 범위를 사용한다. ‘걱정했는데 이제 …’에서 끝난 걱정이
+    # 마음 분석 화면에서만 현재 불안으로 남지 않도록 본인 절을 구분한 뒤 적용한다.
+    return interpret(text, previous, lambda words: baseline.extract(mood_scope(personal_words(words, previous))))
 
 
 def interpret(text, previous, extract):

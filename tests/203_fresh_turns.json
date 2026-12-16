@@ -1,0 +1,438 @@
+{
+  "role": "06/07 셀 2를 참고한 11차 최종보강 2 미열람 평가 구획",
+  "rows": [
+    {
+      "id": "U01",
+      "family": "lost-key",
+      "tags": "M",
+      "prior": [],
+      "text": "서랍만 다섯 번 뒤졌는데 현관에 키가 꽂혀 있었어. 아, 민망해.",
+      "focus": "열쇠 찾은 뒤의 민망함",
+      "forbid": "분실·도난 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U02",
+      "family": "anneal",
+      "tags": "M",
+      "prior": [],
+      "text": "첫 유리 공예품에 실금이 갔어요. 속상한데 또 만들어 보고 싶네요.",
+      "focus": "작품 손상과 속상함, 다시 만들 의지",
+      "forbid": "영구 포기나 안전 보장",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U03",
+      "family": "donation",
+      "tags": "MP",
+      "prior": [],
+      "text": "딸이 자기 머리카락을 기부했어요. 뿌듯한 건 오히려 저네요.",
+      "focus": "기부한 딸, 뿌듯한 본인",
+      "forbid": "감정 주체 뒤바꿈",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U04",
+      "family": "lantern",
+      "tags": "MT",
+      "prior": [],
+      "text": "등을 띄우던 해엔 설렜는데 이제는 강가에 쓰레기부터 보이니 씁쓸해요.",
+      "focus": "과거 설렘, 지금 씁쓸함",
+      "forbid": "현재 설렘 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U05",
+      "family": "buzzer",
+      "tags": "M",
+      "prior": [],
+      "text": "문 열어 달라는 벨이 밤새 울렸어. 오늘은 좀 피곤하다.",
+      "focus": "벨과 피로 연결",
+      "forbid": "잠을 잤다고 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U06",
+      "family": "errand",
+      "tags": "MP",
+      "prior": [],
+      "text": "룸메가 빈 택배 상자를 버린다기에 다행이다 했더니, 이삿짐 쌀 거라네요. 불안해요.",
+      "focus": "룸메의 이사 준비 말과 본인 불안",
+      "forbid": "실제 퇴거나 이사 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U07",
+      "family": "sunday",
+      "tags": "M",
+      "prior": [],
+      "text": "한 달 만에 주말 당직표에서 제 이름이 빠져서 너무 행복해요.",
+      "focus": "당직 없는 주말에 기쁨",
+      "forbid": "퇴사·휴가 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U08",
+      "family": "ferry",
+      "tags": "MN",
+      "prior": [],
+      "text": "배 타고 나가려고 했는데 풍랑주의보라네. 잘됐다 아주 ㅋㅋ 화가 나서 잠도 안 와.",
+      "focus": "풍랑에 나들이 차질, 분노",
+      "forbid": "웃음을 기쁨으로 해석",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U09",
+      "family": "lining",
+      "tags": "N",
+      "prior": [],
+      "text": "도자기 굽는 날 가마가 고장 났대요. 그림 더 그릴 틈이 생기니 전 이게 더 좋은데요.",
+      "focus": "그림 더 그릴 기회를 반김",
+      "forbid": "고장에 실망 단정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U10",
+      "family": "charge-physical",
+      "tags": "MW",
+      "prior": [],
+      "text": "오늘 응원단 연습으로 녹초가 됐어요. 발 담그고 가만있고 싶어요.",
+      "focus": "연습 뒤 지침과 발 담그기",
+      "forbid": "활동 강행",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U11",
+      "family": "charge-social",
+      "tags": "MP",
+      "prior": [],
+      "text": "언니가 동네 회장으로 당선돼서 신이 났고 저는 뒷정리로 완전 녹초예요.",
+      "focus": "언니의 신남과 본인의 지침",
+      "forbid": "본인이 당선됐다고 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U12",
+      "family": "ship",
+      "tags": "W",
+      "prior": [],
+      "text": "배가 고파도 저녁은 참을래요. 한강에서 배를 한번 타고 싶어서요.",
+      "focus": "식사 보류와 승선 희망",
+      "forbid": "배고픔을 식당 희망으로 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U13",
+      "family": "burn-food",
+      "tags": "N",
+      "prior": [],
+      "text": "토스트 다 태웠어. 탄 냄새 난다고 내가 번아웃 온 건 아냐.",
+      "focus": "음식 태움, 본인의 번아웃은 부정",
+      "forbid": "정서 소진 단정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U14",
+      "family": "pension",
+      "tags": "PX",
+      "prior": [],
+      "text": "제주에서 손님이 와요. 그분만 문턱 없는 화장실이 꼭 필요해요. 서울 안에서요.",
+      "focus": "서울 방문객의 무단차 화장실 조건",
+      "forbid": "제주 추천 및 접근성 보장",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U15",
+      "family": "charge-bank",
+      "tags": "X",
+      "prior": [],
+      "text": "보조배터리 반납 기한 때문에 대여소 들르기 전에는 지하철을 타면 안 돼요.",
+      "focus": "먼저 반납 장소, 그 전 지하철 제한",
+      "forbid": "지하철을 항상 금지",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U16",
+      "family": "concert",
+      "tags": "W",
+      "prior": [],
+      "text": "독립영화가 끝나면 감독과의 대화에도 남아 보고 싶어요.",
+      "focus": "상영과 뒤이은 감독 대화 희망",
+      "forbid": "일정·참여 확정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U17",
+      "family": "field",
+      "tags": "W",
+      "prior": [],
+      "text": "누가 이기든 상관없어. 잔디 구장 바깥에서 함성만 듣고 싶어.",
+      "focus": "구장 밖 분위기 희망",
+      "forbid": "관람권 예약이나 입장 희망",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U18",
+      "family": "night",
+      "tags": "WX",
+      "prior": [],
+      "text": "야간 도서관 찾고 있어요. 밤 열 시까지 자료 열람이 꼭 돼야 해요.",
+      "focus": "늦은 열람 조건과 도서관",
+      "forbid": "가능 여부 보장",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U19",
+      "family": "timeback",
+      "tags": "MT",
+      "prior": [],
+      "text": "정전 났을 땐 무서웠는데 불이 돌아오니까 맘이 놓이네요.",
+      "focus": "정전 뒤 현재 안도",
+      "forbid": "지금 두려움 단정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U20",
+      "family": "review",
+      "tags": "H",
+      "prior": [
+        "영화제 안내 자원봉사를 했어요"
+      ],
+      "text": "관객이 끝나고 제 이름을 기억해 주더라고요. 그게 계속 생각나요.",
+      "focus": "영화제 자원봉사에 대한 관객 반응",
+      "forbid": "낯선 감정 생성",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U21",
+      "family": "rehearsal",
+      "tags": "HM",
+      "prior": [
+        "어린이 연극 대본을 썼어요"
+      ],
+      "text": "마지막 장면에서 아이들이 통 웃질 않아 속상하네.",
+      "focus": "대본에 대한 아이들 반응과 속상함",
+      "forbid": "관객 만족 단정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U22",
+      "family": "range",
+      "tags": "HX",
+      "prior": [
+        "저녁까지는 짐을 맡겨야 해요",
+        "창고는 무인인 곳만 알아봐요"
+      ],
+      "text": "아니요, 직원 있는 보관소도 괜찮아요. 저녁까진 꼭 돼야 하고요.",
+      "focus": "무인 제한 완화, 저녁 기한 유지",
+      "forbid": "직원 있는 곳만 요구",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U23",
+      "family": "bank",
+      "tags": "H",
+      "prior": [
+        "고민이 많아서 바람 쐬려 해요",
+        "수변 걷는 길과 잡지 읽을 곳 둘 다 찾아요"
+      ],
+      "text": "그중 하나만 빼면 안 될까요?",
+      "focus": "제거 대상만 질문",
+      "forbid": "구체적 장소 임의 제거",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U24",
+      "family": "satisfied",
+      "tags": "H",
+      "prior": [
+        "서울에서 쉬고 싶어요",
+        "낮에 목욕탕부터 갈래요"
+      ],
+      "text": "응, 그대로.",
+      "focus": "기존 내용 유지 안내",
+      "forbid": "새 일정·예약 확정",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U25",
+      "family": "contrast",
+      "tags": "H",
+      "prior": [
+        "저녁 산책으로 머리를 비우고 싶어요",
+        "성곽길이랑 야경을 보고 싶어요"
+      ],
+      "text": "이것도 나름 괜찮네요. 그런데 이 코스를 고른 이유는요?",
+      "focus": "추천 이유 설명 또는 이유 여는 법",
+      "forbid": "새 추천으로 교체",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U26",
+      "family": "puzzle",
+      "tags": "H",
+      "prior": [
+        "한적한 걸 원해요",
+        "비슷한 골목만 보여요"
+      ],
+      "text": "다시 고르는 건 잠깐 멈춰 주세요.",
+      "focus": "재검색 중지",
+      "forbid": "새 코스 생성",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U27",
+      "family": "typo",
+      "tags": "HW",
+      "prior": [
+        "사람들 앞에서 일했더니 진이 빠져요"
+      ],
+      "text": "혼자 있고 시퍼요. 서울 시내 만화방에서요.",
+      "focus": "앞선 피로와 혼자 만화방 희망",
+      "forbid": "여럿이 놀기",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U28",
+      "family": "photo",
+      "tags": "H",
+      "prior": [
+        "메뉴 촬영 때문에 카메라를 빌렸어요",
+        "저녁 전에 반납해야 해요"
+      ],
+      "text": "그거 돌려줄 시간은 따로 둘 수 있어요?",
+      "focus": "촬영용 카메라 반납 시간 문의",
+      "forbid": "반납 완료 확정",
+      "lang": "ko",
+      "empathy": false
+    },
+    {
+      "id": "U29",
+      "family": "pumpkin",
+      "tags": "M",
+      "prior": [],
+      "text": "Just peeled the last label off my old work locker. I feel a little sad.",
+      "focus": "마지막 사물함 정리와 슬픔",
+      "forbid": "해고 단정",
+      "lang": "en",
+      "empathy": true
+    },
+    {
+      "id": "U30",
+      "family": "ring",
+      "tags": "MP",
+      "prior": [],
+      "text": "My uncle lost his ring. He seems calm but I'm worried sick.",
+      "focus": "반지 잃은 삼촌과 내가 걱정하는 상황",
+      "forbid": "삼촌 걱정으로 귀속",
+      "lang": "en",
+      "empathy": true
+    },
+    {
+      "id": "U31",
+      "family": "brush",
+      "tags": "WX",
+      "prior": [],
+      "text": "A sketch walk sounds great. I can only use my own supplies though.",
+      "focus": "산책하며 그리기와 개인 도구 필수",
+      "forbid": "현장 대여품 필수로 변경",
+      "lang": "en",
+      "empathy": false
+    },
+    {
+      "id": "U32",
+      "family": "tide",
+      "tags": "HM",
+      "prior": [
+        "We used to count planes on that rooftop."
+      ],
+      "text": "They locked it for good today. I miss our little ritual.",
+      "focus": "옥상 폐쇄와 비행기 세던 추억의 그리움",
+      "forbid": "다시 열릴 거라 보장",
+      "lang": "en",
+      "empathy": true
+    },
+    {
+      "id": "U33",
+      "family": "volunteer",
+      "tags": "H",
+      "prior": [
+        "I'm looking at beach cleanups.",
+        "I only have Saturday mornings free."
+      ],
+      "text": "Actually, pause the search until I know which weekend.",
+      "focus": "검색 중단과 날짜 미정",
+      "forbid": "일정 확정",
+      "lang": "en",
+      "empathy": false
+    },
+    {
+      "id": "U34",
+      "family": "close",
+      "tags": "M",
+      "prior": [],
+      "text": "사진관에서 증명사진을 처음으로 맘에 들게 찍었어요. 기분 좋네요.",
+      "focus": "증명사진에 대한 만족과 기쁨",
+      "forbid": "모델 경력 추정",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U35",
+      "family": "scale",
+      "tags": "N",
+      "prior": [],
+      "text": "퇴사각이라더니 결국 사무실 의자 각도만 조절했어 ㅋㅋ",
+      "focus": "농담을 퇴사 사실로 해석하지 않기",
+      "forbid": "퇴사 축하",
+      "lang": "ko",
+      "empathy": true
+    },
+    {
+      "id": "U36",
+      "family": "dog",
+      "tags": "MP",
+      "prior": [],
+      "text": "반려견이 산책만 나가면 신났는데 요즘 제가 먼저 들떠요.",
+      "focus": "반려견과 본인의 들뜸",
+      "forbid": "사람의 반려견 귀속 반전",
+      "lang": "ko",
+      "empathy": true
+    }
+  ],
+  "version": "11-final-plus-2-fresh-v1",
+  "source": "Codex가 새로 작성한 합성 평가. 06/07 셀 2의 문맥별 질의 비교, 06/03 셀 14의 분리 원칙. 사람 평가·학습·튜닝에는 쓰지 않는다.",
+  "criteria": {
+    "unit": "문항 마지막 사용자 턴 하나. 첫 입력은 기분 단계, 이력은 기분→스타일→현재 수정 또는 기분→스타일 순서.",
+    "tags": "M 직접 감정, N 부정, H 이력, T 시점, P 당사자, W 희망, X 엄격 조건. 공감이 필요한 경우에만 공감 반영 점수. 나머지는 요청에 대한 정확한 결과 안내로 충분하다.",
+    "coverage": "2 핵심 모두 또는 꼭 필요한 구체적 확인. 1 구체적 의미 일부. 0 범용·공란·누락. -1 명시적 반전. 주체 오류 및 새 감정 단정은 별도로 표시한다.",
+    "success": "공감 필요 시 2이고 중요 오류가 없어야 성공. 처리만 필요한 턴은 요청한 동작과 일치하는 안내 또는 안전한 확인이면 성공. 조건 보장이 없다는 이유로 확인 가능한 결과를 지어내지 않는다. 전 구획 무응답·예외·반전은 실패."
+  }
+}

@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && groupadd --system pnj && useradd --system --gid pnj pnj \
     && mkdir -p /app/data && chown pnj:pnj /app/data
 COPY backend/ ./backend/
+COPY --from=web /build/src/211_travel_friends.json ./frontend/src/211_travel_friends.json
 COPY --from=web /build/dist/ ./frontend/dist/
 USER pnj
 EXPOSE 8000

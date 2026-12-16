@@ -1,5 +1,6 @@
 // 역할: 자유 입력과 명시적으로 선택한 이전 해석을 받아, 서버가 정리한 현재 마음과 여행 조건을 표시한다.
 // 수업 외 추가: React의 탭 메모리와 상태 없는 HTTP 요청. 원문 입력은 편집 화면 안에서만 관리한다.
+import { FriendName } from './212_TravelFriend.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
@@ -30,7 +31,7 @@ export function PreviousMind({ state }) {
 
 function Interpretation({ result, headingRef }) {
   const { status, state, changes, unknowns } = result
-  const title = status === 'skipped' ? '입력을 건너뛰었어요' : '미호가 이해한 내용'
+  const title = status === 'skipped' ? '입력을 건너뛰었어요' : <FriendName subject/>
   return <section className="paper mind-result" aria-labelledby="mind-result-title">
     <div className="section-context"><Icon name="book" size={17}/> 개발용 해석 결과</div>
     <h2 id="mind-result-title" tabIndex={-1} ref={headingRef}>{title}</h2>
@@ -132,7 +133,7 @@ export default function Mind({ previous, onRemember }) {
     <div className="mind-compose">
       <aside className="mind-guide">
         <span className="icon-tile gold"><Icon name="leaf" size={22}/></span>
-        <h2>미호</h2><p>지금 어떤 하루를 보내고 있나요? 기분은 잠시 비워 두고, 하고 싶은 일만 이야기해도 좋아요.</p>
+        <h2><FriendName/></h2><p>지금 어떤 하루를 보내고 있나요? 기분은 잠시 비워 두고, 하고 싶은 일만 이야기해도 좋아요.</p>
       </aside>
       <form className="paper mind-form" onSubmit={event => { event.preventDefault(); analyze(false) }}>
         <label htmlFor="mind-text">지금의 마음과 여행 희망</label>

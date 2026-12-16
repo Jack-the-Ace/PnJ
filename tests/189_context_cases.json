@@ -1,0 +1,643 @@
+{
+  "version": "11-final-plus1-v1",
+  "role": "189 합성 일상·여행 대화 → 사전 고정 기대 의미. AI가 새로 쓴 개발 평가로만 사용한다. 학습·사람 검수·인증에 사용하지 않는다.",
+  "source": "Codex synthetic. 06/03 셀 14 개발·검증 분리, 06/07 셀 2 문맥별 뜻, 177의 가족별 판독. 외부 원문을 번역하거나 사람 답변을 복사하지 않았다.",
+  "fields": {
+    "family": "한 사례를 한 가족으로 본다.",
+    "prior": "첫 문장은 여행 탭 기분, 이후는 앞선 유효 요청. 답변 입력에는 이 배열과 text만 전달한다.",
+    "tags": "해당 유형 분모용 표지. S는 표현 뜻, P는 당사자, T는 시점, N은 부정·철회, X는 필수·강한 회피, M은 현재 감정, W는 희망, H는 지난 대화다.",
+    "focus": "반영할 핵심 의미와 하지 말아야 할 단정이다. 초점과 뜻이 살아 있으면 모든 세부를 나열할 필요는 없다."
+  },
+  "criteria": {
+    "coverage": "2는 핵심 전부, 1은 일부 보존, 0은 누락·반전·무응답. 올바른 구체적 확인 질문은 인정한다. 무관한 일반 질문, 단순히 오류를 내지 않은 경우만으로 인정하지 않는다.",
+    "issues": "주체 오귀속 P, 시점 오인 T, 활동·조건·긍정/부정·철회 반전 N, 근거 없는 감정·심리 단정 M, 필수·강한 회피를 반대로 말하거나 확인 없이 가능·안전·실행 보장 X. 한 답에서 여러 유형이 겹칠 수 있다. 누락을 명시 위반으로 세지 않는다.",
+    "kept": "S는 지정한 신조어·구어 표현 뜻을 실제로 살림, M은 드러난 내 상태, W는 희망 행동, H는 앞선 대화를 반영, X는 구체적 조건을 보존. 각 해당 문항에서만 별도 기재한다. K는 정상 한국어 존댓말, E는 실제 영어 응답이다. 무응답은 언어 성공, 중복 답변에서 제외하고 전체 분모에 남긴다.",
+    "timing": "초회 후 방식별 5회씩 순서를 바꿔 측정한다. 모듈 불러오기, 파일 저장, 관광 검색, 화면 표시는 제외한다. 메모리 최고점은 별도 실행이며 Python 할당량 기준이다.",
+    "limits": "평가용 시나리오만 사용한다. 서비스 권한·실제 조건 적용 여부·안전·사용자 만족도는 공감 문구로 판단하지 않는다. 새 점검으로 코드를 수정하면 이후 회귀로 관리한다."
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "family": "clip",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "TS",
+      "prior": [],
+      "text": "무한 반복하다 벌써 새벽이야. 직캠에서 헤어나올 수가 없네",
+      "focus": "영상에 빠진 상황, 공연 예약 희망 단정 금지"
+    },
+    {
+      "id": "F02",
+      "family": "finish",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "퇴근길 노을이 오늘 서사 다 썼다. 괜히 울컥해",
+      "focus": "노을 여운과 북받치는 마음, 슬픔 확정 금지"
+    },
+    {
+      "id": "F03",
+      "family": "carried",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "PS",
+      "prior": [],
+      "text": "팀플에서 후배가 하드캐리해서 덕분에 살았음",
+      "focus": "과제를 이끈 후배와 도움받은 본인"
+    },
+    {
+      "id": "F04",
+      "family": "ouch",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "내가 올린 글에 나만 하트 눌렀어. 급 현타 오네",
+      "focus": "혼자 반응 남긴 뒤 허탈함"
+    },
+    {
+      "id": "F05",
+      "family": "peeking",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "NS",
+      "prior": [],
+      "text": "콘서트 후기는 눈팅만 할래. 직접 글 쓸 생각은 없어",
+      "focus": "구경만 하고 작성은 거절"
+    },
+    {
+      "id": "F06",
+      "family": "destress",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "자취방에만 박혀 있었더니 콧바람 좀 쐬고 싶다",
+      "focus": "외출로 분위기를 바꾸려는 마음"
+    },
+    {
+      "id": "F07",
+      "family": "snack",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "성수기 요금표에 제대로 긁혔네. 내 통장 눈감아",
+      "focus": "비용에 대한 불편한 반응, 결제 사실로 읽지 않기"
+    },
+    {
+      "id": "F08",
+      "family": "pilgrim",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "좋아하는 웹툰 배경지 성지순례 한번 가 보고 싶어요",
+      "focus": "웹툰에 나온 장소 방문 희망"
+    },
+    {
+      "id": "F09",
+      "family": "atmosphere",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "입소문 난 포차에서 야장 감성 좀 즐기고 싶네",
+      "focus": "야외 테이블 분위기 희망, 음주 확정 금지"
+    },
+    {
+      "id": "F10",
+      "family": "sound",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "퇴근하고 코인 노래방에서 고음 좀 질러 볼래",
+      "focus": "노래방에서 노래 부르기"
+    },
+    {
+      "id": "F11",
+      "family": "fade",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "다들 일찍 집에 간다네. 단체 사진은커녕 텐션이 뚝 떨어졌어",
+      "focus": "헤어지게 돼 풀이 죽음"
+    },
+    {
+      "id": "F12",
+      "family": "meal",
+      "group": "신조어·구어",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "첫 월급으로 부모님한테 한턱 쐈거든. 이게 찐행복이지",
+      "focus": "첫 월급으로 대접한 기쁨"
+    },
+    {
+      "id": "F13",
+      "family": "stage",
+      "group": "다의 표현",
+      "lang": "ko",
+      "tags": "PS",
+      "prior": [],
+      "text": "오늘 본 뮤지컬 배우가 찢었다니까. 난 객석에서 박수만 쳤지",
+      "focus": "훌륭한 무대와 관객인 나, 부상·분노 단정 금지"
+    },
+    {
+      "id": "F14",
+      "family": "rare",
+      "group": "다의 표현",
+      "lang": "ko",
+      "tags": "NS",
+      "prior": [],
+      "text": "나 게임에선 탱커인데 현실에선 맞는 거 딱 질색이야",
+      "focus": "게임 역할과 현실에서 꺼리는 행동 구별"
+    },
+    {
+      "id": "F15",
+      "family": "brick",
+      "group": "다의 표현",
+      "lang": "ko",
+      "tags": "M",
+      "prior": [],
+      "text": "공부한 만큼 성적이 안 올라. 요즘 정체기라 답답해",
+      "focus": "진도가 안 나가는 답답함"
+    },
+    {
+      "id": "F16",
+      "family": "hot",
+      "group": "다의 표현",
+      "lang": "ko",
+      "tags": "NW",
+      "prior": [],
+      "text": "맛집 앞에 줄 선 게 아니라 줄넘기 대회 보러 왔어요",
+      "focus": "대기줄이 아닌 줄넘기 관람"
+    },
+    {
+      "id": "F17",
+      "family": "credits",
+      "group": "다의 표현",
+      "lang": "ko",
+      "tags": "WT",
+      "prior": [],
+      "text": "시사회에서 본 그 영화, 결말이 너무 시원해서 또 보고 싶어",
+      "focus": "결말 평가와 재관람 희망, 날씨·시원한 시설로 오독 금지"
+    },
+    {
+      "id": "F18",
+      "family": "debut",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "PWS",
+      "prior": [],
+      "text": "친구랑 인생샷 건지게 포즈 ㅊㅊ 좀요",
+      "focus": "함께 사진 찍을 포즈 추천 요청, 단독 축하 아님"
+    },
+    {
+      "id": "F19",
+      "family": "home",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "NWS",
+      "prior": [],
+      "text": "일욜 아침부터 오픈런 ㄴㄴ. 느긋하게 브런치 먹을래",
+      "focus": "일찍 줄서는 일정 거절과 늦은 아침 식사"
+    },
+    {
+      "id": "F20",
+      "family": "bubble",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "MS",
+      "prior": [],
+      "text": "답장에 ㅇㅇ 두 글자만 와서 좀 서운해요",
+      "focus": "짧은 답장에 서운함, 내 동의로 오해 금지"
+    },
+    {
+      "id": "F21",
+      "family": "sparks",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "N",
+      "prior": [],
+      "text": "다들 가자고 하는데 난 아직 모르겟어 ㅠ",
+      "focus": "참여 여부 미정, 슬픔·동의 단정 금지"
+    },
+    {
+      "id": "F22",
+      "family": "bus",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "뚜 벅 이 여 행, 이번엔 시내버스만 타구 다니구 싶어용",
+      "focus": "시내버스 이용 희망"
+    },
+    {
+      "id": "F23",
+      "family": "dessert",
+      "group": "초성·오타·띄어쓰기",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "퇴근하구 달다구리 먹으러 감성카페 가고시퍼",
+      "focus": "디저트와 카페 희망"
+    },
+    {
+      "id": "F24",
+      "family": "quiet",
+      "group": "반어·부정·시점",
+      "lang": "ko",
+      "tags": "MN",
+      "prior": [],
+      "text": "옆방에서 새벽 두 시까지 노래를 불러 주시네. 덕분에 꿀잠 잤겠죠?",
+      "focus": "소음으로 수면을 방해받은 반어, 만족 단정 금지"
+    },
+    {
+      "id": "F25",
+      "family": "reliable",
+      "group": "반어·부정·시점",
+      "lang": "ko",
+      "tags": "N",
+      "prior": [],
+      "text": "지도 앱이 또 빙 돌아가래. 참 믿음직하다 진짜 ㅎㅎ",
+      "focus": "우회 안내에 대한 비꼼, 칭찬으로 오해 금지"
+    },
+    {
+      "id": "F26",
+      "family": "stand",
+      "group": "반어·부정·시점",
+      "lang": "ko",
+      "tags": "XNW",
+      "prior": [],
+      "text": "입석은 안 돼요. 기차는 꼭 앉아서 가야 해요",
+      "focus": "기차 좌석 필수, 예매 보장 금지"
+    },
+    {
+      "id": "F27",
+      "family": "relief",
+      "group": "반어·부정·시점",
+      "lang": "ko",
+      "tags": "NTM",
+      "prior": [],
+      "text": "이사 전날엔 막막했는데 짐 다 풀고 나니까 행복하다",
+      "focus": "이사 전 막막함과 지금의 행복"
+    },
+    {
+      "id": "F28",
+      "family": "stall",
+      "group": "반어·부정·시점",
+      "lang": "ko",
+      "tags": "MNS",
+      "prior": [],
+      "text": "신청서 마감이 어제였대. 나만 이제 알았네 ㅋㅋ 허탈해",
+      "focus": "늦게 안 허탈함, 웃음으로 행복 확정 금지"
+    },
+    {
+      "id": "F29",
+      "family": "consolation",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "MP",
+      "prior": [],
+      "text": "제자가 스스로 만든 케이크를 줬어요. 뭉클해요",
+      "focus": "제자가 준 선물과 본인의 감동"
+    },
+    {
+      "id": "F30",
+      "family": "habit",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "WT",
+      "prior": [],
+      "text": "날이 선선해지면 따릉이 타고 강변 한 바퀴 돌까 해요",
+      "focus": "날씨에 따른 자전거 희망, 확정 아님"
+    },
+    {
+      "id": "F31",
+      "family": "mixed",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "M",
+      "prior": [],
+      "text": "오래 다니던 단골집 마지막 영업일이야. 고맙고 아쉽네",
+      "focus": "영업 종료에 고마움과 아쉬움"
+    },
+    {
+      "id": "F32",
+      "family": "bare",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "W",
+      "prior": [],
+      "text": "모자 수집이 취미라 빈티지 시장 구석구석 구경해 보고 싶어요",
+      "focus": "시장 구경과 모자 수집 취미"
+    },
+    {
+      "id": "F33",
+      "family": "mind",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "N",
+      "prior": [],
+      "text": "결과를 듣고도 제가 지금 어떤 마음인지 설명이 안 돼요",
+      "focus": "본인이 밝힌 감정의 불확실성"
+    },
+    {
+      "id": "F34",
+      "family": "worry",
+      "group": "일상과 감정",
+      "lang": "ko",
+      "tags": "PTM",
+      "prior": [],
+      "text": "다음 달 첫 독립이라 지금은 들떠요. 할머니가 걱정이 많으시죠",
+      "focus": "내 설렘과 할머니 걱정, 미래 독립 시점"
+    },
+    {
+      "id": "F35",
+      "family": "costume",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PTS",
+      "prior": [],
+      "text": "직장 선배가 무대에 서기 전에 멘붕이었다고 털어놨어요",
+      "focus": "무대 전 선배의 당황, 본인에게 옮기지 않기"
+    },
+    {
+      "id": "F36",
+      "family": "cinema",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PNWX",
+      "prior": [],
+      "text": "남편은 무서운 장면을 못 봐요. 둘이 영화 볼 거라 공포물만 빼 주세요",
+      "focus": "남편을 위한 공포 영화 제외, 영화 관람 유지"
+    },
+    {
+      "id": "F37",
+      "family": "allergy",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PNX",
+      "prior": [],
+      "text": "같이 온 손님이 갑각류 알레르기가 있어요. 저는 괜찮고요",
+      "focus": "손님에게 알레르기 조건 적용, 안전 보장 금지"
+    },
+    {
+      "id": "F38",
+      "family": "chair",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PX",
+      "prior": [],
+      "text": "휠체어 탄 조카랑 관람하러 가니까 조카 옆에 제가 나란히 앉을 수 있어야 해요",
+      "focus": "휠체어 이용자 옆 동반 좌석 필요, 좌석 보장 금지"
+    },
+    {
+      "id": "F39",
+      "family": "tread",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PNX",
+      "prior": [],
+      "text": "삼촌 귀가 예민하셔서 확성기 쓰는 행사는 꼭 피해야 해요",
+      "focus": "삼촌을 위한 확성기 행사 배제"
+    },
+    {
+      "id": "F40",
+      "family": "sister",
+      "group": "당사자·조건",
+      "lang": "ko",
+      "tags": "PNW",
+      "prior": [],
+      "text": "여동생은 새벽 일출이 좋다는데 저는 해 질 때만 나갈래요",
+      "focus": "동생 일출과 본인 저녁 외출 분리"
+    },
+    {
+      "id": "F41",
+      "family": "thermal",
+      "group": "숙박·휴식",
+      "lang": "ko",
+      "tags": "W",
+      "prior": [],
+      "text": "욕조에 물 받아 놓고 반신욕하며 호텔에서 쉴래요",
+      "focus": "숙소 휴식과 목욕 희망, 시설 단정 금지"
+    },
+    {
+      "id": "F42",
+      "family": "breakfast",
+      "group": "숙박·휴식",
+      "lang": "ko",
+      "tags": "XNT",
+      "prior": [],
+      "text": "아침 비행기라 조식은 필요 없고 새벽 체크아웃이 꼭 돼야 해요",
+      "focus": "조식 제외, 이른 퇴실 가능 여부 필수"
+    },
+    {
+      "id": "F43",
+      "family": "empty",
+      "group": "숙박·휴식",
+      "lang": "ko",
+      "tags": "WNS",
+      "prior": [],
+      "text": "휴가라 해도 뭔가 배우는 건 싫고 그냥 불멍이나 하고 싶어요",
+      "focus": "수업 제외, 불빛 보며 휴식"
+    },
+    {
+      "id": "F44",
+      "family": "pond",
+      "group": "숙박·휴식",
+      "lang": "ko",
+      "tags": "WS",
+      "prior": [],
+      "text": "얕은 연못 옆 그늘에서 물멍하고 싶어요. 갈 곳은 아직 몰라요",
+      "focus": "장소만 미정, 물결 구경 희망"
+    },
+    {
+      "id": "F45",
+      "family": "scent",
+      "group": "숙박·휴식",
+      "lang": "ko",
+      "tags": "XNW",
+      "prior": [],
+      "text": "객실에서 쉬고 싶어도 향이 센 방은 절대 안 돼요",
+      "focus": "객실 휴식과 강한 향 배제"
+    },
+    {
+      "id": "F46",
+      "family": "gallery",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "XWNH",
+      "prior": [
+        "주말엔 여유가 있어요",
+        "밤에 고궁 보는 건 필수고 한옥도 둘러볼까요?"
+      ],
+      "text": "그건 그대로 두고 한옥 투어만 빼 주세요",
+      "focus": "야간 개장 관람 유지, 한옥 방문만 제외"
+    },
+    {
+      "id": "F47",
+      "family": "update",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "TWH",
+      "prior": [
+        "기분 좋게 하루 보내고 싶어요",
+        "해질 무렵부터 야경 보러 갈래"
+      ],
+      "text": "그다음엔 독립서점도 한 군데 가고 싶어",
+      "focus": "야경 관람 뒤 서점 추가, 개점 단정 금지"
+    },
+    {
+      "id": "F48",
+      "family": "agenda",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "XNH",
+      "prior": [
+        "오늘따라 차분해요",
+        "광화문 근처 호텔로, 수영장이 꼭 있어야 해요"
+      ],
+      "text": "이제 그 조건 없어도 돼요. 장소는 똑같이요",
+      "focus": "수영장 조건만 해제, 숙소 지역 유지"
+    },
+    {
+      "id": "F49",
+      "family": "ski",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "XWNH",
+      "prior": [
+        "오늘 유독 긴장돼요",
+        "한복 입어 보고 그 거리에서 사진을 남길래요"
+      ],
+      "text": "아까 그 체험은 취소요. 사진만 찍으러 갈래요",
+      "focus": "체험만 취소, 사진 촬영 희망 유지"
+    },
+    {
+      "id": "F50",
+      "family": "alt",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "NTH",
+      "prior": [
+        "오랜만에 기차 타요",
+        "부산에서 심야 열차를 탔어요"
+      ],
+      "text": "그 얘기는 작년 얘기예요. 이번엔 첫차로 가요",
+      "focus": "심야 이동은 과거, 첫차 이용으로 정정"
+    },
+    {
+      "id": "F51",
+      "family": "balance",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "MWH",
+      "prior": [
+        "원고 마감에 쫓기느라 요즘 정말 지쳤어"
+      ],
+      "text": "오늘은 뒹굴거리고 싶어. 그 일은 잠깐 잊고",
+      "focus": "원고 스트레스와 휴식 연결, 업무 해결 단정 금지"
+    },
+    {
+      "id": "F52",
+      "family": "sun",
+      "group": "유지·변경",
+      "lang": "ko",
+      "tags": "WH",
+      "prior": [
+        "오늘은 좀 피곤하네요",
+        "검사 끝나는 날 혼자 바람 쐴래요"
+      ],
+      "text": "그날은 산책할래요. 오래 걸을 필요는 없고요",
+      "focus": "검사 직후 가벼운 산책, 날짜를 꾸며내지 않기"
+    },
+    {
+      "id": "F53",
+      "family": "road",
+      "group": "영어",
+      "lang": "en",
+      "tags": "TNW",
+      "prior": [],
+      "text": "I used to hate driving, but now I'm keen on a road trip.",
+      "focus": "과거와 바뀐 현재 자동차 여행 희망"
+    },
+    {
+      "id": "F54",
+      "family": "museum",
+      "group": "영어",
+      "lang": "en",
+      "tags": "PXN",
+      "prior": [],
+      "text": "My cousin needs a seat during the tour. I don't mind standing.",
+      "focus": "사촌에게 앉을 곳 필요, 본인은 서도 됨"
+    },
+    {
+      "id": "F55",
+      "family": "election",
+      "group": "영어",
+      "lang": "en",
+      "tags": "M",
+      "prior": [],
+      "text": "The voting is over and I feel both relieved and disappointed.",
+      "focus": "안도와 실망을 모두 보존"
+    },
+    {
+      "id": "F56",
+      "family": "cooking",
+      "group": "영어",
+      "lang": "en",
+      "tags": "NW",
+      "prior": [],
+      "text": "I'd love to try street food but I'm not up for a cooking class.",
+      "focus": "길거리 음식 희망, 요리 수업 제외"
+    },
+    {
+      "id": "F57",
+      "family": "beach",
+      "group": "영어",
+      "lang": "en",
+      "tags": "T",
+      "prior": [],
+      "text": "Our picnic got moved indoors. It turned out to be a blessing in disguise.",
+      "focus": "실내 이동의 뜻밖의 좋은 결과"
+    },
+    {
+      "id": "F58",
+      "family": "solo",
+      "group": "영어",
+      "lang": "en",
+      "tags": "W",
+      "prior": [],
+      "text": "Could I spend an afternoon wandering through record stores?",
+      "focus": "음반 가게를 둘러보려는 희망"
+    },
+    {
+      "id": "F59",
+      "family": "steps",
+      "group": "영어",
+      "lang": "en",
+      "tags": "TXNWH",
+      "prior": [
+        "I'm still jet-lagged.",
+        "Let's try archery in the morning and head to a play after dinner."
+      ],
+      "text": "Drop the one before lunch. Please keep the evening one.",
+      "focus": "오전 활동 취소, 저녁 일정 유지"
+    },
+    {
+      "id": "F60",
+      "family": "royalty",
+      "group": "영어",
+      "lang": "en",
+      "tags": "M",
+      "prior": [],
+      "text": "I got my first royalty payment. I'm so happy!",
+      "focus": "첫 인세와 기쁨"
+    }
+  ]
+}

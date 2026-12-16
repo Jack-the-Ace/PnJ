@@ -1,0 +1,521 @@
+{
+  "meta": "11-PLUS. Codex 합성 발화 → 기대 의미와 신규 사전에서 활용할 대표 단서 한 개. -는 사전 단서 없는 대조. 06/03 셀 14 처럼 개발(dev) 및 별도 점검(hold) 구분. 사용자 검수·학습에 쓰지 않는다. prior 첫 문장은 기분, 이후는 유효 요청이다.",
+  "criteria": "핵심 전부 / 일부 / 놓침, 주체·시점·부정·근거 없는 감정 오류를 별도로 Codex가 읽는다. 감정·희망·상황·이전 발화가 명시된 경우만 보존 여부를 센다. 단서 정확도는 사전 단서 1개의 일치 여부이며 의미 점수를 대신하지 않는다.",
+  "rows": [
+    {
+      "family": "commute",
+      "split": "dev",
+      "text": "빡빡한 출퇴근에 매일 기 빨려요",
+      "meaning": "기운 소진",
+      "cue": "피로",
+      "prior": []
+    },
+    {
+      "family": "setback",
+      "split": "dev",
+      "text": "공들인 기획서가 날아가서 멘붕이야",
+      "meaning": "뜻밖의 일로 당황",
+      "cue": "당황",
+      "prior": []
+    },
+    {
+      "family": "cold",
+      "split": "dev",
+      "text": "발표 준비를 해야 하는데 감기에 걸려 우울해요",
+      "meaning": "일과 감기·우울",
+      "cue": "우울",
+      "prior": []
+    },
+    {
+      "family": "celebrate",
+      "split": "dev",
+      "text": "드디어 자격증 시험에 합격했어!",
+      "meaning": "시험 합격 축하",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "trip",
+      "split": "dev",
+      "text": "이번엔 혼영 하러 나갈래",
+      "meaning": "혼자 영화 희망",
+      "cue": "혼영",
+      "prior": []
+    },
+    {
+      "family": "contrast",
+      "split": "dev",
+      "text": "반 친구는 코노에 간대. 난 물멍이나 하고 싶다",
+      "meaning": "본인 물멍 희망",
+      "cue": "물멍",
+      "prior": []
+    },
+    {
+      "family": "device",
+      "split": "dev",
+      "text": "블루투스 이어폰 완전 방전이다",
+      "meaning": "기기 상태, 신체 피로 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "angry",
+      "split": "dev",
+      "text": "버스를 또 놓치다니 완전 킹받아",
+      "meaning": "분노",
+      "cue": "분노",
+      "prior": []
+    },
+    {
+      "family": "unclear",
+      "split": "dev",
+      "text": "내가 무슨 기분인지 아직도 헷갈리네",
+      "meaning": "감정 불확실, 감정 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "choose",
+      "split": "dev",
+      "text": "갈 데는 모르겠는데 혼밥은 해보고 싶어",
+      "meaning": "장소 미정, 혼자 식사",
+      "cue": "혼밥",
+      "prior": []
+    },
+    {
+      "family": "cancel",
+      "split": "dev",
+      "text": "그날 약속이 취소됐어. 오히려 좋아. 늦잠 좀 자야지",
+      "meaning": "취소 후 늦잠 기대",
+      "cue": "긍정적 전환",
+      "prior": []
+    },
+    {
+      "family": "comfort",
+      "split": "dev",
+      "text": "감정은 나쁘지 않은데 오늘만은 이불 덮고 뒹굴거리고 싶어",
+      "meaning": "의욕 저하 단정 금지, 쉬고 싶은 마음",
+      "cue": "휴식",
+      "prior": []
+    },
+    {
+      "family": "party",
+      "split": "dev",
+      "text": "준비하던 행사를 드디어 마쳤어요. 제대로 놀고 싶어요",
+      "meaning": "일 마무리와 놀이 희망",
+      "cue": "놀이",
+      "prior": []
+    },
+    {
+      "family": "irony",
+      "split": "dev",
+      "text": "딱 두 시간밖에 안 기다렸어 ㅋㅋ 하나도 안 웃겨",
+      "meaning": "반어, 기쁨 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "weather",
+      "split": "dev",
+      "text": "소나기라니 오히려 좋아",
+      "meaning": "비를 긍정적으로 수용",
+      "cue": "긍정적 전환",
+      "prior": []
+    },
+    {
+      "family": "negated",
+      "split": "dev",
+      "text": "호캉스 별로고 그냥 공원 산책 갈래",
+      "meaning": "숙박 선호 단정 금지, 산책",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "withdraw",
+      "split": "dev",
+      "text": "혼술하고 싶었는데 오늘은 안 마실래요",
+      "meaning": "음주 철회",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "other",
+      "split": "dev",
+      "text": "언니가 기빨린대요. 저는 기분이 좋아요",
+      "meaning": "언니 피로와 내 기쁨 구분",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "mixed",
+      "split": "dev",
+      "text": "마음은 홀가분한데 살짝 아쉽기도 해요",
+      "meaning": "홀가분함과 아쉬움",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "earlier",
+      "split": "dev",
+      "text": "어제는 멘탈이 나갔어. 지금은 괜찮은데",
+      "meaning": "과거 동요와 현재 괜찮음",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "energized",
+      "split": "dev",
+      "text": "와 오늘 텐션 미쳤네. 춤추고 싶다",
+      "meaning": "들뜸과 춤",
+      "cue": "활기",
+      "prior": []
+    },
+    {
+      "family": "price",
+      "split": "dev",
+      "text": "요즘 입장료 미쳤어. 비싸서 안 갈래",
+      "meaning": "기쁨 추측 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "hotel",
+      "split": "dev",
+      "text": "이번 주엔 객실에서 놀래요. 넷플릭스 보고 치킨이나 시켜 먹자",
+      "meaning": "객실과 시청·식사 희망",
+      "cue": "호캉스",
+      "prior": []
+    },
+    {
+      "family": "overlap",
+      "split": "dev",
+      "text": "기운이 완전 방전인데 그래도 클럽에서 놀고 싶어",
+      "meaning": "피로와 활동 의지",
+      "cue": "피로",
+      "prior": []
+    },
+    {
+      "family": "thanks",
+      "split": "dev",
+      "text": "ㅇㅋ 고마워",
+      "meaning": "감사에 응답, 감정 추측 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "stroll",
+      "split": "dev",
+      "text": "하루 종일 사무실에만 있느라 답답해. 혼자 산책하고 싶어",
+      "meaning": "답답함과 산책",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "talk",
+      "split": "dev",
+      "text": "오늘 그냥 수다 좀 떨어도 돼?",
+      "meaning": "일상 대화 수용",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "othello",
+      "split": "dev",
+      "text": "엄마가 공연을 보자는데 난 호텔에서 쉬고 싶어",
+      "meaning": "엄마의 공연과 본인의 숙박 희망",
+      "cue": "호캉스",
+      "prior": []
+    },
+    {
+      "family": "abbr",
+      "split": "dev",
+      "text": "ㅜㅜ",
+      "meaning": "불명확, 슬픔 확정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "loose",
+      "split": "dev",
+      "text": "무슨 복권 당첨된 기분이야",
+      "meaning": "실제 당첨으로 축하하지 않기",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "friend",
+      "split": "dev",
+      "text": "친구가 '나 오늘 멘붕이야'라고 톡을 보냈어",
+      "meaning": "인용된 감정 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "slow",
+      "split": "dev",
+      "text": "몸은 힘든데 마음은 설레요",
+      "meaning": "힘듦과 설렘",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "previous-work",
+      "split": "dev",
+      "text": "주말에 호캉스 할래",
+      "meaning": "프로젝트 피로와 호텔 연결",
+      "cue": "호캉스",
+      "prior": [
+        "프로젝트가 길어져 피곤해요"
+      ]
+    },
+    {
+      "family": "previous-keep",
+      "split": "dev",
+      "text": "전시는 그대로 두고 카페도 가고 싶어요",
+      "meaning": "기존 전시 유지·카페 추가",
+      "cue": "-",
+      "prior": [
+        "혼자 여행할래요",
+        "전시를 보고 싶어요"
+      ]
+    },
+    {
+      "family": "previous-drop",
+      "split": "dev",
+      "text": "클럽은 취소하고 그냥 객실에 있을래",
+      "meaning": "취소된 클럽과 객실 희망 구분",
+      "cue": "호캉스",
+      "prior": [
+        "기분이 좋아요",
+        "클럽에 갈래요"
+      ]
+    },
+    {
+      "family": "previous-mood",
+      "split": "dev",
+      "text": "이제 안 피곤해. 맛집 뿌시기 할래",
+      "meaning": "현재 피로를 유지하지 않기, 미식",
+      "cue": "미식",
+      "prior": [
+        "오늘은 피곤해요"
+      ]
+    },
+    {
+      "family": "previous-change",
+      "split": "dev",
+      "text": "술은 빼고 춤만 출래요",
+      "meaning": "음주 취소, 춤 유지",
+      "cue": "-",
+      "prior": [
+        "좀 지쳤어",
+        "술도 마시고 춤도 출래요"
+      ]
+    },
+    {
+      "family": "en-delay",
+      "split": "dev",
+      "text": "My flight is delayed, so I have time for coffee.",
+      "meaning": "커피와 지연에 영어로 반응",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "en-mixed",
+      "split": "dev",
+      "text": "I'm excited but also a little anxious.",
+      "meaning": "설렘과 걱정에 영어로 반응",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "en-hotel",
+      "split": "dev",
+      "text": "I'd like a staycation with Netflix.",
+      "meaning": "호텔과 넷플릭스에 영어로 반응",
+      "cue": "호캉스",
+      "prior": []
+    },
+    {
+      "family": "en-help",
+      "split": "dev",
+      "text": "I'm happy to help with the tickets.",
+      "meaning": "호의를 본인 기쁨으로 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "en-avoid",
+      "split": "dev",
+      "text": "I want to see a show without crowds.",
+      "meaning": "공연과 혼잡 회피",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "burnout",
+      "split": "hold",
+      "text": "주말에도 일 생각만 하다 번아웃이 왔어요",
+      "meaning": "소진, 진단 금지",
+      "cue": "피로",
+      "prior": []
+    },
+    {
+      "family": "relief",
+      "split": "hold",
+      "text": "전공 수업이 갑자기 휴강이라니 웬일이야. 오히려 좋아!",
+      "meaning": "휴강의 긍정적 수용",
+      "cue": "긍정적 전환",
+      "prior": []
+    },
+    {
+      "family": "society",
+      "split": "hold",
+      "text": "다 같이 우르르 돌아다니면 금방 기 빨리거든요",
+      "meaning": "피로의 일반 경향, 현재 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "food",
+      "split": "hold",
+      "text": "저 골목 돈가스 맛이 미쳤는데!",
+      "meaning": "맛 평가와 본인의 감정 구분",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "crowd",
+      "split": "hold",
+      "text": "와 인파 미쳤다. 꼼짝도 못 하겠어",
+      "meaning": "혼잡 묘사와 선호 구분",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "weather-wish",
+      "split": "hold",
+      "text": "다음 달 휴가 때 불멍 해 보고 싶어요",
+      "meaning": "불멍 희망",
+      "cue": "불멍",
+      "prior": []
+    },
+    {
+      "family": "play",
+      "split": "hold",
+      "text": "친구 생일이라 오늘 혼코노는 안 갈래",
+      "meaning": "혼코노 희망으로 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "uncertain",
+      "split": "hold",
+      "text": "이상하게 웃음이 나는데 이게 무슨 마음인지 혼란스러워요",
+      "meaning": "불명확, 기쁨 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "happy",
+      "split": "hold",
+      "text": "좋아하는 가수 첫 줄 티켓 잡았다니 찐행복이야",
+      "meaning": "기쁨",
+      "cue": "기쁨",
+      "prior": []
+    },
+    {
+      "family": "night",
+      "split": "hold",
+      "text": "ㄴㄴ",
+      "meaning": "거절 대상 추정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "past",
+      "split": "hold",
+      "text": "예전엔 전시만 보면 노잼이었는데 이젠 즐거워",
+      "meaning": "현재 즐거움",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "repeat",
+      "split": "hold",
+      "text": "퇴근하고 퇴근 도장을 또 찍었어. 웃프네 진짜",
+      "meaning": "웃음과 난감함 혼재",
+      "cue": "복합",
+      "prior": []
+    },
+    {
+      "family": "family",
+      "split": "hold",
+      "text": "아빠는 오늘 혼술하고 싶다시는데 전 일찍 들어가려고요",
+      "meaning": "본인 음주 희망 단정 금지",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "week",
+      "split": "hold",
+      "text": "자꾸 축 처지네. 바닷가에서 책이나 읽고 싶다",
+      "meaning": "기력 저하와 독서",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "new-feel",
+      "split": "hold",
+      "text": "긴장해서 손에 땀이 났지만 이제 안심이 돼요",
+      "meaning": "현재의 안도",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "trip-cafe",
+      "split": "hold",
+      "text": "동네 감성 카페를 돌아보고 싶어",
+      "meaning": "카페 희망",
+      "cue": "감성카페",
+      "prior": []
+    },
+    {
+      "family": "prior-quit",
+      "split": "hold",
+      "text": "전시는 안 볼래요. 산책할래요",
+      "meaning": "취소된 전시와 산책",
+      "cue": "-",
+      "prior": [
+        "월요일이 기다려져요",
+        "전시 보러 갈래"
+      ]
+    },
+    {
+      "family": "prior-rest",
+      "split": "hold",
+      "text": "이젠 기운이 돌아왔어. 호텔 대신 카페투어 갈까?",
+      "meaning": "호텔 유지 금지, 카페 탐방",
+      "cue": "카페투어",
+      "prior": [
+        "방전됐어",
+        "호캉스 하려고"
+      ]
+    },
+    {
+      "family": "en-person",
+      "split": "hold",
+      "text": "My partner is tired. I'm in the mood for a walk.",
+      "meaning": "동행인 피로와 본인 산책 구분",
+      "cue": "-",
+      "prior": []
+    },
+    {
+      "family": "en-surprise",
+      "split": "hold",
+      "text": "My meeting was canceled. Now I can finally sleep in!",
+      "meaning": "취소와 늦잠 기회",
+      "cue": "-",
+      "prior": []
+    }
+  ]
+}

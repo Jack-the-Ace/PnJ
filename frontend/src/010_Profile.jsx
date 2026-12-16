@@ -1,9 +1,11 @@
 // 역할: 저장된 서버 점수와 고정 특성 순서를 받아 12각형과 점수 목록, 검사 이력을 보여준다.
 // 수업 참고: 03_데이터분석 및 시각화/02 데이터분석 및 시각화.ipynb 24번째 셀(In[66])의 축과 실제 값 짝짓기.
 // 수업 외 추가: 삼각함수로 SVG 좌표 계산, 기록 ID별 조회, 화면에서만 반올림.
+import { FriendSetting } from './212_TravelFriend.jsx'
 import { useEffect, useState } from 'react'
 import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
+import { MemberEditor } from './205_MemberFields.jsx'
 
 export function displayDate(iso) {
   return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Seoul' }).format(new Date(iso))
@@ -64,7 +66,8 @@ export function ResultPage({ id, latest, traits }) {
   </main>
 }
 
-export function MyPage({ session, startSurvey, logout, busy }) {
+export function MyPage({ session, startSurvey, logout, busy, lang, onLanguage }) {
+  const en = lang === 'en'
   const [history, setHistory] = useState([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -74,20 +77,24 @@ export function MyPage({ session, startSurvey, logout, busy }) {
     return () => { active = false }
   }, [])
   const { user, latest, draft } = session
-  return <main className="main-pad">
-    <div className="section-context"><Icon name="user" size={18}/> 나의 여행 수첩</div><h1>마이페이지</h1>
+  return <main className="main-pad" lang={lang}>
+    <div className="section-context"><Icon name="user" size={18}/> {en ? 'My travel journal' : '나의 여행 수첩'}</div><h1>{en ? 'My page' : '마이페이지'}</h1>
+    <FriendSetting/>
     <div className="account-grid"><section className="paper account-info"><span className="icon-tile"><Icon name="user"/></span>
       <h2>{user.nickname}</h2><p className="subtle email">{user.email}</p>
-      <p><a className="back-link" href="#plans"><Icon name="map" size={16}/>저장한 여행</a></p>
-      <button className="btn secondary" onClick={logout} disabled={busy}>로그아웃</button></section>
-      <section className="paper history"><h2>성향 검사 기록</h2>
-        {latest && <a className="latest-result" href={'#result/' + latest.id}><span className="section-context">현재 프로필</span><strong>성향 프로필 보기 <Icon name="arrow" size={18}/></strong>
+      <p><a className="back-link" href="#plans"><Icon name="map" size={16}/>{en ? 'Saved trips' : '저장한 여행'}</a></p>
+      <button className="btn secondary" onClick={logout} disabled={busy}>{en ? 'Sign out' : '로그아웃'}</button></section>
+      <section className="paper history"><h2>{en ? 'Travel profile history' : '성향 검사 기록'}</h2>
+        {latest && <a className="latest-result" href={'#result/' + latest.id}><span className="section-context">{en ? 'Current profile' : '현재 프로필'}</span><strong>{en ? 'View profile' : '성향 프로필 보기'} <Icon name="arrow" size={18}/></strong>
           <small>{displayDate(latest.completed_at)} · {latest.version}</small></a>}
-        <p className="subtle">{draft ? '저장 중인 검사 초안이 있어요.' : latest ? '재검사를 완료하면 새 결과가 현재 프로필이 돼요.' : '첫 검사를 완료하면 이곳에 결과가 쌓여요.'}</p>
-        <button className="btn primary" onClick={startSurvey} disabled={busy}>{draft ? '검사 이어가기' : latest ? '재검사 시작' : '검사 시작'}<Icon name="arrow" size={16}/></button>
-        <h3>이전 검사</h3>{error && <p role="alert" className="error">{error}</p>}
-        {!error && history.filter(r => r.id !== latest?.id).length === 0 && <p className="subtle">이전 검사 기록이 없어요.</p>}
+        <p className="subtle">{en ? (draft ? 'You have an unfinished survey.' : latest ? 'Your next result will update your profile.' : 'Your results will appear here.')
+          : draft ? '저장 중인 검사 초안이 있어요.' : latest ? '재검사를 완료하면 새 결과가 현재 프로필이 돼요.' : '첫 검사를 완료하면 이곳에 결과가 쌓여요.'}</p>
+        <button className="btn primary" onClick={startSurvey} disabled={busy}>{en ? (draft ? 'Resume survey' : latest ? 'Retake survey' : 'Start survey')
+          : draft ? '검사 이어가기' : latest ? '재검사 시작' : '검사 시작'}<Icon name="arrow" size={16}/></button>
+        <h3>{en ? 'Previous results' : '이전 검사'}</h3>{error && <p role="alert" className="error">{en ? 'Could not load your results.' : error}</p>}
+        {!error && history.filter(r => r.id !== latest?.id).length === 0 && <p className="subtle">{en ? 'No previous results yet.' : '이전 검사 기록이 없어요.'}</p>}
         {history.filter(r => r.id !== latest?.id).map(r => <a className="history-link" key={r.id} href={'#result/' + r.id}><span>{displayDate(r.completed_at)} · {r.version}</span><Icon name="arrow" size={16}/></a>)}
       </section></div>
+    <MemberEditor owner={user.id} lang={lang} onLanguage={onLanguage}/>
   </main>
 }

@@ -1,7 +1,10 @@
 // 역할: 여행 희망을 코스로 조회하고, 선택한 서버 계획 하나를 P·P&J·J에서 함께 표시한다.
 // [수업 기반] 08/02 langgraph_conditional_edge.py의 route_question 분기, 09/01 github_mcp_client.py의 결과 검사·순회.
 // 입력은 선택한 조건과 본인 세션, 출력은 코스 후보·방문 순서·진행 기록이다. 원문을 브라우저 저장소에 기록하지 않는다.
+import { FriendName } from './212_TravelFriend.jsx'
 import { useEffect, useState } from 'react'
+import { PlaceStatus, PlacePhoto, PlaceName, PlaceLinks, FacilityList, RequestEvidence } from './183_PlaceView.jsx'
+import { anchorStop, guideText, importantChecks } from './182_trip_story.js'
 import { api } from './006_api.js'
 import { Icon } from './011_TravelArt.jsx'
 
@@ -19,19 +22,19 @@ function SourceLink({ url, children }) {
   return url && <a href={url} target="_blank" rel="noopener noreferrer">{children} ↗</a>
 }
 
-function LicensedPhoto({ place }) {
-  if (!place.image_url || !place.image_license) return null
-  return <figure className="guide-photo"><img src={place.image_url} alt={place.name_ko} loading="lazy" referrerPolicy="no-referrer"/>
-    <figcaption>{[place.image_credit, place.image_license].filter(Boolean).join(' · ')}</figcaption></figure>
-}
-
-function PlaceMap({ stop }) {
-  return <SourceLink url={stop.map_url}>{stop.place.name_ko} 지도</SourceLink>
+function StopStory({ stop }) {
+  const {place} = stop
+  // 원자료의 첫 문장에서 사실은 그대로 두고 문장 끝을 표시용으로만 다듬는다.
+  const intro = String(place.description || place.activity_basis || '').split(/(?<=[.!?])\s/)[0]
+  return <>
+    {intro && <p className="stop-intro">{guideText(intro)}</p>}
+    <PlaceLinks place={place} map={stop.map_url}/>
+  </>
 }
 
 function Notes({ entries }) {
   const items = [...new Set((entries || []).filter(Boolean))]
-  return items.length > 0 && <ul className="trip-notes">{items.map(item => <li key={item}>{item}</li>)}</ul>
+  return items.length > 0 && <ul className="trip-notes">{items.map(item => <li key={item}>{guideText(item)}</li>)}</ul>
 }
 
 export function CourseOptions({ result }) {
@@ -52,8 +55,10 @@ export function CourseOptions({ result }) {
     <p className="subtle" role="status">{result.message}</p>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="trip-options">{result.options.map((course, index) => <article className="paper trip-option" key={course.option_id} data-option={course.option_id}>
+      <PlacePhoto place={anchorStop(stopsOf(course))?.place} priority={index===0}/>
       <div className="trip-brow">{kindText(course)} · {course.stop_ids.length}곳</div><h3>{course.concept}</h3>
       <p className="trip-stop-line">{namesOf(course)}</p><Notes entries={course.reasons}/>
+      <RequestEvidence course={course}/>
       {course.checks?.length > 0 && <details><summary>방문 전 확인사항</summary><Notes entries={course.checks}/></details>}
       <button className="btn primary" disabled={Boolean(busy)} onClick={() => choose(course.option_id)} aria-label={(index + 1) + '번 코스 저장하고 열기'}>
         {busy === course.option_id ? '저장 중…' : '이 코스 저장하고 열기'}<Icon name="arrow" size={16}/></button>
@@ -64,7 +69,7 @@ export function CourseOptions({ result }) {
 export function CourseFinder({ previous, reuseInitially }) {
   const [text, setText] = useState('')
   const [reuse, setReuse] = useState(reuseInitially && Boolean(previous))
-  const [places, setPlaces] = useState([])
+  const [places, setPlaces] = useState(null)
   const [placeError, setPlaceError] = useState('')
   const [options, setOptions] = useState({})
   const [result, setResult] = useState(null)
@@ -78,7 +83,7 @@ export function CourseFinder({ previous, reuseInitially }) {
     return () => { active = false }
   }, [loadNumber])
   const change = key => event => setOptions({ ...options, [key]: event.target.value })
-  const list = <><option value="">미정</option>{places.map(place => <option key={place.id} value={place.id}>{place.name_ko}{place.district && ' · ' + place.district}</option>)}</>
+  const list = <><option value="">미정</option>{places?.map(place => <option key={place.id} value={place.id}>{place.name_ko}{place.district && ' · ' + place.district}</option>)}</>
   // 선택하지 않은 조건은 전송하지 않는다. 출발 시각·금액 0·미입력을 서버가 구별해야 한다.
   async function submit(event) {
     event.preventDefault()
@@ -113,7 +118,7 @@ export function CourseFinder({ previous, reuseInitially }) {
         <p className="subtle">정해진 조건만 입력하세요. 이미 잡은 예약은 방문 순서와 시간 검사에 반영해요.</p></details>
       {error && <p role="alert" className="error">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? '코스를 구성하는 중…' : '코스 조회하기'}<Icon name="arrow" size={16}/></button>
-    </form>{result && <CourseOptions result={result}/>}
+    </form>{(!places || busy || placeError || error || result?.status==='unavailable') && <PlaceStatus/>}{result && <CourseOptions result={result}/>}
   </main>
 }
 
@@ -128,12 +133,16 @@ export function SavedPlans() {
     return () => { active = false }
   }, [reload])
   return <main className="main-pad trip-page"><a className="back-link" href="#me"><Icon name="back" size={16}/>마이페이지</a>
-    <div className="page-title"><h1>저장한 여행</h1><a className="btn secondary" href="#travel">미호와 여행 찾기<Icon name="arrow" size={16}/></a></div>
+    <div className="page-title"><h1>저장한 여행</h1><a className="btn secondary" href="#travel"><FriendName withTrip/><Icon name="arrow" size={16}/></a></div>
+    {(!plans || error) && <PlaceStatus/>}
     {error ? <p className="error" role="alert">{error} <button className="text-button" onClick={() => setReload(n => n + 1)}>다시 읽기</button></p>
       : !plans ? <p role="status">계획을 불러오는 중…</p> : !plans.length ? <p>여행 코스를 선택하면 이곳에서 다시 열 수 있어요.</p> :
-        <div className="trip-list">{plans.map(plan => <a className="paper trip-saved" key={plan.id} href={'#plan/' + plan.id}>
+        <div className="trip-list">{plans.map(plan => <article className="paper saved-preview" key={plan.id}>
+          {/* 목록에 포함된 방문만 사용한다. 사진 링크와 계획 열기를 분리해 링크를 중첩하지 않는다. */}
+          {plan.course?.days && <PlacePhoto place={anchorStop(stopsOf(plan.course))?.place}/>}
+          <a className="trip-saved" href={'#plan/' + plan.id}>
           <div><span className="trip-brow">{plan.style} · {statusText[plan.progress?.status || plan.status] || '저장한 코스'}</span><h2>{plan.course?.concept || plan.concept}</h2>
-            <p>{plan.course ? namesOf(plan.course) : plan.stop_names?.join(' → ')}</p></div><Icon name="arrow"/></a>)}</div>}
+            <p>{plan.course ? namesOf(plan.course) : plan.stop_names?.join(' → ')}</p></div><Icon name="arrow"/></a></article>)}</div>}
   </main>
 }
 
@@ -186,13 +195,13 @@ function FreeGuide({ day, progress, nextId }) {
   const next = day.stops.find(stop => stop.place.id === nextId)
   const focus = next || day.stops[0]
   return <div className="free-guide" data-guide="P"><article className="free-focus">
-    <LicensedPhoto place={focus.place}/>
+    <PlacePhoto hasLinks place={focus.place} priority/>
     <div className="free-caption"><span className="trip-brow">{next && progress.status !== 'finished' ? '다음에 들를 곳' : '여행 속 장소'}</span>
-      <h2>{focus.place.name_ko}</h2><p>{[focus.place.district, focus.place.address].filter(Boolean).join(' · ')}</p><PlaceMap stop={focus}/>
-      {focus.hours && <p>운영 안내 · {focus.hours}</p>}{focus.place.reservation && <p>입장 안내 · {focus.place.reservation}</p>}</div>
+      <h2><PlaceName place={focus.place}/></h2><p>{[focus.place.district, focus.place.address].filter(Boolean).join(' · ')}</p><StopStory stop={focus}/>
+      {focus.place.hours && <p>운영 안내 · {focus.place.hours}</p>}{focus.place.reservation && <p>입장 안내 · {guideText(focus.place.reservation)}</p>}</div>
   </article><section className="paper trip-panel"><h3>가볍게 보는 순서</h3><CourseMap stops={day.stops}/>
     <ol className="free-stops">{day.stops.map(stop => <li key={stop.place.id} data-stop-id={stop.place.id}>
-      <span><b>{stop.place.name_ko}</b><small>{roles[stop.role]} · {visits[progress.visits[stop.place.id]]}</small></span><PlaceMap stop={stop}/></li>)}</ol>
+      {focus !== stop && <PlacePhoto hasLinks place={stop.place}/>}<span><b><PlaceName place={stop.place}/></b><small>{roles[stop.role]} · {visits[progress.visits[stop.place.id]]}</small></span>{focus !== stop && <StopStory stop={stop}/>}<small>권장 체류 {range(stop.stay.min_minutes, stop.stay.max_minutes)}</small></li>)}</ol>
     <Nearby day={day}/></section></div>
 }
 
@@ -202,7 +211,7 @@ function BalancedGuide({ day }) {
     {day.stops.map((stop, i) => <div className="balanced-pair" key={stop.place.id}>
       <article className="paper balance-block" data-stop-id={stop.place.id}><div className="balance-time">
         <Icon name="clock" size={18}/><span>{stop.fixed_time || (stop.arrival?.earliest ? Number(stop.arrival.earliest.slice(0, 2)) < 12 ? '오전' : Number(stop.arrival.earliest.slice(0, 2)) < 18 ? '오후' : '저녁' : '방문 ' + (i + 1))}</span></div>
-        <div><span className="trip-brow">{roles[stop.role]}</span><h3>{stop.place.name_ko}</h3><p>권장 체류 {range(stop.stay.min_minutes, stop.stay.max_minutes)}</p>
+        <PlacePhoto hasLinks place={stop.place}/><div><span className="trip-brow">{roles[stop.role]}</span><h3><PlaceName place={stop.place}/></h3><StopStory stop={stop}/>{stop.place.reservation && <p className="visit-caution">{guideText(stop.place.reservation)}</p>}<p>권장 체류 {range(stop.stay.min_minutes, stop.stay.max_minutes)}</p>
           {i < day.stops.length - 1 && <p className="subtle">다음 이동 준비 · <SlotTime moment={stop.departure} basis={day.offset_basis}/></p>}</div></article>
       {i < day.stops.length - 1 && day.free_minutes > 0 && <aside className="balance-free"><Icon name="leaf" size={17}/><div><b>자유 시간 · {Math.floor(day.free_minutes / gaps)}분</b><p>잠시 쉬거나 주변을 둘러보세요.</p></div></aside>}
     </div>)}<Nearby day={day}/></div>
@@ -224,14 +233,14 @@ function DetailedGuide({ day, course }) {
       <div><span>확인한 기본 이용료</span><b>{day.stops.some(stop => stop.fee_won != null) ? cost.known_won.toLocaleString('ko-KR') + '원' : '미확인'}</b><small>{cost.unknown_count ? '미확인 금액 ' + cost.unknown_count + '건' : '교통·선택 구매 별도'}</small></div>
       <div><span>이동 여유</span><b>{day.buffer_minutes}분</b></div></div>
     {day.stops.map((stop, i) => <div key={stop.place.id}><TravelLeg leg={day.legs.find(leg => leg.to_id === stop.place.id)}/>
-      <article className="paper detail-stop" data-stop-id={stop.place.id}><header><span className="trip-brow">방문 {i + 1} · {roles[stop.role]}</span><h3>{stop.place.name_ko}</h3></header>
+      <article className="paper detail-stop" data-stop-id={stop.place.id}><header className="stop-heading"><PlacePhoto hasLinks place={stop.place}/><div><span className="trip-brow">방문 {i + 1} · {roles[stop.role]}</span><h3><PlaceName place={stop.place}/></h3><StopStory stop={stop}/></div></header>
         <dl className="trip-facts"><div><dt>방문 시작</dt><dd><SlotTime moment={stop.arrival} basis={day.offset_basis}/></dd></div>
           <div><dt>출발 예상</dt><dd><SlotTime moment={stop.departure} basis={day.offset_basis}/></dd></div>
           <div><dt>체류</dt><dd>{range(stop.stay.min_minutes, stop.stay.max_minutes)}<small>{stop.stay.basis}</small></dd></div>
           <div><dt>운영·휴무</dt><dd>{stop.hours || '운영시간 미확인'}{stop.place.closed && <small>{stop.place.closed}</small>}</dd></div>
           <div><dt>이용요금</dt><dd>{stop.fee_won != null && <b>{stop.fee_won.toLocaleString('ko-KR')}원 · </b>}{stop.cost || '비용 미확인'}</dd></div>
-          <div><dt>예약·입장</dt><dd>{stop.fixed_time ? stop.fixed_time + ' 고정 예약' : stop.place.reservation || '예약 조건 미확인'}</dd></div>
-        </dl><Notes entries={stop.checks}/><footer><PlaceMap stop={stop}/><SourceLink url={stop.detail_source_url || stop.place.operator_url || stop.place.source_url}>운영 정보 출처</SourceLink>
+          <div><dt>예약·입장</dt><dd>{stop.fixed_time ? stop.fixed_time + ' 고정 예약' : guideText(stop.place.reservation) || '예약 조건 미확인'}</dd></div>
+        </dl><Notes entries={stop.checks}/><footer><SourceLink url={stop.detail_source_url || stop.place.operator_url || stop.place.source_url}>운영 정보 출처</SourceLink>
           {stop.fee_source_url && stop.fee_source_url !== stop.detail_source_url && <SourceLink url={stop.fee_source_url}>요금 안내 출처</SourceLink>}
           {(stop.checked_at || stop.place.retrieved_at) && <small>{(stop.checked_at || stop.place.retrieved_at).slice(0, 10)} 확인</small>}</footer>
       </article></div>)}
@@ -239,7 +248,25 @@ function DetailedGuide({ day, course }) {
   </section>
 }
 
-export function TripGuide({ id }) {
+// 호텔은 첫날 방문 한 건으로 기록한다. 이후 날짜는 같은 시설에서의 활동만 보여 준다.
+function StayGuide({ day, style, hotel, checks, fit }) {
+  return <article className="paper trip-panel" data-guide={style} data-stop-id={day.stops.length ? hotel.id : undefined}>
+    {day.day_index===1 && <PlacePhoto hasLinks place={hotel} priority/>}
+    <h3><PlaceName place={hotel}/></h3>
+    {style === 'P' ? <p>{day.stay.items.join(' · ')}</p> : <ol>{day.stay.items.map(item => <li key={item}>{item}</li>)}</ol>}
+    {day.day_index === 1 && <>
+      <p>{hotel.address}</p>
+      {hotel.operator_url && hotel.source_url !== hotel.operator_url && <SourceLink url={hotel.source_url}>시설 정보 출처</SourceLink>}{' '}
+      <PlaceLinks place={hotel} map={day.stops[0].map_url}/>
+      {fit?.positive_coverage && <FacilityList fit={fit} hotel={hotel}/>}
+      <p className="visit-caution">예약 전 객실별 이용 조건과 요금을 확인해 주세요.</p>
+      {style !== 'P' && <p>공개 입실 안내 {hotel.check_in || '미확인'} · 퇴실 {hotel.check_out || '미확인'} · 예약 전 재확인</p>}
+      {style === 'J' && <Notes entries={checks}/>}
+    </>}
+  </article>
+}
+
+export function TripGuide({ id, lang, onLanguage }) {
   const [plan, setPlan] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -265,22 +292,28 @@ export function TripGuide({ id }) {
     } finally { setBusy(false) }
   }
   if (!plan) return <main className="main-pad"><a className="back-link" href="#plans">저장한 여행</a>
-    {error ? <p className="error" role="alert">{error} <button className="text-button" onClick={() => setReload(n => n + 1)}>다시 읽기</button></p> : <p role="status">여행 계획을 펼치는 중…</p>}</main>
+    <PlaceStatus/>{error ? <p className="error" role="alert">{error} <button className="text-button" onClick={() => setReload(n => n + 1)}>다시 읽기</button></p> : <p role="status">여행 계획을 펼치는 중…</p>}</main>
   const { course, style, progress } = plan
   const next = stopsOf(course).find(stop => progress.visits[stop.place.id] === 'pending')
   const completed = Object.values(progress.visits).filter(value => value === 'visited').length
   const changeProgress = action => update('progress', { action, revision: progress.revision })
   return <main className="main-pad trip-page trip-guide"><a className="back-link" href="#plans"><Icon name="back" size={16}/>저장한 여행</a>
-    <header className="guide-heading-block"><p className="trip-brow">{kindText(course)} · {course.stop_ids.length}곳{course.date && ' · ' + course.date}</p>
+    {onLanguage && <button className="text-button proof-language" type="button" onClick={()=>onLanguage(lang==='en'?'ko':'en')}>{lang==='en'?'한국어':'English'}</button>}
+    <header className="guide-heading-block"><p className="trip-brow">{course.kind === 'stay' ? '숙박 중심' + (course.days.length > 1 ? ' · ' + (course.days.length - 1) + '박 ' + course.days.length + '일' : '') :
+        kindText(course) + ' · ' + course.stop_ids.length + '곳'}{course.date && ' · ' + course.date}
+        {course.kind === 'stay' && course.days.length > 1 && course.days.at(-1).date && ' ~ ' + course.days.at(-1).date}</p>
       <h1>{course.concept}</h1><p className="trip-stop-line">{namesOf(course)}</p>
       {course.timing_status === 'conditional' && <p className="subtle">날짜·이동·운영 조건을 방문 전에 확인해 주세요.</p>}</header>
+    <RequestEvidence course={course} lang={lang} hasLinks/>
     <div className="style-switch" role="group" aria-label="여행 안내 방식">{Object.entries(styles).map(([key, label]) =>
       <button key={key} type="button" aria-label={key} aria-pressed={style === key} disabled={busy} onClick={() => { if (style !== key) update('style', { style: key }) }}>
         <strong>{key}</strong><span>{label}</span></button>)}</div>
     {error && <p className="error" role="alert">{error}</p>}<FixedNotes course={course}/>
+    <Notes entries={importantChecks(course)}/>
     {course.days.map(day => <section key={day.day_index} aria-label={day.day_index + '일차'}>
       {course.days.length > 1 && <h2>{day.day_index}일차 {day.date}</h2>}
-      {day.free_day ? <p className="paper trip-panel">자유 일정 · 정해 둔 방문 장소가 없어요.</p> :
+      {day.stay ? <StayGuide day={day} style={style} hotel={stopsOf(course)[0].place} checks={course.checks} fit={course.request_evidence?.length ? null : course.personalization}/> :
+        day.free_day ? <p className="paper trip-panel">자유 일정 · 정해 둔 방문 장소가 없어요.</p> :
         style === 'P' ? <FreeGuide day={day} progress={progress} nextId={next?.place.id}/> : style === 'P&J' ? <BalancedGuide day={day}/> : <DetailedGuide day={day} course={course}/>}
       {/* 숙박 희망은 장소나 예약이 아니다. 같은 일차에만 표시하고 방문 완료 개수와 비용에 합산하지 않는다. */}
       {day.lodging_request && <aside className="paper trip-panel" aria-label="숙박 희망">

@@ -212,6 +212,82 @@ def test_similarity_only_fills_missing_trips_and_keeps_its_real_score():
     assert [c["personalization"]["score"] for c in result["options"]] == [.9, .8, .7]
 
 
+def test_tied_three_day_courses_prefer_new_anchors_without_changing_scores():
+    dates = future_dates(3)
+    daily = [[part(key, day, .5) for key in "IHGFEDCBA"] for day in dates]
+    cards = chat.select_trips({"daily": daily, "budget": None})["options"]
+    assert [c["stop_ids"] for c in cards] == [list("ABC"), list("DEF"), list("GHI")]
+    assert all(c["personalization"]["score"] == .5 for c in cards)
+    # 검색 결과 입력 순서를 뒤집어도 앞날이 고정되거나 순서만 바꾼 코스가 나오지 않는다.
+    reversed_days = [list(reversed(day)) for day in daily]
+    assert chat.select_trips({"daily": reversed_days, "budget": None})["options"] == cards
+
+
+def test_higher_fit_still_beats_less_overlap_and_fixed_day_is_preserved():
+    dates = future_dates(3)
+    fixed = part("F", dates[0], .9)
+    fixed["fixed"] = [{"place_id": "F", "time": "13:00"}]
+    daily = [[fixed], [part("A", dates[1], .9), part("B", dates[1], .2)],
+             [part(c, dates[2], s) for c, s in zip("XYZ", [.8, .7, .6])]]
+    cards = chat.select_trips({"daily": daily, "budget": None})["options"]
+    assert [c["stop_ids"] for c in cards] == [list("FAX"), list("FAY"), list("FAZ")]
+    assert all(c["fixed"] == fixed["fixed"] for c in cards)
+
+
+def test_discovery_from_an_already_checked_anchor_stays_available_outside_top_three():
+    day = future_dates()[0]
+    main = [part(key, day, .5) for key in "ABCDE"]
+    ranked = {"discovery": [{"place": {"id": key}, "discovery_basis": "평소 활동성과 연결돼요."}
+                            for key in "ABCED"]}
+    discoveries = chat.courses.discovery_options(main, ranked, [])
+    result = chat.select_trips({"budget": None, "daily": [main], "daily_extras": [{"discovery": discoveries}]})
+    assert [c["stop_ids"] for c in result["options"]] == [["A"], ["B"], ["C"]]
+    assert [c["stop_ids"] for c in result["discovery"]] == [["D"], ["E"]]
+    assert all(c["match_kind"] == "discovery" and c["match_reason"] for c in result["discovery"])
+    assert all("match_kind" not in c for c in main)
+
+
+def test_flexible_related_card_needs_an_actual_related_visit():
+    dates = future_dates()
+    day1 = [part(key, dates[0], .9) for key in "ABC"]
+    day2 = [part("D", dates[1], .8)]
+    state = {"daily": [day1, day2], "dates": dates, "budget": None, "flexible": True,
+             "daily_extras": [{"related": day1}, {}]}
+    assert not chat.select_trips(state)["related"]
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_three_day_extra_search_expands_once_and_preserves_first_result_on_failure(monkeypatch, failed):
+    dates = future_dates(3)
+    calls = []
+    partial = False
+
+    async def daily(request, profile, *, candidate_limit, **kwargs):
+        calls.append(candidate_limit)
+        if failed and candidate_limit > 9:
+            if partial:
+                return {"status": "ok", "retrieval": [], "options": [part("X", request.date, .9)],
+                        "lookup_complete": False, "message": "일부 조회"}
+            return {"status": "unavailable", "retrieval": [], "options": [], "message": "조회 중단"}
+        main = [part(f"P{i:02d}", request.date, .9) for i in range(candidate_limit)]
+        return {"status": "ok", "options": main, "related": main, "retrieval": [],
+                "remaining_by_kind": {"direct": 40}, "remaining_best_fit": {"direct": .9}}
+
+    monkeypatch.setattr(chat.courses, "propose", daily)
+    monkeypatch.setenv("PNJ_WEATHER_ENABLED", "0")
+    request = chat.StyleTurn(start_date=dates[0], end_date=dates[-1], text="매일 전시를 보고 싶어요.")
+    result = asyncio.run(chat.recommend(request, {}))
+    assert calls == [9] * 3 + [21] * (1 if failed else 3)
+    assert result["status"] == "ok" and len(result["options"]) == 3
+    assert len(result["related"]) == (0 if failed else 2)
+    assert ("추가 조회" in result["message"]) == failed
+    if failed:
+        # 일부만 조회한 결과가 오더라도 처음 확인한 여행을 줄이지 않는다.
+        partial = True
+        retry = asyncio.run(chat.recommend(request, {}))
+        assert retry["options"] == result["options"] and "추가 조회" in retry["message"]
+
+
 def test_budget_shortage_searches_beyond_first_nine_anchors_and_past_dates_stop(monkeypatch):
     calls = []
     async def daily(request, profile, *, candidate_limit, **kwargs):
@@ -263,6 +339,7 @@ def test_conversation_server_ownership_and_raw_boundaries(tmp_path,monkeypatch):
         for i,client in enumerate((member,stranger)):
             password="phase10-test-only"
             assert client.post("/api/register",json={"email":f"travel-{i}@example.com","nickname":"격리",
+                               "gender":"other","age":30,"country":"KR","region":"서울",
                                "password":password,"password_confirm":password}).status_code==201
         secret="원문표식-테스트전용"
         m=member.post("/api/travel/mood",json={"text":secret+" 피곤해"}).json()

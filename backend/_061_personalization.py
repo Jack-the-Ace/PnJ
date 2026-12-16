@@ -374,6 +374,12 @@ def evaluate(place, mind, filters, context, profile, cosine, mode, emotions, ind
              "profile": "이번 방문 활동과 관련된 근거가 있는 축만 중립값 0.5에서 조정",
              "semantic": "독립적인 긍정 문맥의 코사인을 (cos+1)/2로 환산" if similarity is not None
                          else "독립적 긍정 문맥·임베딩이 없거나 해당 비교 모드에서 제외"}
+    if activity is None:
+        notes["activity"] = "일치 여부를 확인할 선호 근거가 없어요." if preferences else "점수에 적용할 희망 활동이 없어요."
+    if trait_score is None:
+        notes["profile"] = "성향을 제외한 비교예요." if mode == "current" else "채점에 쓸 완료 성향이 없어요."
+    elif not used:
+        notes["profile"] = "방문 활동과 연결되는 성향 축이 없어 기존 중립 기준값 0.5만 적용했어요."
     score, components = weighted_score(dict(activity=activity, mood=mood, profile=trait_score, semantic=similarity), notes)
     if independent_semantic:
         # 유사도를 계산했더라도 요청한 세부 주제의 특정 프로그램이 실제 운영되는지는 별도 사실이다.
@@ -495,8 +501,10 @@ def rank_candidates(places, mind, filters, profile, similarities=None, mode="com
             continue
         if "교류 프로그램" in core_activities or "사교" in context[3]:
             candidate["checks"].append("교류할 수 있는 공간·프로그램이에요. 당일 참여자와 대화 여부는 달라질 수 있어요.")
-        # 출처의 ID가 달라도 같은 이름과 주소면 일정에 중복으로 넣지 않는다.
-        identity = (place.name_ko.casefold().strip(), (place.address or place.district or place.id).strip())
+        # 같은 주소에서 띄어쓰기만 다른 이름은 하나로 본다. 같은 건물의 다른 시설이나 이름이
+        # 비슷한 별개 공원을 임의로 합치지 않도록 주소와 정식 명칭을 함께 비교한다.
+        identity = ("".join(place.name_ko.casefold().split()),
+                    "".join((place.address or place.district or place.id).casefold().split()))
         prior = unique_places.get(identity)
         if prior:
             rejected["같은 장소"] += 1

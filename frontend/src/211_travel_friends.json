@@ -1,0 +1,32 @@
+{
+  "friends": [
+    {
+      "id": "yuri", "ko": "유리", "en": "Yuri", "order": 1, "active": true,
+      "color": "peach", "koMark": "유리", "enMark": "Yuri",
+      "card": "Yuri_1.png", "chat": "Yuri_chat_1.png", "fullBody": "Yuri_전신.png",
+      "silhouette": "ribbon", "frame": {"center": 47.73, "head": 8.64, "knee": 72.5, "foot": 93.46, "frontScale": 1, "backScale": 1},
+      "profile": {"x": 50, "y": 0, "eye": 31, "zoom": 1.32}, "matte": "#f6e7e2"
+    },
+    {
+      "id": "min", "ko": "민", "en": "Min", "order": 2, "active": true,
+      "color": "sky", "koMark": "민", "enMark": "Min",
+      "card": "Min_1.png", "chat": null, "fullBody": "Min_전신1.webp",
+      "silhouette": "jacket", "frame": {"center": 50.99, "head": 6.15, "knee": 73.7, "foot": 94.19, "frontScale": 1, "backScale": 1},
+      "profile": {"x": 50, "eye": 28, "y": 0, "zoom": 1.48}, "matte": "#d4e8f2"
+    },
+    {
+      "id": "mia", "ko": "미아", "en": "Mia", "order": 3, "active": true,
+      "color": "lavender", "koMark": "미아", "enMark": "Mia",
+      "card": "Mia_1.png", "chat": null, "fullBody": "Mia_전신1.png",
+      "silhouette": "dress", "frame": {"center": 49.27, "head": 1.17, "knee": 71, "foot": 99.02, "frontScale": 1, "backScale": 1},
+      "profile": {"x": 51, "eye": 24, "y": 0, "zoom": 1.47}, "matte": "#b5add2"
+    },
+    {
+      "id": "jun", "ko": "준", "en": "Jun", "order": 4, "active": true,
+      "color": "forest", "koMark": "준", "enMark": "Jun",
+      "card": "Jun_1.png", "chat": null, "fullBody": "Jun_전신.webp",
+      "silhouette": "shirt", "frame": {"center": 50.18, "head": 5.86, "knee": 73.7, "foot": 94.19, "frontScale": 1, "backScale": 1},
+      "profile": {"x": 50, "eye": 28, "y": 0, "zoom": 1.48}, "matte": "#d8e8d9"
+    }
+  ]
+}

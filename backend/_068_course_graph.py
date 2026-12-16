@@ -14,6 +14,7 @@ from . import _053_tourism_mcp as catalog
 from . import _054_tourism_graph as tourism
 from . import _062_recommendation_graph as anchors
 from . import _067_course_schedule as scheduling
+from . import _207_course_evidence as evidence
 from ._015_intent import Contract
 
 
@@ -61,7 +62,7 @@ class CourseState(TypedDict, total=False):
 
 
 MULTIDAY = re.compile(r"(?:[1-9]\d*|하룻|하루|한|두|세)\s*박|(?:[2-9]|\d{2,})\s*일(?:간|짜리|동안|여행)|이틀|사흘|며칠간|overnight|multi.day|(?:[2-9]|\d{2,}|two|three|four)\s*[- ]?\s*days?\b", re.I)
-ONLY = re.compile(r"한\s*(?:곳|군데|장소)만|(?:춤|산책|전시|관람|체험|수업|휴식|카페|공연)(?:만|만을)|just one (?:place|stop)|only (?:want to )?(?:dance|rest|walk)|single stop", re.I)
+ONLY = re.compile(r"한\s*(?:곳|군데|장소)(?:만|에(?:서)?\s*(?:오래|계속))|(?:춤|산책|전시|관람|체험|수업|휴식|카페|공연)(?:만|만을)|just one (?:place|stop)|only (?:want to )?(?:dance|rest|walk)|single stop", re.I)
 
 
 def trip_span(text):
@@ -126,9 +127,19 @@ def read_request(state):
                 "ordered_stops": bool(re.search(r"다음|차례로|순서로|먼저|이어서|\bthen\b", request.text, re.I)),
                 "single_stop": request.single_stop or bool(ONLY.search(request.text)),
                 "fixed_place_id": fixed.place_id if fixed else None, "fixed_time": fixed.time if fixed else None}
-    settings["strict_conditions"] = state.get("daily_segment", False)
+    # 저장 가능한 코스는 별도 실습 화면을 거쳐도 미확인 필수·회피 조건을 허용하지 않는다.
+    settings["strict_conditions"] = True
     settings["late_night"] = state.get("earlier_turn", {}).get("late_night", False)
     settings["linked_activities"] = state.get("earlier_turn", {}).get("linked_activities", [])
+    # 명시적으로 '먼저/보고/다음'을 언급한 경우에만 활동 순서를 제한한다.
+    # 기준 장소와 실제 첫 방문지가 다를 수 있어 이동시간 계산 전에 순서를 확정한다.
+    if len(settings["linked_activities"]) == 2:
+        steps = [v for v in anchors.rules.mentions(request.text.lower(), anchors.rules.ACTIVITIES)
+                 if v[2] in settings["linked_activities"]]
+        if len(steps) == 2 and steps[0][2] != steps[1][2] and re.search(
+                r"보고|다음|이후|먼저|들렀다|갔다가|(?:관람\s*)?후|\b(?:then|before|followed by)\b",
+                request.text[steps[0][1]:steps[1][0]], re.I):
+            settings["activity_order"] = [v[2] for v in steps]
     return {**base, "status": "ready", "settings": settings, "named_places": eligible_names}
 
 
@@ -246,6 +257,10 @@ def compose_courses(state):
     discovery = list(state.get("discovery", []))
     ranking = state["ranking"]
     for anchor in state["batch"]:
+        rules = anchor.get("trace", {}).get("rules", {})
+        if any("unknown" in rules.get(key, {}).values() for key in ("required", "avoided")):
+            rejected.append("필수·회피 조건의 근거를 확인하지 못했어요. 조건을 다시 확인해 주세요.")
+            continue
         area = state["areas"][anchor["place"]["id"]]
         course, reason = scheduling.build_course(anchor, area["places"], area["facts"], state["settings"],
                                                  ranking["mind"], ranking["filters"])
@@ -261,13 +276,25 @@ def compose_courses(state):
                 if not profile_reason:
                     profile_reason = ("이번 활동과 연결되는 검사 응답은 중립에 가까워요." if traits else
                                       "이 활동과 연결할 성향 근거가 적어서 현재 요청을 기준으로 골랐어요.")
+                # 활동·기분·주제 근거 없이 성향만 0.5인 경우도 산식은 유지한다.
+                # 다른 채널의 실제 일치 결과로 50%가 나올 때는 이 설명을 붙이지 않는다.
+                if (components["profile"]["effective_weight"] == 1 and
+                        all(axis["direction"] == "neutral" for axis in traits)):
+                    profile_reason = "평소 성향의 중립 기준만 반영한 점수예요. 여행 희망과 얼마나 맞는지는 알기 어려워요."
                 mood_note = components["mood"]["note"] if components["mood"]["value"] is not None else (
                     "말씀하신 기분과 이 장소를 연결할 단서가 적어서 감정 점수는 더하지 않았어요."
                     if ranking["mind"].emotions or ranking["extras"] else "여행 희망과 장소 자료를 바탕으로 골랐어요.")
                 course["personalization"] = {"score": anchor["score"], "components": components, "traits": traits,
+                                              "positive_coverage": trace["positive_coverage"], "rules": trace["rules"],
+                                              "cosine": trace["cosine"], "experience_features": trace["experience_features"],
                                               "profile_reason": profile_reason, "mood_reason": mood_note,
                                               "priority": list(anchors.ranking.priority(anchor)),
                                               "semantic_status": ranking["semantic_status"]}
+                # 073이 실제 요리·식음료 단서와 연결한 공개 업장 ID일 때만 요청한 항목명을 보존한다.
+                labels = state.get("earlier_turn", {}).get("food_labels")
+                if labels and anchor["place"]["id"] in state.get("public_names", {}):
+                    course["personalization"]["food_labels"] = labels
+                evidence.explain_combination(course, ranking.get("core_activities", []))
             if course["match_kind"] == "discovery":
                 discovery.append(course)
             else:
@@ -275,6 +302,21 @@ def compose_courses(state):
         elif reason:
             rejected.append(reason)
     return {"proposals": proposals, "discovery": discovery, "rejected": rejected}
+
+
+def discovery_options(options, ranking, additional):
+    """같은 일정 검사를 이미 통과한 발견 후보도 별도 카드에서 선택할 수 있도록 돌려준다."""
+    # 희망 활동이 없을 때는 061의 메인·발견 목록에 같은 시설이 들어갈 수 있다.
+    # 068은 MCP 중복 조회를 막기 위해 이미 확인한 ID를 건너뛴다. 073에서 최종 TOP 3와
+    # 비교하기 전에 이를 모두 지워 버리지 않도록 발견 근거가 있는 코스만 별도로 참조한다.
+    by_anchor = {stop["place"]["id"]: course for course in options
+                 for stop in course["days"][0]["stops"] if stop["role"] == "anchor"}
+    eligible = []
+    for candidate in ranking.get("discovery", []):
+        course = by_anchor.get(candidate["place"]["id"])
+        if course and candidate.get("discovery_basis"):
+            eligible.append({**course, "match_kind": "discovery", "match_reason": candidate["discovery_basis"]})
+    return eligible + additional
 
 
 def check_courses(state):
@@ -337,14 +379,19 @@ async def propose(request, profile, *, candidate_limit=None, daily_segment=False
         # 한 회전에서 새 ID를 한 개 이상 소비한다. 확대된 카탈로그에서 날짜에 맞는 후순위까지 검사한다.
         state = await GRAPH.ainvoke(initial, config={"recursion_limit": 4000})
     options = state["proposals"] if state["status"] == "ok" else []
-    related = []
+    related, discoveries = [], []
     if daily_segment and state.get("ranking"):
         ranked = state["ranking"]
         if ranked["filters"].activities or ranked["mind"].desired or ranked["mind"].preferences:
             related = list(options)
+        if options:
+            discoveries = discovery_options(options, ranked["ranked"], state.get("discovery", []))
     result = {"status": state["status"], "message": state["message"], "options": options,
-              "related": related, "discovery": state.get("discovery", []) if state["status"] == "ok" else [],
+              "related": related, "discovery": discoveries,
               "retrieval": state["calls"]}
+    # 073이 일차를 합칠 때에는 조합이 끝난 뒤 실제 방문일 기준으로 한 번만 붙인다.
+    if not daily_segment and options and state.get("ranking"):
+        evidence.attach({**result, "mind": state["ranking"]["mind"].model_dump()})
     if candidate_limit and state.get("ranking"):
         if state["ranking"].get("failure") and state["ranking"].get("earlier", {}).get("recommendations"):
             result["lookup_warning"] = "전체 관광 목록으로 넓힌 조회가 실패했어요. 처음 조회에서 확인한 후보만 표시해요."

@@ -82,6 +82,9 @@ class Place(BaseModel):
     @field_validator("source_url", "image_url", "operator_url", "coordinate_source_url")
     @classmethod
     def public_link(cls, value):
+        # 원본을 덮어쓰지 않고 중복된 HTTPS 접두사만 제거한 뒤 같은 검사를 한다.
+        if value and value.startswith("https://https://"):
+            value = value.removeprefix("https://")
         if value:
             url = urlsplit(value)
             if url.scheme != "https" or not url.hostname or url.username or url.password:
@@ -302,6 +305,27 @@ def neighborhoods(filters):
     return {"by_anchor": result}
 
 
+class Hotel(Place):
+    """169의 공개 시설 정보. 체크인 범위와 개별 조건의 설명은 시각이나 보장 여부로 바꾸지 않는다."""
+    check_in: str | None = None
+    check_out: str | None = None
+    ott: str | None = None
+    account: str | None = None
+    delivery: str | None = None
+    dining: str | None = None
+    aliases: list[str] = Field(default_factory=list)
+    facilities: list[str] = Field(default_factory=list)
+
+
+def read_hotels():
+    rows = json.loads(Path(__file__).with_name("169_seoul_hotels.json").read_text(encoding="utf-8"))["places"]
+    items = [Hotel.model_validate(row) for row in rows]
+    if (len({h.id for h in items}) != len(items)
+            or any(h.district not in DISTRICTS or h.category != "호텔" or not h.id.startswith("stay:") for h in items)):
+        raise ValueError("숙박시설 유형과 소재지를 확인해 주세요.")
+    return items
+
+
 def build_server():
     """[수업 기반] MCP 연동.pdf 26쪽. stdio 호출로만 구동하며 쓰기 도구를 등록하지 않는다."""
     from fastmcp import FastMCP
@@ -329,6 +353,11 @@ def build_server():
     def course_neighborhoods(filters: NeighborhoodFilter) -> dict:
         """선택할 핵심 장소의 주변 공개 장소와 출처가 있는 운영·요금·이동 기록을 조회한다."""
         return neighborhoods(filters)
+
+    @server.tool(annotations=annotations)
+    def seoul_hotels() -> dict:
+        """숙소 중심 여행 전용 공개 호텔 목록. 날짜별 재고와 예약 정보는 포함하지 않는다."""
+        return {"places": [p.model_dump() for p in read_hotels()]}
 
     return server
 

@@ -72,10 +72,38 @@ EVENTS = {
 QUOTE = re.compile(r"""“[^”]*”|‘[^’]*’|"[^"]*"|(?<!\w)'[^']*'(?!\w)""")
 PAST = re.compile(scope.PAST.pattern + r"|아까|아침엔|새벽엔|싶었|전에는|before that|earlier|\bwanted\b")
 NEGATED = re.compile(r"^\s*(?:하|해|되|워|이|스럽)?(?:지|진|지는|지도|은|는|이|가|다고)?\s*(?:건\s*|것은\s*)?(?:않|아니|못)")
+# '울적한 곡'은 작품 묘사, '우울한 건 아냐'는 부정이어서 현재 내 기분을 확인한 근거로 쓰지 않는다.
+NOT_SELF_REPORT = re.compile(
+    r"^(?:증|장애|으?면(?!서)|았을\s*때|한\s*(?:곡|노래|사진|장면|내용|이야기)|"
+    r"(?:한|했던|다는|하다는|았다는|았던)\s*(?:게|건|것(?:은|이)?)\s*(?:아니|아냐))")
 NOT_WANTED = re.compile(r"싶(?:진|지|지는)\s*않|안\s*(?:끌|땡|당기|당겨|내키|가고)|내키지\s*않|별로(?:야|예|$)")
 UNCLEAR = re.compile(r"모르겠|모르네|모르지|모르죠|모르겟|알\s*수가?\s*없|가늠이\s*안|헷갈|모르다|"
                      r"\b(?:not sure|can't tell|don't know|haven't figured out|not certain)\b")
 FEELING_TARGET = re.compile(r"기분|마음|감정|느낌|how i feel|(?:my |i'm )?feelings?|what i(?:'m| am) feeling")
+
+# [수업 기반] 06/03 셀 4·6처럼 입력을 정규화한 뒤 필요한 표현을 찾는다.
+# [변경 이유] 같은 말도 문맥에 따라 달라지므로 빈도로 합치기 전에 절·주어·시점을 검사한다.
+# 015의 슬픔과 149의 실험용 표는 유지한다. 016의 mentions는 길이가 같은 경우 앞선 항목을
+# 남기므로 공감에서만 '우울'과 '슬픔', '마음이 놓이다'와 '홀가분하다'를 구별할 수 있다.
+# '가라앉았어'처럼 변화의 결과가 지금도 이어지는 구어체에서는 과거 표지를
+# 단어로 함께 읽는다. '어제', '가라앉았었어', '가라앉았으면'은 102의 시점·희망 검사를 남긴다.
+SETTLED = r"가라앉(?:았(?!었|던|으면|을))?"
+DISPLAY_MOODS = {
+    "우울함": r"우울(?!증|장애)",
+    "울적함": r"울적|기분(?:이|은|도)?\s*(?:좀\s*|너무\s*)?꿀꿀",
+    "안심": r"안심|마음(?:이|은|도)?\s*(?:좀\s*|한결\s*)?놓",
+    "괜찮음": r"기분(?:이|은|도)?\s*(?:좀\s*)?괜찮",
+    "기분 처짐": r"기분(?:이|은|도)?\s*(?:좀\s*|많이\s*)?" + SETTLED,
+    "가라앉음": r"마음(?:이|은|도)?\s*(?:좀\s*|한결\s*)?" + SETTLED,
+    **{key: value for key, value in MOOD_TERMS.items() if key != "안심"},
+}
+DISPLAY_ACTIVITY = {**ACTIVITY, "혼술": r"혼술|혼자(?:서)?\s*술"}
+# 감기는 사용자가 직접 말한 일로만 받는다. 증상에서 추측하지 않고 과거·가정·간접 전달은 제외한다.
+CURRENT_EVENTS = {
+    "감기": r"감기(?:에)?\s*걸(?:려(?:서|요|$)|렸(?!었|던|을|대|다[고던]|지만\s*다\s*나))",
+    "할 일": r"(?<![가-힣])(프로젝트|과제|업무|일|공부|준비)(?:을|를|도)?\s*(?:열심히\s*|마저\s*)?(?:해|끝내|마쳐)야\s*(?:하|해|되|돼)",
+    "활동 미희망": r"아무\s*것도\s*(?:하고\s*싶(?:지|진|지는)\s*않|안\s*하고\s*싶)",
+}
 
 
 def add(values, *new):
@@ -87,8 +115,10 @@ def add(values, *new):
 
 def feeling_terms(clause, past, subject):
     """감정의 근거와 시점, 부정 여부를 어구별로 판정한다. 직접과 간접 근거는 따로 남긴다."""
-    for start, end, word in base.mentions(clause, MOOD_TERMS):
+    for start, end, word in base.mentions(clause, DISPLAY_MOODS):
         left, right = clause[:start], clause[end:]
+        if NOT_SELF_REPORT.match(right):
+            continue
         if scope.NONMOOD.search(right) or re.match(r"^(?:운|한|로운|는|될)\s*(?:일|사람|하루|길|가사|공간)", right):
             continue
         if re.search(r"(?:배터리|폰|기기|노트북|시계|battery|phone|laptop|watch).{0,10}$", left):
@@ -117,7 +147,7 @@ def feeling_terms(clause, past, subject):
 
 def plans(clause, prior):
     """활동 앞뒤의 부정 범위와 취소를 분리한다. 보조 어휘는 표시 전용이며 015에 재주입하지 않는다."""
-    terms = base.mentions(clause, {**ACTIVITY, **CONDITIONS})
+    terms = base.mentions(clause, {**DISPLAY_ACTIVITY, **CONDITIONS})
     if scope.META_NEG.search(clause) or base.UNCLEAR_NEGATION.search(clause):
         yield "unknown", "부정 범위"
         return
@@ -184,6 +214,9 @@ def describe(text, previous=None):
     # 102의 화자 규칙을 살리면서 인용문과 ‘아까는 … 지금은 …’의 시점을 별개로 처리한다.
     cleaned = base.normalize(QUOTE.sub(" ", text))
     cleaned = re.sub(r"\s+(?=지금은|오늘은|이제는|지금\s|now i\b)", ". ", cleaned)
+    # 102의 '었는데' 분리가 바뀌기 전 시점의 표지까지 지우지 않도록 절 경계만 조정한다.
+    # '지만'은 원래 102가 인식하는 경계이므로 같은 문장 안의 화자도 보존한다.
+    cleaned = re.sub(r"(?<=났)는데(?=\s*이제\s+)|(?<=걸렸었)는데", "지만", cleaned)
     cleaned = re.sub(r"(?<=모르겠고),?\s+", ". ", cleaned)
     cleaned = re.sub(r"\b(?:if|whether) i(?: am| feel|'m)\b", "if feeling", cleaned)
     cleaned = re.sub(r"(?<=했)는데(?=\s)", ". ", cleaned)
@@ -228,8 +261,28 @@ def describe(text, previous=None):
             else:
                 add(data["unknown"], "대상")
         for key, word in feelings:
+            # '화가 났었는데 이제…'에서 앞 절의 분노는 현재 감정이 아니다. 자기 발화에서
+            # 변화 전 상태가 확인될 때만 진정으로 읽고, 단독 '마음이 가라앉다'는 단정하지 않는다.
+            if key == "emotions" and word in {"가라앉음", "안심"}:
+                previous_feelings = ("불안",) if word == "안심" else ("분노", "불안", "짜증")
+                for old in previous_feelings:
+                    if old in data["emotions"] and re.search(r"이제|지금|한결|다가", clause):
+                        data["emotions"].remove(old)
+                        add(data["past_emotions"], old)
+                if word == "가라앉음" and set(data["past_emotions"]) & {"분노", "불안", "짜증"}:
+                    word = "진정"
             add(data[key], word)
         if not scope.FUTURE.search(clause) or re.search(r"about tomorrow", clause):
+            if not past:
+                if "감기" in data["events"] and re.search(r"다\s*나았|다\s*나아|완쾌|(?:이제|이젠)\s*안\s*아파", clause):
+                    data["events"].remove("감기")
+                for name, pattern in CURRENT_EVENTS.items():
+                    match = re.search(pattern, clause)
+                    if match and not (NEGATED.match(clause[match.end():]) or NOT_SELF_REPORT.match(clause[match.end():])):
+                        add(data["events"], name)
+                        if name == "할 일":
+                            # 자유 입력을 보관하지 않고 위 여섯 가지 명사 중 확인한 일만 공감에 남긴다.
+                            data["task"] = match.group(1)
             for name, pattern in EVENTS.items():
                 match = re.search(pattern, clause)
                 if match and not NEGATED.match(clause[match.end():]):

@@ -4,10 +4,14 @@
 """
 
 import hashlib
+import json
 import os
+import re
 import secrets
 import sqlite3
 import time
+from pathlib import Path
+from typing import Annotated, Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -39,7 +43,68 @@ class Login(BaseModel):
         return address.normalized.casefold()
 
 
-class Registration(Login):
+# [수업 기반] 08 LangGraph AI Agent/04 multi-agent.py 86~90행의 Literal과 Field.
+# [PnJ 적용] 회원 화면의 다섯 값만 받는다. 나이는 생년월일 없이 적는 현재 만 나이다.
+Gender = Literal["female", "male", "other"]
+Age = Annotated[int, Field(ge=1, le=120)]
+Residence = Annotated[str, Field(min_length=1, max_length=80)]
+TYPE = re.compile(r"[EI][NS][TF][JP]")
+
+
+def normalized_type(value):
+    # 소문자와 외부 공백만 허용한다. 비슷하게 보이는 비아스키 문자가 섞이면 거절한다.
+    if value is None:
+        return None
+    if isinstance(value, str):
+        code = value.strip()
+        if not code:
+            return None
+        if code.isascii() and TYPE.fullmatch(code.upper()):
+            return code.upper()
+    raise ValueError("목록에 있는 MBTI를 선택하거나 비워 주세요.")
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    gender: Gender
+    age: Age
+    country: Residence
+    region: Residence
+    mbti: str | None = None
+
+    @field_validator("country", "region", mode="before")
+    @classmethod
+    def residence(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if not value.isprintable():
+                raise ValueError("거주지에 줄바꿈이나 보이지 않는 문자를 넣지 마세요.")
+        return value
+
+    @field_validator("mbti", mode="before")
+    @classmethod
+    def mbti_type(cls, value):
+        return normalized_type(value)
+
+
+class ProfilePatch(Profile):
+    """이전 회원도 원하는 항목만 채울 수 있다. 기존 필수 항목을 지우는 요청은 막는다."""
+    gender: Gender | None = None
+    age: Age | None = None
+    country: Residence | None = None
+    region: Residence | None = None
+
+    @field_validator("gender", "age", "country", "region")
+    @classmethod
+    def keep_required(cls, value):
+        # 생략한 필드에는 이 검사가 실행되지 않는다. 명시적 null만 여기서 거절한다.
+        if value is None:
+            raise ValueError("필수 항목을 비울 수 없어요.")
+        return value
+
+
+class Registration(Login, Profile):
     nickname: str = Field(min_length=1, max_length=30)
     password: str = Field(min_length=8, max_length=128)
     password_confirm: str = Field(min_length=8, max_length=128)
@@ -58,16 +123,101 @@ class Registration(Login):
         return self
 
 
+# [수업 기반] 01_Python/01_basic.py 69~83행의 사전·집합과 08 LangGraph AI Agent/04 multi-agent.py 86~90행의 입력 제한.
+# [변경 이유] 고정 Literal과 화면 목록을 따로 갱신하면 허용 ID가 어긋날 수 있다.
+# 211에서 활성 ID만 읽는다. 이미지 연결 여부나 표시 순서는 회원 선택값을 바꾸지 않는다.
+def active_avatar_ids(friends):
+    ids = set()
+    active = set()
+    for friend in friends:
+        key = friend.get("id")
+        if (not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", key)
+                or key in ids or not isinstance(friend.get("active"), bool)):
+            raise ValueError("여행 친구의 식별자와 활성 여부를 확인해 주세요.")
+        ids.add(key)
+        if friend["active"]:
+            active.add(key)
+    return frozenset(active)
+
+
+AVATAR_CATALOG = Path(__file__).resolve().parents[1] / "frontend" / "src" / "211_travel_friends.json"
+ACTIVE_AVATARS = active_avatar_ids(json.loads(AVATAR_CATALOG.read_text(encoding="utf-8"))["friends"])
+
+
+class AvatarPatch(BaseModel):
+    """이미지 경로나 회원 번호를 받지 않고 여행 친구의 선택값만 허용한다."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    avatar_id: str | None = None
+
+    @field_validator("avatar_id")
+    @classmethod
+    def check_avatar(cls, value):
+        if value is not None and value not in ACTIVE_AVATARS:
+            raise ValueError("선택할 수 있는 여행 친구를 확인해 주세요.")
+        return value
+
+
 def insert_user(db, registration, password_hash):
     """DB의 고유 제약으로 동시에 도착한 동일 이메일 가입도 한 번만 허용한다."""
     try:
         cursor = db.execute(
-            "INSERT INTO users(nickname, email, password_hash) VALUES (?, ?, ?)",
-            (registration.nickname, registration.email, password_hash),
+            """INSERT INTO users(nickname, email, password_hash, gender, age, country, region, mbti)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (registration.nickname, registration.email, password_hash, registration.gender,
+             registration.age, registration.country, registration.region, registration.mbti),
         )
     except sqlite3.IntegrityError:
         raise HTTPException(409, "이미 가입한 이메일입니다.") from None
     return cursor.lastrowid
+
+
+def settings_owner(db, request):
+    """프로필과 여행 친구 설정은 현재 세션이 가리키는 본인에게만 허용한다."""
+    owner = current_user(db, request)["id"]
+    if request.query_params:
+        raise HTTPException(422, "회원 번호 등 조회 조건은 사용할 수 없어요.")
+    # [추가 개념] 다른 탭에서 쿠키가 바뀌는 순간에도 예전 화면의 입력이 새 계정에 쓰이지 않게 한다.
+    # 이 헤더는 인증이나 소유자 선택에 사용하지 않고, 이미 인증된 회원과 비교만 한다.
+    expected = request.headers.get("x-pnj-account")
+    if expected is not None and expected != str(owner):
+        raise HTTPException(401, "로그인한 회원이 변경됐어요.")
+    return owner
+
+
+def avatar(db, request, changes=None):
+    """선택을 별도로 저장해 다른 탭의 프로필·검사·여행 계획을 덮어쓰지 않는다."""
+    owner = settings_owner(db, request)
+    # [추가 개념] model_fields_set은 요청에 실제로 들어온 필드만 담는다.
+    # {}는 유지하고 {"avatar_id": null}만 초기화한다. 알 수 없는 예전 값은 읽을 때만 가린다.
+    if changes is not None and "avatar_id" in changes.model_fields_set:
+        db.execute("UPDATE users SET avatar_id = ? WHERE id = ?", (changes.avatar_id, owner))
+    key = db.execute("SELECT avatar_id FROM users WHERE id = ?", (owner,)).fetchone()["avatar_id"]
+    return {"avatar_id": key if key in ACTIVE_AVATARS else None}
+
+
+def profile(db, request, changes=None):
+    """세션이 가리키는 회원 한 명만 읽고 수정한다. 추천이나 다른 응답에 거주 정보는 싣지 않는다."""
+    owner = settings_owner(db, request)
+    if changes is not None:
+        # 명시적인 mbti: null은 삭제, 빠진 키는 유지한다. 허용된 열은 Profile 안에서만 고른다.
+        values = changes.model_dump(exclude_unset=True)
+        keys = [k for k in Profile.model_fields if k in values]
+        if keys:
+            assignments = ", ".join(f"{key} = ?" for key in keys)
+            db.execute(f"UPDATE users SET {assignments} WHERE id = ?",
+                       (*[values[key] for key in keys], owner))
+    return dict(db.execute("SELECT gender, age, country, region, mbti FROM users WHERE id = ?",
+                           (owner,)).fetchone())
+
+
+def tone(db, user_id):
+    """인증한 회원이 입력한 유효한 유형 중 표현에 쓸 한 글자만 전달한다."""
+    row = db.execute("SELECT mbti FROM users WHERE id = ?", (user_id,)).fetchone()
+    try:
+        code = normalized_type(row["mbti"]) if row else None
+    except ValueError:
+        return ""
+    return code[2] if code else ""
 
 
 def verify_password(db, credentials):

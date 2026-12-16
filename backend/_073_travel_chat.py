@@ -8,14 +8,14 @@ import asyncio
 import re
 from datetime import date, datetime, timedelta, timezone
 from itertools import combinations, product
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from pydantic import Field, field_validator, model_validator
 
 from . import _016_baseline as rules
-from ._125_display_guard import companion_reply
+from . import _176_talk as speech
 from ._052_tourism_data import server_setting
 from ._054_tourism_graph import course_lookup_session
 from . import _053_tourism_mcp as catalog
@@ -26,12 +26,47 @@ from ._081_experience_intent import ExperienceIntent, core_evidence, extract_exp
 from ._083_seoul_weather import forecast_for_day
 from ._090_trip_choices import mean_fit, ordered_choices
 from . import _121_refinement as refinement
+from . import _170_dialog as dialog
+from . import _193_turn as spoken
+from . import _207_course_evidence as evidence
+from . import _171_stay as stay
 from ._144_request_scope import CompanionChoice, personal_words, cancelled_places, ALCOHOL
 
 
 class ChatMood(MindState):
+    # [PnJ 적용] 추천 해석기에는 넘기지 않는 탭 전용 단서다. 원문을 재전송하지 않도록 허용표만 받는다.
+    talk_cues: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator("talk_cues")
+    @classmethod
+    def known_cues(cls, values):
+        if not set(values) <= speech.TALK_CUES:
+            raise ValueError("대화 단서를 확인해 주세요.")
+        return values
+
     # 탭 안에서만 동행인의 선택을 보관한다. 015의 본인 희망·MCP 인자와 분리한다.
+    # 015에 없는 업종을 '독서'나 '호텔'로 바꾸지 않는다. 탭에서도 원문 대신 허용한 키만 받는다.
+    visit_requests: dict[Literal["독립서점", "서점", "만화방"],
+                         Literal["희망", "추가", "필수", "추가 필수"]] = Field(default_factory=dict)
     companions: list[CompanionChoice] = Field(default_factory=list, max_length=64)
+    outside: bool = False
+    hotels: dict[str, bool] = Field(default_factory=dict, max_length=12)
+
+    @field_validator("hotels")
+    @classmethod
+    def public_hotels(cls, values):
+        if values and not set(values) <= {p.id for p in catalog.read_hotels()}:
+            raise ValueError("숙소 선택을 확인해 주세요.")
+        return values
+    stay_tags: list[str] = Field(default_factory=list, max_length=24)
+
+    @field_validator("stay_tags")
+    @classmethod
+    def known_stay(cls, values):
+        if not set(values) <= dialog.STAY_MARKS:
+            raise ValueError("숙박 조건을 확인해 주세요.")
+        return list(dict.fromkeys(values))
+
     active_preference: bool = False
     experience: ExperienceIntent = Field(default_factory=ExperienceIntent)
     repeat_activity: bool = False
@@ -62,6 +97,10 @@ class MoodTurn(Contract):
 
 class StyleTurn(MoodTurn):
     mood: ChatMood = Field(default_factory=ChatMood)
+    # 32개를 모두 쓴 뒤에도 이유 질문과 마지막 조건 철회는 가능하다. 실제 조건은 33개를 받지 않는다.
+    question: str = Field(default="", max_length=1000)
+    seoul_offer: bool = False
+    omit: list[Annotated[str, Field(max_length=128)]] = Field(default_factory=list, max_length=48)
     start_date: str | None = None
     end_date: str | None = None
     # 여행 선택 전까지만 탭이 보낸 추가 입력을 차례로 반영한다. 원문을 DB나 MCP로 넘기지 않는다.
@@ -83,12 +122,52 @@ class StyleTurn(MoodTurn):
         return self
 
 
-def mood_turn(text):
+# [수업 기반] 01_basic.py 69~72행. 이전 선택을 복사하고 언급된 업종만 변경한다.
+VISIT = re.compile(r"독립\s*(?:서점|책방)|동네\s*책방|서점|책방|만화\s*방")
+def visit_requests(text, prior=None):
+    """현재 본인 절에서 요청한 업종과 강도만 남긴다. 관련 시설명이나 책 읽기는 별개다."""
+    requests = dict(prior or {})
+    for part in re.split(r"[.?!,;\n]|(?:고|면)\s+나서", text):
+        for match in VISIT.finditer(part):
+            head, tail = part[:match.start()], part[match.end():]
+            label = "만화방" if match[0].startswith("만화") else "독립서점" if match[0].startswith("독립") else "서점"
+            if re.search(r"친구|동생|엄마|아빠|일행|동료",head) and not re.search(r"나는|저는|내가|제가|같이|함께",head):
+                continue
+            # ‘빼지 마’는 삭제 지시가 아니다. 앞에서 확정된 강도도 보존한다.
+            if re.search(r"(?:빼|취소하|제외하|지우|철회하)지\s*(?:마|말|않)",tail):
+                continue
+            if re.search(r"싶대|다는데|다더라|갔었|다녀왔|근처|앞에서",tail):
+                continue
+            if (re.search(r"^(?:은|는|을|를|도|에|만|방문|다시|이번엔|이제는?|그냥|\s)*(?:말고|취소|빼|제외|철회|대신|안\s*갈|싫|가지\s*않|가고\s*싶지|필요\s*없)",tail)
+                    or re.search(r"안\s*갈\s*$",head)):
+                # ‘서점은 빼’에는 앞서 특정한 독립서점도 포함된다.
+                requests.pop(label,None)
+                if label == "서점":
+                    requests.pop("독립서점",None)
+                continue
+            if re.search(r"않|말아|안\s*가|싶었|싶다던|갈까\s*말까",tail):
+                continue
+            if not (re.search(r"가고|시퍼|싶|갈래|들르|들러|들를|방문|추천|넣|추가|갈까|구경|둘러|꼭|반드시|필수|가자",part)
+                    or re.fullmatch(r"\s*(?:에서|에|도|만)?(?:요)?\s*",tail)):
+                continue
+            # 순서와 필수 여부를 독립적으로 유지한다. ‘그 뒤에 꼭’의 한쪽만 잃지 않는다.
+            old = requests.get(label, "")
+            after = "추가" in old or re.search(r"그\s*다음|그\s*뒤|이어서|이후에|다음에|추가|(?:서점|책방|방)도",part)
+            must = "필수" in old or rules.NEED.search(part) or re.search(r"^만(?:\s|$)",tail)
+            requests[label] = ("추가 필수" if after else "필수") if must else ("추가" if after else "희망")
+    return requests
+
+
+def mood_turn(text, *, tone=""):
     """추천은 015 상태로 계산한다. 117·118·125가 만드는 공감 표현은 화면으로만 보낸다."""
-    empathy = companion_reply(text)
+    empathy = speech.companion_reply(text, tone=tone)
+    cues = speech.mood_cues(text)
+    safety = dialog.stay_tags(text).intersection({*spoken.CHECKS, *spoken.DETAILS, "식품 확인", "접근 확인", "동반 좌석 확인", "이동수단 확인"})
     companions = []
-    text = personal_words(text, choices=companions)
-    state = analyze(text).state
+    text = dialog.solo_refusal(personal_words(spoken.subject_boundaries(text), choices=companions))
+    # 표시에서 걸러 낸 기기·게임의 방전이 015에서 다시 본인의 피로가 되지 않도록
+    # 같은 문맥 판정을 사용한다. 장소·필수 조건은 아래에서 원래 문장으로 검사한다.
+    state = analyze(speech.intent_text(text)).state
     mentioned = [area for area in catalog.DISTRICTS if area in text]
     avoided = [area for area in mentioned if ranking.tourism.excludes_term(text, area)]
     districts = [area for area in mentioned if area not in avoided]
@@ -96,7 +175,9 @@ def mood_turn(text):
     spans = list(SPAN.finditer(text))
     duration = mentioned_days(spans[-1]) if spans else None
     active = any(ranking.positive_mention(text, m) for m in refinement.ENERGETIC.finditer(text))
-    return {"state": ChatMood(**state.model_dump(), companions=companions, active_preference=active,
+    return {"state": ChatMood(**state.model_dump(), talk_cues=cues, companions=companions, active_preference=active,
+                              visit_requests=visit_requests(text),
+                              outside=dialog.region(text), hotels=dialog.hotel_choices(text), stay_tags=sorted(dialog.stay_tags(text) | safety),
                               energetic=energy, experience=extract_experience(text),
                               repeat_activity=frequency(text)[0],
                               district=districts[0] if len(districts) == 1 else None,
@@ -265,6 +346,7 @@ class TravelState(TypedDict, total=False):
     lodging: str | None
     after_night: bool
     stay_notes: list[str]
+    stay: dict
 
 
 def prepare_segment(turn, dates, text, notes):
@@ -306,11 +388,26 @@ def prepare_segment(turn, dates, text, notes):
     # '신나는 곳'은 희망 분위기다. '신나'가 현재의 감정으로 중복 반영되지 않도록 분리한다.
     active_preference = any(ranking.positive_mention(text, m) for m in refinement.ENERGETIC.finditer(text))
     text = refinement.ENERGETIC.sub("참여할 곳", text)
-    changed_feeling = analyze(text).state.emotions or ranking.ENERGY.search(text)
-    corrected = bool(changed_feeling and re.search(r"지금은|이제는?|이젠|정정|기분이\s*바뀌", text))
+    if active_preference and re.fullmatch(r"\s*(?:밖에서|밖에|외출해서)?\s*참여할 곳[ ]*(?:싶어|싶어요)?[. !]*", text):
+        text = "참여할 곳"
+    changed_feeling = analyze(speech.intent_text(text)).state.emotions or ranking.ENERGY.search(text)
+    # 감정이 해소되어 새 레이블이 없어도 예전 감정을 재사용하지 않는다.
+    corrected = bool((changed_feeling and re.search(r"지금은|이제는?|이젠|정정|기분이\s*바뀌", text))
+                     or spoken.changed_now(text))
+    text = spoken.mood_scope(text)
     if corrected:
         previous.emotions = []
-    if OPEN_STYLE.fullmatch(text.strip()):
+    text = re.sub(r"보여\s*주(?:세요|실래요)|보여\s*줘", "보고 싶어", text)
+    text = re.sub(r"전시[를 ]*볼\s*거예요", "전시 보고 싶어요", text)
+    text = re.sub(r"찾아\s*(?:줘|주세요)", "가고 싶어", text)
+    text = re.sub(r"혼술(?=하고|을|하러|할래|하자|$)", "음주", text)
+    text = re.sub(r"(?<!art )\bmuseums?\b", "art museum", text, flags=re.I)
+    if len(text) > 1000:
+        return {**base, "status":"clarify", "message":"해석한 조건이 1,000자를 넘었어요. 원하는 조건을 조금 줄여 주세요."}
+    # 별도 활동이 없는 '외출'은 그날만 열린 탐색으로 남긴다. 공통 조건이 있다면 삭제하지 않는다.
+    text = re.sub(r"^(?:에?만\s*)?(?:외출할래|나갈래|관광하고\s*싶어)(?:요)?[.! ]*$", "", text.strip())
+    if (OPEN_STYLE.fullmatch(text.strip()) or dialog.action(text) in {"go", "keep", "yes", "chat"}
+            or re.fullmatch(r"(?:아무\s*데나|어디든)\s*(?:추천해\s*(?:줘|주세요)|괜찮[아어요]*|좋[아아요]*)[.?!]*", text.strip())):
         text = ""
     # 첫 답변의 명시 지역은 스타일 답변에서 방문 지역을 새로 말하기 전까지만 사용한다.
     district = turn.mood.district if not any(area in text for area in catalog.DISTRICTS) else None
@@ -321,7 +418,12 @@ def prepare_segment(turn, dates, text, notes):
                     "experience": turn.mood.experience.model_dump(),
                     "active_preference": active_preference or (turn.mood.active_preference and not refinement.CHANGE.search(text)),
                     "late_night": bool(refinement.LATE.search(text))}
-    mind = analyze(text, previous).state
+    if names:
+        earlier_turn["food_labels"] = [k for k, pat in FOODS.items() if re.search(pat, rules.normalize(text), re.I)]
+    mind = analyze(speech.intent_text(text), previous).state
+    # 전시 후 카페에서 쉬려는 경우 두 희망을 다른 방문으로 확인할 수 있다.
+    if {"전시","카페"} <= set(mind.desired) and re.search(r"전시.{0,20}(?:보고|다음|후).{0,32}카페|exhibit(?:ion)?.{0,28}(?:then|before|followed by).{0,20}caf[eé]",text,re.I):
+        earlier_turn["linked_activities"] = ["전시","카페"]
     # ‘그대로 두고 추가’한 경우 장소 하나가 양쪽 활동을 다 할 필요는 없지만, 완성 코스는 둘 다 충족해야 한다.
     for phrase in reversed(turn.refinements):
         if (keep := refinement.PRESERVE.search(phrase)) and rules.ADD.search(phrase):
@@ -359,7 +461,7 @@ def spread_independent_wishes(turn, dates, text, whole):
     # 음주·춤·사교가 하나의 방문 경험일 수 있다. 완결된 다른 활동과 함께 말한 경우만 날짜를 나눈다.
     nightlife = {"클럽", "음주", "춤", "사교", "교류 프로그램", "자유 댄스", "야간 활동"}
     for clause in clauses:
-        mind = analyze(clause).state
+        mind = analyze(speech.intent_text(clause)).state
         experience = extract_experience(clause)
         labels = set(mind.desired + experience.primary)
         if not rules.WANT.search(clause) or not labels:
@@ -413,11 +515,105 @@ def merge_turns(state):
     notes = []
     try:
         words = []
+        # 날짜·개인 조건을 해석하기 전에 서비스 지역을 검사한다. 원문은 요청 안에서만 비교한다.
+        tags = set(turn.mood.stay_tags)
+        started_in_room = "숙박 중심" in tags
+        originally_outside = turn.mood.outside
+        outside = turn.mood.outside
         alcohol = False
         for original in [turn.text, *turn.refinements]:
-            scoped = personal_words(original, turn.mood, turn.mood.companions, alcohol=alcohol)
+            scoped = personal_words(spoken.subject_boundaries(original), turn.mood, turn.mood.companions, alcohol=alcohol)
+            scoped = dialog.solo_refusal(scoped, tags)
+            turn.mood.visit_requests = visit_requests(scoped, turn.mood.visit_requests)
+            was_outside = outside
+            outside = dialog.region(scoped, outside)
+            turn.mood.hotels = dialog.hotel_choices(scoped, turn.mood.hotels)
+            tags = dialog.stay_tags(scoped, tags)
+            tags = spoken.constraints(original,tags)
+            if dialog.limited_transport(original):
+                tags.add("이동수단 확인")
+            if dialog.needs_seat_check(original):
+                tags.add("동반 좌석 확인")
+            if (any(turn.mood.hotels.values()) and not dialog.OUT.search(scoped)
+                    and tags.isdisjoint({"집에서 휴식","숙박 제외"})):
+                tags.add("숙박 중심")
+            if (tags & {"숙박 중심", "숙박 희망"} and re.search(r"금주\s*장소|주류\s*판매|알레르기|알러지|휠체어|단차|계단", original)):
+                tags.add("호텔 필수 미확인")
+            if dialog.HOTEL.search(original) and re.search(r"휠체어|계단|단차|접근성", original) and not dialog.OUT.search(original):
+                tags.update({"숙박 중심", "호텔 필수 미확인"})
+            if was_outside and not outside:
+                if "예약 유지" in tags:
+                    raise refinement.Clarification("서울 밖 기존 예약은 바꾸지 않았어요. 숙소와 별도로 서울에서 할 활동을 여행 스타일에 적어 주세요.")
+                tags.discard("숙소 지정")
+                words = [dialog.OUTSIDE.sub("", w) for w in words]
             alcohol |= bool(ALCOHOL.search(scoped))
             words.append(refinement.ensure_short(scoped))
+        turn.mood.stay_tags = sorted(tags)
+        dates, _, notices = period(turn)
+        initial = {"dates":dates, "notes":notices, "options":[], "calls":[], "mind":turn.mood.model_dump()}
+        if outside:
+            location = next((m[0] for m in dialog.OUTSIDE.finditer(" ".join(words))), "서울 이외 지역")
+            wants = " · ".join(k for k in [*dialog.PLANS, "숙소 지정", "숙박 중심"] if k in tags)
+            return {**initial, "status":"outside", "message":f"{location} 쪽을 원하시는군요. "
+                    + (f"{wants} 요청을 확인했어요. " if wants else "")
+                    + "현재 PnJ는 서울만 안내해요. 인천 등 서울 밖의 숙소와 주변 장소는 조회할 수 없어요. 서울에서 비슷한 여행을 찾아드릴까요?"}
+        if tags & spoken.PENDING:
+            raise refinement.Clarification(spoken.pending_message(tags))
+        # 첫 턴의 식품 안전 요청은 뒤에서 메뉴를 지정해도 사라지지 않는다.
+        if "식품 확인" in tags and "숙박 중심" not in tags and (
+                {"카페","식사"} & set(turn.mood.desired)
+                or any(re.search(r"음식|맛집|식사|식당|먹고|카페|디저트|café|cafe|dining|restaurant|meal",w,re.I)
+                       or any(re.search(pattern,w,re.I) for pattern in FOODS.values()) for w in words)):
+            return {**initial, "status":"empty",
+                    "message":"알레르기 성분과 교차 접촉을 확인할 수 없어 음식점이나 카페를 확정하지 않았어요. 방문 전 운영처에 확인해 주세요."}
+        if "이동수단 확인" in tags:
+            raise refinement.Clarification("이동수단 제한이 있군요. 구간별 교통편과 환승을 확인할 수 없어 조건에 맞는 코스를 확정하지 않았어요.")
+        if "동반 좌석 확인" in tags:
+            raise refinement.Clarification("휠체어 이용 시 동반 좌석 배치는 확인되지 않았어요. 해당 시설에서 확인하기 전에는 조건이 맞는다고 안내하기 어려워요.")
+        if originally_outside and not outside:
+            turn.mood.outside = False
+        if any(dialog.action(w) == "ambiguous" for w in words):
+            raise refinement.Clarification("원하시는 활동인지, 피하고 싶은 활동인지 한 번만 확인해 주세요.")
+        if "숙박 중심" in tags and not any(dialog.ROOM.search(w) for w in words) and any(dialog.OUT.search(w) for w in words) and not started_in_room:
+            # "전시 → 숙소도 추천"은 분리된 요청이며 전시를 지우지 않는다.
+            if not tags.intersection({"배달", "넷플릭스", "객실만", "객실 식사", "OTT", "포장"}):
+                tags.discard("숙박 중심")
+        # 숙소가 부가 희망으로 분류돼도 객실 필수 조건이 있으면 관광 코스로 대체할 수 없다.
+        if "숙박 희망" in tags and ("호텔 필수 미확인" in tags or any(t.startswith("필수:") for t in tags)):
+            tags.add("숙박 중심")
+        if "숙박 중심" in tags:
+            # 일차 기간은 기존 달력 계산을 거친다. 객실에서 할 일을 관광지 이름 검색으로 흘려보내지 않는다.
+            merged = refinement.ensure_short("\n".join(w for w in words if w))
+            dates, text, notices = period(turn.model_copy(update={"text":merged}))
+            if not dates or dates[0] and dates[0] < datetime.now(KST).date().isoformat():
+                return {**initial, "status":"unsupported", "message":notices[-1] if not dates else "이미 지난 여행일이 포함되어 있어요."}
+            prior = MindState.model_validate(turn.mood.model_dump(include=set(MindState.model_fields)))
+            if spoken.changed_now(merged):
+                prior.emotions = []
+            mind = analyze(speech.intent_text(merged), prior).state.model_dump()
+            mind["visit_requests"] = turn.mood.visit_requests
+            mind["stay_tags"] = sorted(tags)
+            mind["companions"] = [v.model_dump() for v in turn.mood.companions]
+            return {**initial, "mind":mind, "notes":notices, "dates":dates,
+                    **stay.stay_request(turn, text, tags, mind, dates)}
+        if pause := dialog.rest_notice(words, tags, turn.mood.desired):
+            return {**initial, **pause}
+        if "숙박 제외" in tags:
+            # 집에서 잔다는 조건을 보존한 뒤, 관광지 검색에는 낮 활동만 보낸다.
+            words = [dialog.HOME_SLEEP.sub(" ", word) for word in words]
+        if "예약 유지" in tags:
+            nearby = any(re.search(r"근처|주변|도보|nearby", w, re.I) for w in words)
+            if nearby and not any(a in w for w in words for a in catalog.DISTRICTS):
+                return {**initial, "status":"empty", "message":"예약 숙소는 그대로예요. 숙소에서 가까운 곳인지 확인하려면 위치가 필요해요. 방문할 서울 자치구를 알려 주세요."}
+            if not any(dialog.OUT.search(w) for w in words) and not turn.mood.desired:
+                raise refinement.Clarification("예약한 숙소는 바꾸지 않을게요. 주변에서 하고 싶은 활동이 있으세요?")
+            if nearby:
+                words = [re.sub(r"근처|주변|nearby", "", w, flags=re.I) for w in words]
+            words = [re.sub(r"(?:호텔|숙소)[은는을를 ]*(?:이미\s*)?예약(?:했|해|은|을)\S*|(?:I (?:already )?)?booked (?:a |the |my )?hotel", " ", w, flags=re.I) for w in words]
+        if any(re.search(r"캠핑(?:장)?", w) and not re.search(r"캠핑(?:장)?[은는이가을를 ]*(?:싫|말고|빼|제외)", w) for w in words):
+            if not any(re.search(r"강동그린웨이|노을캠핑장", w) for w in words):
+                return {**initial, "status":"empty","message":"캠핑장 숙박 가능일과 예약을 확인할 수 없어요. 호텔로 대신하지 않을게요. 방문할 캠핑장 이름을 알려 주세요."}
+        words = [re.sub(r"다음\s*날", "둘째 날", w) if re.search(r"첫\s*날", w) else w for w in words]
         cancelled = []
         if any(refinement.REMOVE.search(v) or "제외" in v for v in words):
             try:
@@ -436,6 +632,10 @@ def merge_turns(state):
         turn.refinements = [v for v in words[1:] if v.strip(" .,!?")]
         if turn.refinements:
             turn, notes = refinement.replay(turn, period, catalog.DISTRICTS)
+        if "예약 유지" in tags:
+            notes.append("기존 숙소 예약은 그대로 두고 외출 일정만 찾아요. 숙소와의 거리와 이동은 미확인이에요.")
+        if turn.omit:
+            cancelled.extend(p.name_ko for p in catalog.read_places(catalog.RECOMMENDATION_CATALOG) if p.id in turn.omit)
     except refinement.Clarification as error:
         return {"status":"clarify", "message":str(error), "notes":[], "dates":period(turn)[0],
                 "options":[], "calls":[], "mind":turn.mood.model_dump()}
@@ -444,7 +644,17 @@ def merge_turns(state):
         notes.append(f"{choice.person}의 {roles[choice.role]} 사항인 ‘{choice.label}’ 항목은 본인의 희망과 구분했어요.")
     if "금주 장소" in turn.mood.experience.required or "금주 장소" in turn.text:
         notes.append("개인이 술을 마시지 않는 것과 장소 전체의 금주 조건은 달라요. 시설 전체 금주 여부가 미확인인 곳은 제외했어요.")
+    # '숙소에서는 잠만'을 숙소 주소로 읽으면 뒤에 있는 전시 희망까지 사라진다.
+    if re.search(r"잠만", turn.text):
+        turn.text = re.sub(r"(?:숙소|호텔)[에서는은 ]*(?:그냥\s*)?잠만\s*(?:자고|잘\s*거고|잘래요?|자)", " ", turn.text)
+        notes.append("숙박은 잠만 자는 용도로 두고 외출 일정을 찾아요. 숙소와 이동은 미확인이에요.")
+    # "호캉스는 싫고"의 부정이 뒤의 외부 활동에 붙지 않도록 거절한 숙박 절만 걷어 낸다.
+    if dialog.NEG_STAY.search(turn.text) and (refinement.ENERGETIC.search(turn.text) or dialog.OUT.search(turn.text)):
+        turn.text = re.sub(r"(?:호캉스|호텔|숙소)[는은 ]*(?:싫고|말고|대신)", "", turn.text)
     lodging, text = refinement.accommodation(turn.text)
+    if re.fullmatch(r"(?:하루\s*종일\s*)?(?:외부\s*)?관광(?:하고\s*싶어|할래|할\s*거예요)[요.! ]*", text.strip()):
+        text = ""
+        notes.append("관광을 원하셔서 여러 주제의 서울 방문지를 살펴봤어요.")
     after_night = bool(lodging and refinement.NIGHT.search(text) and refinement.active(text) & refinement.NIGHT_ACTIVITIES)
     if lodging:
         notes.append(f"방문지 근처 {lodging}에서 묵고 싶다고 하셨어요. 숙소 영업·빈방·가격·예약과 실제 이동시간은 확인되지 않았어요.")
@@ -465,6 +675,10 @@ def merge_turns(state):
                 segment["earlier_turn"]["excluded_places"] = cancelled
         notes.append(f"이번 일정에서 {', '.join(cancelled)} 방문을 제외했어요.")
     mind = result["mind"]
+    if turn.mood.visit_requests:
+        mind["visit_requests"] = turn.mood.visit_requests
+    mind["stay_tags"] = sorted(tags)
+    mind["companions"] = [v.model_dump() for v in turn.mood.companions]
     if (result["status"] == "ready" and "음주" in mind["avoided"] and not mind["desired"]
             and not mind["required"] and not mind["preferences"]
             and any(v.label == "음주" and v.role == "desired" for v in turn.mood.companions)):
@@ -519,6 +733,11 @@ def organize_days(turn):
             continue
         # 일차를 지정한 새 활동은 이전 턴의 일반 희망을 대체한다. 회피·필수·감정·예산은 이어받는다.
         mood = turn.mood
+        # 특정 날만 외출한다면 다른 날은 외부 휴식 시설을 강제로 방문하지 않는다.
+        if (re.search(r"(?:날|일차)에?만\s*(?:외출|나갈|나가)", text + " " + " ".join(turn.refinements))
+                and re.search(r"쉬|휴식", phrases[index]) and not dialog.OUT.search(phrases[index])):
+            segments.append(None)
+            continue
         if rules.mentions(phrases[index], rules.ACTIVITIES) or extract_experience(phrases[index]).primary:
             mood = mood.model_copy(update={"desired": [], "experience": ExperienceIntent(
                 required=mood.experience.required, avoided=mood.experience.avoided)})
@@ -532,6 +751,8 @@ def organize_days(turn):
 
 async def get_days(state):
     """해당 날짜별로 068의 운영·활동·회피 검사를 수행한다. 날짜 미정이면 같은 조회 결과를 재사용한다."""
+    if state.get("stay"):
+        return await stay.lookup(state)
     seen, daily, calls, limits = {}, [], list(state.get("calls", [])), []
     decisions, daily_extras, remaining = [], [], []
     notes = list(state.get("notes", []))
@@ -572,6 +793,10 @@ async def get_days(state):
             seen[cache_key] = result
         result = seen[cache_key]
         complete = result.get("lookup_complete", True)
+        if state.get("options") and (not complete or result["status"] == "unavailable"):
+            # 보조 조회가 일부만 성공해도 최초의 온전한 여행을 축소된 결과로 교체하지 않는다.
+            return {"status": "ok", "calls": calls,
+                    "message": state["message"] + " 추가 조회가 어려워 먼저 확인한 코스만 보여 드려요."}
         if not complete:
             warning = result.get("lookup_warning") or result["message"]
             if warning not in notes:
@@ -606,7 +831,10 @@ async def get_days(state):
                 "calls":calls, "day_decisions":decisions}
     return {"daily": daily, "daily_extras": daily_extras, "remaining": remaining,
             "limits": limits, "calls": calls, "day_decisions":decisions, "notes": notes,
-            "mind": state["mind"] if "segments" in state else result.get("state", state["mind"])}
+            "mind": state["mind"] if "segments" in state else {**result.get("state", state["mind"]),
+                      # 062는 015의 어휘만 돌려준다. 그 밖의 요청은 207 대조 전까지 유실시키지 않는다.
+                      "visit_requests":state["mind"].get("visit_requests",{}),
+                      "companions":state["mind"].get("companions",[]), "stay_tags":state["mind"].get("stay_tags",[])}}
 
 
 def combined_course(parts, budget, day_indices=None):
@@ -635,6 +863,10 @@ def combined_course(parts, budget, day_indices=None):
     reasons = list(dict.fromkeys(v for p in parts for v in p["reasons"]))
     checks = list(dict.fromkeys(v for p in parts for v in p["checks"]))
     info = [p["personalization"] for p in parts]
+    # 원래 코스 응답 형식을 지키되 새로 기록하는 날짜별 조건·유사도는 daily에서만 읽는다.
+    # 첫날의 단일 검사 결과를 전체 여행의 근거로 복제하지 않는다.
+    single_day_fields = {"positive_coverage", "rules", "cosine", "experience_features"}
+    summary = {key: value for key, value in info[0].items() if key not in single_day_fields}
     # 점수를 계산할 근거가 없는 날을 0점으로 나누면 정보가 적다는 이유로 순위가 내려간다.
     scored_days = [p for p in info if p["score"] is not None]
     averages = {k: sum(p["components"][k]["contribution"] for p in scored_days) / len(scored_days)
@@ -646,15 +878,15 @@ def combined_course(parts, budget, day_indices=None):
             "match_kind": match_kind, "match_reason": match_reason, "fixed": [f for part in parts for f in part["fixed"]],
             "days": days, "stop_ids": ids, "checks": checks + notes, "reasons": reasons,
             "cost": cost, "timing_status": "conditional", "personalization": {
-                **info[0], "score": float(mean_fit([p["score"] for p in scored_days])) if scored_days else None,
+                **summary, "score": float(mean_fit([p["score"] for p in scored_days])) if scored_days else None,
                 "components": {k: {"contribution":v} for k,v in averages.items()},
                 "daily": info, "profile_reason": " / ".join(dict.fromkeys(p["profile_reason"] for p in info)),
                 "mood_reason": " / ".join(dict.fromkeys(p["mood_reason"] for p in info))}}
 
 
-def sorted_trips(state, daily, kinds):
+def sorted_trips(state, daily, kinds, selected=()):
     """각 일차의 후보를 다시 합쳐 예산·중복 방문·자정 경계를 검사하고 실제 코스 적합도로 정렬한다."""
-    for order, parts in ordered_choices(daily, state.get("flexible"), kinds, state["budget"]):
+    for order, parts in ordered_choices(daily, state.get("flexible"), kinds, state["budget"], selected):
         visits = [part for part in parts if part is not None]
         course = combined_course(visits, state["budget"], [i for i, part in enumerate(parts) if part is not None])
         if course:
@@ -682,7 +914,11 @@ def extra_trips(state, section, used):
             daily.append(main)
             continue
         # 명시한 날짜별 희망은 보존한다. 한 날짜에서 다른 경험을 고르면 나머지 날은 원래 희망을 유지할 수 있다.
-        candidates = extras.get(section, []) + main
+        candidates = extras.get(section, [])
+        # 한 날짜만 고르는 여행에서는 다른 날의 무관한 메인 후보가 '또 다른 선택'을 채우면 안 된다.
+        # 여러 날을 연결할 때만 나머지 일정을 채울 메인 후보가 필요하다.
+        if not state.get("flexible") and len(state["daily"]) > 1:
+            candidates = candidates + main
         available = {}
         for course in candidates:
             ids = tuple(course["stop_ids"])
@@ -691,7 +927,11 @@ def extra_trips(state, section, used):
         daily.append(list(available.values()))
     kinds = {"discovery"} if section == "discovery" else {"direct", "nearby"}
     result = []
-    for _, course in sorted_trips(state, daily, kinds):
+    related = {(day, tuple(part["stop_ids"])) for day, extras in enumerate(state["daily_extras"])
+               for part in extras.get("related", [])}
+    for order, course in sorted_trips(state, daily, kinds):
+        if section == "related" and not any((day, ids) in related for day, ids in enumerate(order[-1])):
+            continue
         if not used.intersection(course["stop_ids"]):
             used.update(course["stop_ids"])
             result.append({**course, "rank": len(result) + 1})
@@ -741,18 +981,22 @@ def select_trips(state):
     chosen, sets = [], set()
     # 조회 범위를 넓힐지는 모든 여행일을 합친 뒤 결정한다. 직접 코스가 세 개면 연관 경험은 추가 영역에 둔다.
     for kind in ("direct", "nearby"):
-        for order, course in sorted_trips(state, state["daily"], {kind}):
-            identity = frozenset(course["stop_ids"])
-            if identity not in sets:
-                sets.add(identity)
-                chosen.append((order, course))
-                if len(chosen) == 3:
+        # 앞 카드가 확정될 때마다 090의 동점 비교 기준만 갱신한다. 최대 세 자리, 후보가 없으면 즉시 끝낸다.
+        for _ in range(3 - len(chosen)):
+            selected = [course for _, course in chosen]
+            for order, course in sorted_trips(state, state["daily"], {kind}, selected):
+                identity = frozenset(course["stop_ids"])
+                if identity not in sets:
+                    sets.add(identity)
+                    chosen.append((order, course))
                     break
+            else:
+                break
         if len(chosen) == 3:
             break
     # 대안이 들어왔어도 표시 순위·퍼센트는 직접 코스와 똑같은 원점수 정렬을 따른다.
     options = [{**course, "rank": rank} for rank, (_, course) in
-               enumerate(sorted(chosen, key=lambda item: item[0]), 1)]
+               enumerate(sorted(chosen, key=lambda item: item[0][:2]), 1)]
     more = wider_limit(state, options)
     if more is not None:
         return {"status": "ready", "candidate_limit": more}
@@ -768,7 +1012,20 @@ def select_trips(state):
     for name in ("related", "discovery"):
         if options and any(day.get(name) for day in state.get("daily_extras", [])):
             extras[name] = extra_trips(state, name, used)
-    return {"status": "ok" if options else "empty", "options": options, "message": message, **extras}
+    result = {"status": "ok" if options else "empty", "options": options, "message": message,
+              "related": [], "discovery": [], **extras}
+    # 하루 9개씩으로는 3일 × (메인 3 + 관련 2 + 발견 2)개의 서로 다른 방문을 채우지 못할 수 있다.
+    # 점수로 인한 재조회와 합쳐 한 번만, 실제 후순위가 있으면서 동점 중복 또는 보조 후보 부족일 때만 넓힌다.
+    remaining = state.get("remaining", [])
+    active = sum(any(day) for day in state["daily"])
+    if (state.get("candidate_limit", 9) == 9 and not state.get("flexible") and active > 1
+            and len(options) == 3 and any(remaining)):
+        places = [pid for course in options for pid in course["stop_ids"]]
+        tied = len({c["personalization"]["score"] for c in options}) < 3
+        if (tied and len(set(places)) < len(places)) or any(len(cards) < 2 for cards in extras.values()):
+            available = 9 + max(count for day in remaining for count, _ in day.values())
+            return {**result, "status": "ready", "candidate_limit": min(7 * active, available)}
+    return result
 
 
 builder = StateGraph(TravelState)
@@ -780,6 +1037,54 @@ builder.add_conditional_edges("merge_turns", route_step, {"continue":"get_days",
 builder.add_conditional_edges("get_days", route_step, {"continue":"select_trips", "stop":END})
 builder.add_conditional_edges("select_trips", route_step, {"continue": "get_days", "stop": END})
 GRAPH = builder.compile()
+
+
+async def verify_visits(result):
+    """[수업 기반] 09/01 세션 조회 → 062의 공개 장소 검증 → 실제 방문 ID 대조.
+
+    015의 일반 활동 목록에 없는 업종은 독서·카페 등으로 바꿔 채점하지 않는다.
+    기본 관광 목록의 장소명만으로 영업이나 야간 방문을 확인할 수 없으므로
+    053에서 활동 근거가 있는 상세 후보만 확인하고 067이 편성한 순서를 지킨다.
+    """
+    wishes = result.get("mind", {}).get("visit_requests")
+    if not wishes or result["status"] not in {"ok", "empty"}:
+        return
+    lookup = await ranking.fetch_candidates({
+        "public_filter":catalog.CandidateFilter(tags=list(wishes)), "scope":"visit", "calls":[]})
+    result["calls"].extend(lookup["calls"])
+    if lookup["failure"]:
+        result.update(status="unavailable", options=[], related=[], discovery=[],
+                      message="추가 방문지 정보를 조회하지 못했어요. 잠시 후 다시 시도해 주세요.")
+        return
+    pending = {}
+    for label, role in wishes.items():
+        ids = {p.id for p in lookup["places"] if label in p.activities}
+        # ‘추가’한 방문은 앞선 방문이 있어야 한다. 희망과 실제 순서가 다르면 편성 완료로 세지 않는다.
+        reason = "방문 순서와 운영 조건을 함께 맞추기 어려워요." if ids else "영업시간까지 확인할 수 있는 후보를 찾지 못했어요."
+        note = f"{label} 방문은 일정에 넣지 못했어요. {reason}"
+        pending[label] = (ids,role,note)
+    # 메인·추가·발견에 같은 기준을 적용한다. 필수 미충족을 경고만 붙여 선택하게 하지 않는다.
+    missing = set()
+    for key in ("options","related","discovery"):
+        keep = []
+        for course in result.get(key, []):
+            unmet = [label for label,(ids,role,_) in pending.items()
+                     if not evidence.visit_match(course, ids, role)]
+            missing.update(unmet)
+            if any("필수" in wishes[label] for label in unmet):
+                continue
+            # 유일한 요청이 만화방일 때 무관한 관광 후보로 채우지 않는다.
+            requested = course["personalization"].get("positive_coverage",{}).get("requested",[])
+            if unmet and not requested and not result["mind"].get("desired") and not any("추가" in role for role in wishes.values()):
+                continue
+            keep.append(course)
+        result[key] = keep
+    result["visit_checks"] = pending
+    if not result["options"]:
+        result.update(status="empty", related=[], discovery=[],
+                      message=" ".join(note for _,_,note in pending.values()))
+    elif missing:
+        result["message"] = "일정에 담지 못한 요청이 있어요. 카드에서 그 이유를 확인해 주세요."
 
 
 async def trip_forecasts(options):
@@ -797,16 +1102,80 @@ async def trip_forecasts(options):
     return list(await asyncio.gather(*tasks))
 
 
-async def recommend(turn, profile):
+async def recommend(turn, profile, *, tone=""):
     """그래프가 끝나면 원문은 버린다. 날짜·구조화 항목·공개 장소·검증한 이유만 반환한다."""
+    initial = not turn.question and not turn.refinements
+    last = turn.question or (turn.refinements[-1] if turn.refinements else turn.text)
+    turn, info = dialog.prepare(turn)
+    def retain(message):
+        return {"status":"conversation", "options":[], "related":[], "discovery":[], "retrieval":[],
+                "start_date":turn.start_date, "end_date":turn.end_date,
+                "keep_result":True, "dialog":{**info, "message":message}, "message":message}
+    # ‘추가 요청’뿐 아니라 첫 스타일 칸에서도 명시한 검색 중지는 MCP에 전달하지 않는다.
+    if spoken.stop_search(last):
+        info["action"] = "chat"
+        return retain(spoken.conversation(last)[1] if re.search("[가-힣]",last) else "I’ll stop here. Your plans and preferences are unchanged.")
+    if info["action"] == "initial" and dialog.action(last) in {"clarify_target","partial","explain","ambiguous","complaint"}:
+        # 스타일 칸에 들어온 질문이나 지시 대상이 빠진 정정도 무작위 검색으로 바꾸지 않는다.
+        _, notice = dialog.prepare(turn.model_copy(update={"text":"", "refinements":[last]}))
+        info.update(notice)
+    if (info["action"] == "initial" and dialog.action(last) == "feeling"
+            and not turn.mood.outside and not turn.mood.stay_tags and not turn.mood.desired
+            and not rules.mentions(last, rules.ACTIVITIES) and not VISIT.search(last)):
+        # 첫 스타일 입력도 감정만 이야기했다면 미정인 관광지를 재질문하지 않는다.
+        info.update(action="feeling", keep=True)
+    if info["keep"]:
+        if info["action"] == "feeling" and not info["outside"]:
+            feeling = mood_turn(last, tone=tone)
+            answer = retain(feeling["empathy"])
+            # 감정 이야기만으로 새 장소를 찾지 않는다. 명시한 변화는 다음 요청부터 참조한다.
+            # 원래의 희망·조건·동행인과 이미 표시한 카드에는 손을 대지 않는다.
+            state = feeling["state"]
+            own = (spoken.attributed(spoken.subject_boundaries(last)) or (last,))[0]
+            current = (not re.search(r"어제|과거|옛날|싶었|아까|친구|yesterday|used to", own, re.I)
+                       and re.search(r"지금|이젠|이제|현재|오늘|나는|저는|내가|제가|기분이?|i feel|now", own, re.I))
+            if (spoken.changed_now(last) or (initial and state.emotions)
+                    or (current and (state.emotions or re.search(r"괜찮아|나아졌|한시름|안심|feel better", own, re.I)))):
+                answer["mood_update"] = {"emotions":state.emotions, "talk_cues":state.talk_cues}
+            return answer
+        return retain(info["message"])
+    if len(turn.refinements) > 32:
+        return {**retain("추가 요청은 32개까지 담을 수 있어요. 여행 스타일 수정에서 이전 조건을 정리해 주세요."), "keep_draft":True}
+    if info["action"] != "more":
+        turn = turn.model_copy(update={"omit":[]})
     with tracing_context(enabled=False):
         async with course_lookup_session():
             result = await GRAPH.ainvoke({"turn":turn, "profile":profile})
+            await verify_visits(result)
+    # 객실의 필수 조건이나 기존 예약 때문에 보류했다면, 이전 카드를 선택하게 두지 않는다.
+    # 해당 수정 요청을 현재 탭에서 보존하고 이름·조건 정정이나 마지막 요청 취소를 기다린다.
+    if result["status"] == "clarify" and result.get("mind", {}).get("stay_tags"):
+        result["status"] = "pending_stay"
+    if result["status"] == "empty" and "음주" in result["mind"].get("avoided", []) and "클럽" in result["mind"].get("desired", []):
+        result["message"] = "클럽에 가되 술은 마시지 않으려는 뜻으로 이해했어요. 음주 없이 이용할 수 있다는 근거와 다른 조건을 함께 확인한 클럽이 없어요. 주류 판매 장소 전체를 제외한 것은 아니에요."
+    if info["action"] == "more" and result["status"] != "unavailable":
+        if not turn.omit or not result["options"]:
+            return retain("기존 조건에 맞는 다른 코스를 더 찾지 못했어요. 기존 결과를 유지했어요.")
+        info["message"] = "방금 본 주요 장소를 제외하고 같은 조건으로 찾았어요."
     dates = result["dates"]
+    if result["status"] == "empty" and not re.search("알려|말씀|선택|다시|주세요",result["message"]):
+        result["message"] += " 조건은 그대로 두었어요. 변경을 원하시면 바꿀 부분만 알려 주세요."
+    evidence.attach(result)
     forecasts = await trip_forecasts(result["options"])
+    # 이전 조건 취소 등을 170에서 먼저 적용한 뒤에만, 사용자 발화 순서로 대화 문구를 잇는다.
+    # 이 시점에는 후보 선정과 점수 계산이 끝났다. 앞선 AI 답변은 맥락으로 돌려 넣지 않는다.
+    welcome = ""
+    if result["status"] in {"ok","empty","rest"} and info["action"] not in {"more","undo"}:
+        words = [turn.text, *turn.refinements]
+        welcome = speech.continue_reply(turn.mood.talk_cues, words[-1], words[:-1], tone=tone)
+    # 혼자 가고 싶다는 희망과 편성 결과는 구분한다. 동행·거절·이전 방문까지 확대하지 않는다.
+    visits = result["mind"].get("visit_requests", {})
+    if (not welcome and len(visits) == 1 and result["status"] == "empty" and VISIT.search(last)
+            and re.search(r"혼자",last) and not re.search(r"싫|말고|안\s*가|취소|빼|싶지|친구|동생|일행",last)):
+        welcome = f"혼자 {next(iter(visits))}에서 시간을 보내고 싶으시군요."
     return {"status": result["status"], "message": result["message"], "options": result["options"],
             "related": result.get("related", []), "discovery": result.get("discovery", []),
-            "forecasts": forecasts,
+            "forecasts": forecasts, "dialog":info, "welcome":welcome,
             "day_decisions": result.get("day_decisions", []),
             "state": result["mind"], "travel_notes": result["notes"], "retrieval": result["calls"],
             "start_date": dates[0] if dates else turn.start_date, "end_date": dates[-1] if dates else turn.end_date}

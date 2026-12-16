@@ -19,6 +19,7 @@ from backend._004_main import app
 
 ORIGIN = "http://localhost:5173"
 SIGNUP = {"email": "review@example.com", "nickname": "검증회원",
+          "gender": "other", "age": 30, "country": "KR", "region": "서울",
           "password": "demoPassword2026", "password_confirm": "demoPassword2026"}
 CREDENTIALS = {key: SIGNUP[key] for key in ("email", "password")}
 AXES = ["E1", "E2", "E3", "E4", "O1", "O2", "O3", "O4", "O5", "A3", "C5", "C6"]
