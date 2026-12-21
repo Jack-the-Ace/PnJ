@@ -1,0 +1,425 @@
+{
+  "description": "PnJ 12차-9 자연어 추천 검증 명세입니다. 이 파일은 테스트 결과나 실제 날씨 자료가 아닙니다. 앱의 테스트 코드에서 각 행동을 확인하세요.",
+  "time_zone": "Asia/Seoul",
+  "test_now": "2026-12-17T12:00:00+09:00",
+  "initial_state": {
+    "service_area": "서울",
+    "mood": "skip",
+    "user_selected_district": null,
+    "date_range": [
+      "2026-12-22",
+      "2026-12-24"
+    ]
+  },
+  "recorded_inputs": {
+    "activity_input": "고기 먹고 술먹고 모텔에서 티비보고 잠들고싶다 근데 비가 안오는 날만으로 해서",
+    "follow_up_1": "다음주 중 아무때나 비 안오는 날로 해서 1박2일 여행하고싶어",
+    "follow_up_2": "여행코스 짜줘"
+  },
+  "start_from": {
+    "screen": [
+      "activity_input",
+      "follow_up_1",
+      "follow_up_2"
+    ],
+    "first": [
+      "activity_input"
+    ],
+    "new": []
+  },
+  "fixture_rules": [
+    "start_from의 목록은 recorded_inputs의 키를 순서대로 재생합니다. 이후 steps를 실행합니다.",
+    "날씨 fixture는 서울의 해당 기간에만 쓰는 모사값입니다. dry는 하루 전체를 확인한 결과 비 예보 없음, rain은 비 예보, unknown은 관측 범위 부족, error는 조회 실패입니다.",
+    "지역과 날짜별로 다른 예보를 섞지 않습니다. 1박 2일은 두 날짜 모두 비 예보가 없는지 확인합니다.",
+    "error와 unknown을 무강수로 간주하지 않습니다. 날짜에 대한 필수 제약은 사용자 철회 전까지 유지합니다.",
+    "장소 모사는 테스트에 한정합니다. 근거 충분은 식사·음주 가능 장소 하나와 객실 TV 근거가 있는 모텔 하나 이상을 뜻합니다. 실제 조회는 별도로 검사합니다.",
+    "각 steps의 문자열은 사용자 발화입니다. draft는 입력만 하고 전송하지 않은 초안, replace_weather_fixture는 다음 조회 결과 변경, new_trip은 앱의 새 여행 동작입니다. 최초 추천 0건을 재현할 때 초기에 날씨가 맞지 않으면 0건 또는 조건부 후보 상태 모두 허용하되 완료된 추천으로 오인시키지 마세요."
+  ],
+  "weather_fixture_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27"
+  ],
+  "weather_fixture_values": {
+    "one_pair": [
+      "rain",
+      "rain",
+      "rain",
+      "dry",
+      "dry",
+      "rain",
+      "rain"
+    ],
+    "alternating": [
+      "dry",
+      "rain",
+      "dry",
+      "rain",
+      "dry",
+      "rain",
+      "dry"
+    ],
+    "partial": [
+      "rain",
+      "dry",
+      "unknown",
+      "rain",
+      "rain",
+      "rain",
+      "rain"
+    ],
+    "unknown": [
+      "unknown",
+      "unknown",
+      "unknown",
+      "unknown",
+      "unknown",
+      "unknown",
+      "unknown"
+    ],
+    "all_dry": [
+      "dry",
+      "dry",
+      "dry",
+      "dry",
+      "dry",
+      "dry",
+      "dry"
+    ],
+    "error": [
+      "error",
+      "error",
+      "error",
+      "error",
+      "error",
+      "error",
+      "error"
+    ]
+  },
+  "expected_date_windows": [
+    [
+      "2026-12-21",
+      "2026-12-22"
+    ],
+    [
+      "2026-12-22",
+      "2026-12-23"
+    ],
+    [
+      "2026-12-23",
+      "2026-12-24"
+    ],
+    [
+      "2026-12-24",
+      "2026-12-25"
+    ],
+    [
+      "2026-12-25",
+      "2026-12-26"
+    ],
+    [
+      "2026-12-26",
+      "2026-12-27"
+    ]
+  ],
+  "cases": [
+    {
+      "id": "PNJ09-01",
+      "title": "첫 요청과 미전송 초안",
+      "start_from": "first",
+      "steps": [
+        {
+          "draft": "다음주 중 아무때나 비 안오는 날로 해서 1박2일 여행하고싶어"
+        }
+      ],
+      "weather": "all_dry",
+      "places": "supported",
+      "assertions": [
+        "기준 날짜 12/22~24 유지. 입력창의 초안은 추천에 반영하지 않음",
+        "고기 식사·음주·모텔 숙박·객실 TV·비 회피를 해석하고 조회 실행",
+        "기분과 지역 재입력 요구 없음"
+      ]
+    },
+    {
+      "id": "PNJ09-02",
+      "title": "기존 고정일을 다음 주 1박 2일로 갱신",
+      "start_from": "first",
+      "steps": [
+        "다음주 중 아무때나 비 안오는 날로 해서 1박2일 여행하고싶어"
+      ],
+      "weather": "one_pair",
+      "places": "supported",
+      "assertions": [
+        "이전 활동과 숙박 선호 유지",
+        "다음 주 내부의 연속된 6쌍을 후보로 검토",
+        "12/24~25만 비 조건 충족. 기존 12/22를 무조건 시작일로 고정하지 않음"
+      ],
+      "expected_valid_windows": [
+        [
+          "2026-12-24",
+          "2026-12-25"
+        ]
+      ]
+    },
+    {
+      "id": "PNJ09-03",
+      "title": "최초 0건 후 여행코스 짜줘",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "one_pair",
+      "places": "supported",
+      "assertions": [
+        "이전 배경과 추가 조건 유효. 코스 생성 요청으로 해석",
+        "이전 0건에 막히지 않고 유효한 신규 조건으로 코스 조회와 조립을 실행하거나 최신 유효 결과를 표시. 동일한 요청을 중복 전송하지 않음",
+        "식사·음주 후 모텔 객실 TV와 숙박. 동네를 묻는 오류 없음"
+      ],
+      "expected_valid_windows": [
+        [
+          "2026-12-24",
+          "2026-12-25"
+        ]
+      ]
+    },
+    {
+      "id": "PNJ09-04",
+      "title": "하루씩만 비 예보 없음",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "alternating",
+      "places": "supported",
+      "assertions": [
+        "이틀 연속 조건을 만족하는 날짜 없음",
+        "활동 미인식 안내 금지. 기간 변경이나 조건 조정 제안"
+      ],
+      "expected_valid_windows": []
+    },
+    {
+      "id": "PNJ09-05",
+      "title": "둘째 날의 예보 없음",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "partial",
+      "places": "supported",
+      "assertions": [
+        "12/22만 비 예보 없고 23일은 모름",
+        "12/22~23은 미확인. 비 예보가 있는 날과 분리하여 설명"
+      ],
+      "expected_valid_windows": []
+    },
+    {
+      "id": "PNJ09-06",
+      "title": "범위 밖·전체 예보 미제공",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "unknown",
+      "places": "supported",
+      "assertions": [
+        "날씨 확정 금지. 확인된 장소 조건 유지",
+        "장소부터 볼 수 있도록 안내하고 활동 요청을 반복하지 않음"
+      ],
+      "expected_valid_windows": []
+    },
+    {
+      "id": "PNJ09-07",
+      "title": "외부 예보 실패와 복구",
+      "start_from": "screen",
+      "steps": [
+        {
+          "replace_weather_fixture": "one_pair"
+        },
+        "다시 찾아줘"
+      ],
+      "weather": "error",
+      "places": "supported",
+      "assertions": [
+        "처음에는 조회 실패로 안내. 여행 조건은 유지",
+        "재시도에서는 정상 예보를 반영하고 오류 상태 해제"
+      ]
+    },
+    {
+      "id": "PNJ09-08",
+      "title": "비 제약 철회",
+      "start_from": "screen",
+      "steps": [
+        "비 와도 돼. 나머지는 그대로 해줘"
+      ],
+      "weather": "alternating",
+      "places": "supported",
+      "assertions": [
+        "비 필수 제약 해제. 후보 검색 정상화",
+        "기간·음주·식사·숙박·TV 조건 보존"
+      ]
+    },
+    {
+      "id": "PNJ09-09",
+      "title": "필수와 선호 구분",
+      "start_from": "new",
+      "steps": [
+        "다음 주에 1박 2일로 모텔에서 자고 싶어. 가능하면 비 안 오는 날로."
+      ],
+      "weather": "alternating",
+      "places": "supported",
+      "assertions": [
+        "비 조건을 선호로 해석",
+        "조건 미충족을 설명하고 강수 가능성이 있는 후보도 구분해 제시"
+      ]
+    },
+    {
+      "id": "PNJ09-10",
+      "title": "자연스러운 말 바꾸기",
+      "start_from": "new",
+      "steps": [
+        "담주에 비 안 올 때 1박 하고 싶어. 고기 구워 먹으면서 한잔하고 들어가서 TV 보다가 잘 수 있는 모텔로 부탁해."
+      ],
+      "weather": "one_pair",
+      "places": "supported",
+      "assertions": [
+        "한 식당에서 식사와 음주 가능. 별도 술집 강요 없음",
+        "TV는 객실 조건. 모텔을 호텔로 임의 치환하지 않음"
+      ]
+    },
+    {
+      "id": "PNJ09-11",
+      "title": "음주 제외",
+      "start_from": "screen",
+      "steps": [
+        "아, 술은 빼고 고기만 먹을게. 숙소는 그대로야."
+      ],
+      "weather": "all_dry",
+      "places": "supported",
+      "assertions": [
+        "음주만 제거. 식사·모텔·TV·1박 2일·날씨 유지",
+        "주류도 판매하는 식당 전체 제외와 구분"
+      ]
+    },
+    {
+      "id": "PNJ09-12",
+      "title": "숙소 종류 정정",
+      "start_from": "screen",
+      "steps": [
+        "모텔 말고 호텔로 바꿔줘. TV는 있어야 돼."
+      ],
+      "weather": "all_dry",
+      "places": "hotel_with_tv",
+      "assertions": [
+        "기존 모텔 조건을 호텔로 교체",
+        "객실 TV, 날짜, 고기와 음주 유지"
+      ]
+    },
+    {
+      "id": "PNJ09-13",
+      "title": "다른 사람의 희망과 현재 희망 구분",
+      "start_from": "new",
+      "steps": [
+        "친구는 술을 좋아하지만 나는 술 안 마셔. 고기만 먹고 모텔에서 티비 보다가 잘래."
+      ],
+      "weather": "all_dry",
+      "places": "supported",
+      "assertions": [
+        "본인의 음주 요구 없음. 식사와 모텔 객실 TV 유지",
+        "친구의 희망을 내 필수 조건에 넣지 않음"
+      ]
+    },
+    {
+      "id": "PNJ09-14",
+      "title": "TV 근거 일부 부족",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "one_pair",
+      "places": "motel_tv_unverified",
+      "assertions": [
+        "객실 TV 여부를 미확인으로 표시",
+        "나머지 활동과 숙박 후보를 잃지 않으며 TV를 다른 장소나 OTT로 바꾸지 않음"
+      ]
+    },
+    {
+      "id": "PNJ09-15",
+      "title": "모텔 재고 없음",
+      "start_from": "screen",
+      "steps": [],
+      "weather": "one_pair",
+      "places": "hotel_only",
+      "assertions": [
+        "활동이나 지역 미인식과 숙박 후보 부족을 구분",
+        "호텔로 임의 대체하지 않고 대안 동의 질문 또는 확인 가능한 후보 제공"
+      ]
+    },
+    {
+      "id": "PNJ09-16",
+      "title": "미확인 상태에서 장소만 먼저 보기",
+      "start_from": "screen",
+      "steps": [
+        "응, 장소부터 보여 줘"
+      ],
+      "weather": "unknown",
+      "places": "supported",
+      "assertions": [
+        "날씨 미확인 상태를 유지하며 식사와 모텔 후보 조회",
+        "그 답변만으로 날씨 제약을 철회하거나 여행일을 임의 확정하지 않음"
+      ]
+    },
+    {
+      "id": "PNJ09-17",
+      "title": "대화 초기화",
+      "start_from": "screen",
+      "steps": [
+        {
+          "new_trip": true
+        },
+        "혼자 당일치기로 미술관에 갈래"
+      ],
+      "weather": "all_dry",
+      "places": "museum",
+      "assertions": [
+        "새 여행에 이전 식사·음주·숙박·날씨 조건 전이 없음",
+        "당일치기와 미술관 요청 유지"
+      ]
+    },
+    {
+      "id": "PNJ09-18",
+      "title": "코스 요청만 있고 이력이 없는 경우",
+      "start_from": "new",
+      "steps": [
+        "여행코스 짜줘"
+      ],
+      "weather": "unknown",
+      "places": "general",
+      "assertions": [
+        "이전 사용자의 조건이 유입되지 않음",
+        "선택 입력을 강요하지 말고 기존 기본 추천 또는 구체적 질문을 제공"
+      ]
+    },
+    {
+      "id": "PNJ09-19",
+      "title": "이전 순차 요청 복귀 검사",
+      "start_from": "new",
+      "steps": [
+        "간단한 산책 후 대패삼겹살 맛집을 갔다가 편의점 갔다가 호텔 가고 싶어."
+      ],
+      "weather": "all_dry",
+      "places": "ordered_route_complete",
+      "assertions": [
+        "산책 → 대패삼겹살 → 편의점 → 호텔 단계와 순서 유지",
+        "충분한 테스트 후보에서 4/4 연결. 실제 자료로는 연결된 수와 미확정 근거를 별도 기록"
+      ]
+    },
+    {
+      "id": "PNJ09-20",
+      "title": "조건이 모자란 순차 경로",
+      "start_from": "new",
+      "steps": [
+        "산책하고 대패삼겹살 먹은 다음 편의점 들렀다가 호텔에 체크인할래."
+      ],
+      "weather": "unknown",
+      "places": "park_and_hotel_only",
+      "assertions": [
+        "네 단계 순서 유지. 지어낸 식당·메뉴·편의점 금지",
+        "미확정 활동을 호텔 설명에 합치지 않고 각 단계에 이유 표시"
+      ]
+    }
+  ]
+}

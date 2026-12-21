@@ -261,9 +261,12 @@ def test_database_snapshot_is_not_recomputed_or_injected_in_old_plans():
             before = saved["course"]
             proof.attach({"options":[c], "mind":{"desired":["독서"]}})
             for style in ("J","P&J","P"):
-                restored = plans.set_style(db,1,saved["id"],plans.StyleChoice(style=style))
-                assert restored["course"] == before
-            assert before in (old,fresh)
+                viewed = plans.preview(db,1,saved["id"],plans.StyleChoice(style=style))
+                assert viewed["course"] == {**before, "style":style}
+                assert plans.owned(db,1,saved["id"]) == saved
+            assert {k:v for k,v in before.items() if k not in ("style","mode_summary","days")} in [
+                {k:v for k,v in course.items() if k != "days"} for course in (old,fresh)]
+            assert before["days"][0]["stops"] == old["days"][0]["stops"]
 
 
 @pytest.mark.parametrize("follow,expected", [

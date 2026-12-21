@@ -1,6 +1,256 @@
 # PnJ · 서울 여행 수첩
 
+## [프로젝트 마무리 09](MD모음_PHASE/PHASE12.md#프로젝트-마무리-09)
+
+PnJ는 08차 기능과 디자인으로 개발을 마감했다. 실행 방법은 기존 `./start.ps1` 그대로다. 09차에는 별도 사본에서 `PNJ_DB_PATH`를 전용 경로로 지정하고 `./start.ps1 -BackendPort 8191 -FrontendPort 5191 -NoBrowser`로 두 번 기동했다. 해당 사본에서만 `./stop.ps1`로 종료했다. [검증 범위](IMPLEMENTATION_STATUS.md)와 [.verification/finish-09의 검토표](.verification/finish-09/파일별검토.csv)를 참조한다.
+
+## [프로젝트 마무리 08](MD모음_PHASE/PHASE12.md#프로젝트-마무리-08)
+
+어느 날을 보고 있어도 ‘여행중 수정’이나 ‘대화하기’에서 기존 호텔 이름을 말할 수 있다. ‘이 호텔로 수정하기’로 제안을 확인하고 ‘여행코스 수정하기’로 반영한다. 선택 전 코스는 미리보기에만 적용된다. 예약은 별도로 확인한다.
+
+복습은 264의 대상 구분 → 263의 시간 검산 → 260의 확정 → 261·070의 복귀 순이다. 로컬 회귀는 frontend에서 PowerShell로 `$env:PNJ_CHECK_APP='finish-08'` 설정 후 `node tests/014_flow.mjs --finish07 --finish08 --cache-check`를 실행한다. 이번 검증의 원문 자료와 사진 캐시가 필요하다. 제품 빌드는 빌드 후 `--built`를 더한다. 실사용 계정·DB를 쓰지 않는다.
+
+## [프로젝트 마무리 07](MD모음_PHASE/PHASE12.md#프로젝트-마무리-07)
+
+서울 코스는 조건이 맞는 안부터 보여 주고 부족한 순위에 실제 장소로 구성한 대안을 표시한다. 첫 상세와 새 코스 선택은 P&J다. 기존 여행은 확정했던 상태로 열린다. 추천 이유에서 활동 근거와 미확인 조건을 확인할 수 있다.
+
+`frontend`에서 `npm run lint`, `npm run build` 후 PowerShell에서 `$env:PNJ_CHECK_APP='finish-07'`을 지정하고 `node tests/014_flow.mjs --finish07 --cache-check`를 실행한다. 제품 검사는 `--built`를 더한다. 한 번에 하나씩 `--stay07`, `--zero07`, `--reserve07`(MCP 장애 모사), `--legacy07`, `--replace07`, `--group07`, `--network07`을 선택할 수 있다. 여섯 방향은 `node tests/014_flow.mjs --course-fix --matrix --cache-check`로 검사한다. 02차의 격리 입력 JSON이 필요하다. 검사 후 `Remove-Item Env:PNJ_CHECK_APP`으로 현재 터미널의 검사 경로만 해제한다.
+
+## [프로젝트 마무리 06](MD모음_PHASE/PHASE12.md#프로젝트-마무리-06)
+
+민의 기분 입력은 지정한 기본 사진으로 시작한다. 전송하면 해당 답변과 실제 추천 진행에 맞추어 친구가 반응한다. 동작 줄이기를 켜면 해당 상태의 정지 컷을 본다. 저장한 여행의 날짜를 고르면 그날의 안내로 전환한다.
+
+`frontend`에서 `npm run lint`, `npm run build` 후 PowerShell에서 `$env:PNJ_CHECK_APP='finish-06'`을 설정한다. `node tests/014_flow.mjs --motion06 --cache-check`로 격리 검증하며 제품 빌드는 `--built`를 추가한다. 별도 실행으로 `node tests/014_flow.mjs --finish --mood-day --survey-recovery --cache-check`와 `node tests/014_flow.mjs --overview`도 확인한다. 수정 전 빌드가 같은 검증 폴더의 initial-build에 있는 경우에만 제품 기분 검사에 `--mood-pair --portrait-pair`를 더한다. 211의 장면과 212·279의 표시 순서를 읽고 311의 motions.json에서 실제 시각을 대조한다.
+
+## [프로젝트 마무리 05](MD모음_PHASE/PHASE12.md#프로젝트-마무리-05)
+
+성향 결과에서 특성 이름을 누르면 개별 설명을, **검사 정보**에서는 채점판을 확인할 수 있다. 저장한 여행의 **방문 순서**를 펼치면 요약을 볼 수 있다. 관리자 화면을 열 수 없을 때 **이전 화면**으로 돌아오면 작성 중인 입력이 유지된다.
+
+`frontend`에서 `npm run lint`, `npm run build` 후 PowerShell의 `$env:PNJ_CHECK_APP='finish-05'`를 설정한다. `node tests/014_flow.mjs --finish --cache-check --mood-day`와 `node tests/014_flow.mjs --overview`로 개발판을 검사한다. 각각 `--built`를 더하면 제품 빌드다. `--finish --built --survey-recovery --cache-check`는 설문 장애도 재현한다. 보존한 이전 빌드가 있을 때만 `--finish --built --day-before --cache-check`로 비교한다. [화면 비교](.verification/finish-05/화면비교.html)
+
+## [프로젝트 마무리 04](MD모음_PHASE/PHASE12.md#프로젝트-마무리-04)
+
+**나를 위한 서울 여행 → 기분**에서 여행 친구 뒤의 서울 수채화를 볼 수 있다. 폴더 구조와 프로그램 구조 상세에서 Seoul 배경의 용도를 확인한다.
+
+프런트엔드 폴더에서 `$env:PNJ_CHECK_APP='mood-04'` 설정 후 `node tests/014_flow.mjs --mood-day --cache-check`로 개발판, 같은 명령에 `--built`를 붙여 최신 빌드를 검사한다. 수정 전 제품 사본인 `.verification/mood-04/app/initial-build`가 있을 때만 제품 검사에 `--mood-pair`를 더해 동일 계정의 전후 화면을 비교한다. 관리자 검사는 `node tests/014_flow.mjs --overview`와 `--overview --built`를 사용한다. [실측 비교](.verification/mood-04/화면비교.html)
+
+## [프로젝트 마무리 03](MD모음_PHASE/PHASE12.md#프로젝트-마무리-03)
+
+푸터 **관리자 페이지** 또는 `/#admin`에서 시스템 아키텍처 → 폴더 구조 → 구현·DB·배포 현황 → 검증 기록·한계 → 프로그램 구조 상세를 연다. 첫 두 탭은 전체 그림을 먼저 보여 준다. **구조도 확대** 후 터치나 방향키로 이동하고 Esc 또는 **원래 크기**로 돌아간다. 5번은 파일 선택과 키보드 탐색을 지원한다. 공개 경로의 역할을 알려주며 파일 내용은 열지 않는다.
+
+검사 명령은 아래 자료 갱신 절차를 따른다. 014의 `PNJ_CHECK_APP=admin-overview`는 관리자 결과를 이번 폴더의 app으로, `admin-03`은 일정 회귀를 regression/app으로 보낸다. 307은 regression/input에 검증용 01_stay_cases.json 사본을 준비하고 02차의 세 옵션을 각각 사용한다. 매번 새 결과명을 쓰고 실제 검사 시점과 소스가 일치할 때만 등록한다. 과거 증빙은 재사용하지 않는다.
+
+
+## [프로젝트 마무리 02](MD모음_PHASE/PHASE12.md#프로젝트-마무리-02)
+
+추천 비교에서 **일정 보기 · 수정**을 열고 원하는 일차와 P / P&J / J를 고른다. **여행중 수정**과 **대화하기**는 같은 여행의 대화다. 추천안에 반영한 임시 변경은 **이 여행 저장**에서 처음 저장된다. 저장 여행은 제안을 보고 **변경 저장**을 눌러야 바뀐다. 화면에서 밀도만 바꿨다면 재접속할 때 마지막 명시적 저장 또는 진행 기록 기준으로 열린다.
+
+아래 자료 갱신 절차에 이어 `frontend`에서 `$env:PNJ_CHECK_APP='course-fix'`, `node tests/014_flow.mjs --modes --course-fix --built`를 실행한다. 추가 옵션 `--matrix`, `--amend`, `--confirm`은 각각 따로 실행한다. 307에는 이번 검증 폴더의 `input/01_stay_cases.json`이 필요하다. `--course-before`는 보존한 격리 사본이 있을 때만 사용한다. 원본 DB를 시험 경로로 지정하지 않는다.
+
+## [프로젝트 마무리](MD모음_PHASE/PHASE12.md#프로젝트-마무리)
+
+### 실행과 확인
+
+평소처럼 `.\start.ps1`로 연 앱에서 푸터 오른쪽 **관리자 페이지**를 누른다. 기본 주소는 `http://127.0.0.1:5173/#admin`이다. 별도로 실행하는 빌드본은 현재 PnJ 주소에 `/#admin`을 붙인다. 로그인 없이도 같은 요약을 보며, 공개 파일 계층과 역할, 검사 상태를 읽는다. 새로고침하면 공개 화면만 다시 열고 수첩의 원문은 복원하지 않는다. 진행 중인 작업으로 돌아갈 때는 ‘이전 화면’을 쓴다.
+
+### 자료 갱신
+
+1. 개발 서버는 299가 허용한 모듈과 증빙의 변경을 감시해 메모리의 요약을 교체한다. `node frontend/299_public_summary.mjs review`로 검토 대상 경로를 **내부에서만** 다시 모은다. 새 경로는 역할과 민감 여부를 검토한 뒤에만 허용 규칙에 넣는다. `node frontend/299_public_summary.mjs status`로 현재 판정을 확인한다.
+2. 검증 후 결과를 `.verification/admin-03/`의 새 이름으로 남긴다. 예를 들어 프로젝트 루트에서 다음과 같이 실행한다. 두 pytest는 PnJ 전용 환경, 연구 환경의 순서다. 014는 임시 포트와 새 DB를 사용한다. 303의 Windows 접합점 시험은 생성 권한이 필요하다.
+
+```powershell
+$dir = '.verification/admin-03'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+.\.venv\Scripts\python.exe -B -X utf8 -m pytest tests -q *> "$dir/server-next.txt"
+python -B -X utf8 -m pytest research -q *> "$dir/research-next.txt"
+$env:PNJ_CHECK_APP = 'admin-overview'
+Push-Location frontend
+npm.cmd run lint *> "../$dir/lint-next.txt"
+npm.cmd run build *> "../$dir/bundle-next.txt"
+node tests/303_public_summary.mjs
+node tests/014_flow.mjs --overview
+node tests/014_flow.mjs --overview --built
+Pop-Location
+node frontend/299_public_summary.mjs record tests=server-next.txt research=research-next.txt lint=lint-next.txt build=bundle-next.txt
+```
+
+3. 014의 성공 로그 끝에서 이번 실행 폴더를 찾는다. 아래 `browser-RUN`을 실제 값으로 바꾼다. 나머지 검사는 별도 근거 JSON의 `checks`에 일치하는 검사명과 판정이 있어야 한다. 실제 실행·대조한 기록만 등록한다. 결과가 없는 항목은 등록하지 않는다.
+
+```powershell
+node frontend/299_public_summary.mjs record frontend=app/browser-RUN/overview.json browser=app/browser-RUN/overview.json
+node frontend/299_public_summary.mjs status
+npm.cmd --prefix frontend run build
+```
+
+4. 결과 시각이 관련 소스 변경보다 앞서면 등록되지 않는다. 등록 후 다른 빌드에서 증빙이나 소스가 달라지거나 30일이 지나면 갱신을 요청한다. 검사 실패 로그도 해당 검사에 등록하고 실패 표시를 확인한다. 원본 증빙 위에 새 로그를 쓰지 않는다. 배포용 정적 요약은 새 빌드 반영 전에는 바뀌지 않는다.
+5. 현재 로컬 빌드는 FastAPI가 React 정적 파일과 API를 한 출처에서 제공한다. 컨테이너 정의는 별도로 있다. 웹 빌드 단계에는 프런트만 있으므로 이때는 해당 역할만 집계한다. 서버와 DB, 관광 조회, 화면, 자동 검사, 공개 경계, 대상 설정·비밀 분리, 패키징 재기동, 영속 저장소 복구까지 13개 근거를 모두 확인해야 배포 준비를 통과한다. 대상이 정해지기 전에는 보류한다. 실제 배포 여부는 별도 증빙이 필요하다.
+
+## [아바타와 다일 숙박](MD모음_PHASE/PHASE12.md#아바타와-다일-숙박)
+
+두세 날 여행은 숙소 이름을 비워도 주변 숙소를 함께 찾아요. 둘째 밤이 모호하면 우선 코스를 보면서 같은 호텔·다른 호텔·장소 먼저 중 하나를 선택할 수 있어요. ‘메뉴 확인 필요’는 그 식당의 메뉴를 확인하지 못했다는 뜻이에요. 객실 예약은 별도로 확인해 주세요.
+
+개발자는 211 → 296·073 → 241 → 074·070 순으로 확인한다. 루트에서 `.\.venv\Scripts\python.exe -B -m pytest tests/_297_test_stay_scope.py -q`를 실행한다. 298은 로컬 검증 폴더의 입력이 있어야 한다. `frontend`에서 `$env:PNJ_CHECK_APP='avatar-stay'` 설정 후 `npm.cmd run build`, `node tests/014_flow.mjs --modes --built --avatar-stay`로 확인한다. 표정 검사는 마지막 명령에 `--portraits`를 추가한다.
+
+## [서울 루프톱의 낮](MD모음_PHASE/PHASE12.md#서울-루프톱의-낮)
+
+**친구 변경**을 열고 오른쪽 위에서 **낮** 또는 **밤**을 누르세요. 친구를 바꿔도 배경은 유지되고 창을 다시 열면 낮으로 시작해요. 야경을 불러오지 못하면 같은 창에서 **밤**을 다시 눌러 주세요. 배경을 바꿔도 회원 정보는 바뀌지 않아요.
+
+새 낮 원경을 읽지 못하면 이전 수채화로 한 번 복구한다. [같은 좌석의 전후 비교](.verification/seoul-rooftop-day/화면비교.html)에서 무대, 전체 화면, 남산타워, 바닥을 볼 수 있다.
+
+격리 브라우저 검사 예시
+
+```powershell
+Set-Location frontend
+$env:PNJ_CHECK_APP='seoul-rooftop-day'
+npm.cmd run lint
+npm.cmd run build
+node tests/014_flow.mjs --modes --day-scene --roof-check
+node tests/014_flow.mjs --modes --built --day-scene --roof-check
+node tests/014_flow.mjs --modes --built --roof-grid
+node tests/014_flow.mjs --modes --built --roof-grid --roof-seats
+node tests/014_flow.mjs --modes --built --day-zoom
+Remove-Item Env:PNJ_CHECK_APP
+Set-Location ..
+```
+
+014는 매번 격리 DB와 새 검증 폴더를 만든다. 이전 빌드가 `.verification/seoul-rooftop-day/initial-build`에 준비된 경우에만 위 두 `--roof-grid` 명령에 `--day-before`를 추가해 기준을 얻는다. 294·295는 Windows PowerShell 7, WPF의 WebP 코덱, System.Drawing과 PnJ 가상환경의 NumPy를 사용한다. 루트에서 이번 결과를 다시 계산하는 예다. 새 자료는 경로를 바꾸고, 좌석 순회는 양쪽 모두 seats.json을 쓴다.
+
+```powershell
+$work = '.verification/seoul-rooftop-day'
+$previous = "$work/browser-mPv3fm/grid.json"
+$current = "$work/browser-yod9ie/grid.json"
+$tag = 'repeat-' + (Get-Date -Format yyyyMMdd-HHmmss)
+.\.venv\Scripts\python.exe -B -X utf8 frontend/tests/_294_rooftop_review.py $current --baseline $previous --tag $tag
+.\.venv\Scripts\python.exe -B -X utf8 frontend/tests/_295_rooftop_diff.py $previous $current $tag
+```
+
+복습은 212 미리보기 → 292 원경 실패 처리 → 291 광원·줄눈 → 290 조작 → 293~295 실측 순이다. [야경 도입 기록](MD모음_PHASE/PHASE12.md#서울-루프톱)
+
+## [서울의 낮](MD모음_PHASE/PHASE12.md#서울의-낮)
+
+**친구 변경**에서 명단이나 인물을 눌러 미리 보세요. **이 친구와 함께하기**를 눌러야 저장돼요. **기본으로 돌아가기**를 누른 뒤에도 취소할 수 있어요. **대화하기**와 **여행중 수정**은 같은 여행의 대화와 초안을 이어 가요. “첫날 저녁 식사 전에 카페 한 곳 넣어 줘”, “그날 식사 끝나고로 옮길까 해”처럼 바꾸고 싶은 부분만 말해 보세요. **동선과 시간**을 열어 비교하고 **변경 저장**에서 확정해요.
+
+검증은 프로젝트의 기존 가상환경과 프런트 의존성이 설치된 PC에서 실행한다. 014는 매번 새 검증 폴더에 전용 서버와 회원 DB를 만들고 종료한다.
+
+```powershell
+Set-Location frontend
+$env:PNJ_CHECK_APP='seoul-day'
+npm.cmd run lint
+npm.cmd run build
+node tests/014_flow.mjs --modes --built --day-audit --day-scene
+node tests/014_flow.mjs --modes --built --day-audit --companion --unified --day-sweep
+node tests/014_flow.mjs --built --day-audit --cozy --compare-nav --survey-recovery
+Remove-Item Env:PNJ_CHECK_APP
+Set-Location ..
+```
+
+이전 화면이 필요할 때만 보존한 `.verification/seoul-day/initial-build/`와 `--day-before`를 함께 쓴다. 이 옵션은 화면만 이전 판본으로 바꾼다. 복습은 212 → 291 → 261 → 264·285 → 288·290 순서다.
+
+## [여행 대화 통합](MD모음_PHASE/PHASE12.md#여행-대화-통합)
+
+친구 옆 **대화하기**와 바로가기의 **여행중 수정**은 한 대화창을 열어요. 홈에서는 **새 코스 짜기**와 **저장 여행 열기**로 시작해요. 저장한 여행에서 원하는 날을 보고 “지금 코스는 다 가고 카페도 한 곳 더 들를 수 있어?”라고 물어보세요. 창을 닫고 다른 버튼을 눌러도 작성 중인 글과 제안이 남아요. **새 대화**는 이 창의 임시 기록을 지워요. 새로고침·화면 이탈·친구 변경 때도 대화 원문은 보관하지 않아요.
+
+제안의 동선과 시간을 펴서 확인하고 **변경 저장**을 눌러야 저장 여행이 바뀝니다. 비교 화면에서 추천안을 지정해 임시 반영해도 실제 코스 선택 전에는 저장되지 않아요. 저장 중 답변을 잃으면 먼저 최신 일정과 대조해요. 다른 탭에서 먼저 저장했다면 **최신 일정 불러오기**로 내용을 확인하고 다시 요청해 주세요. 초안은 남아요. 성향검사는 저장 확인이 안 된 문항만 다시 선택하고, 홈에서 이어가기로 마지막 저장 위치를 확인하세요.
+
+기존 `start.ps1`을 사용합니다. 독립 수다·게임은 종료했습니다. 267·283과 이전 학습 자료는 연구 이력입니다. 285의 선택형 WoS 분류기는 기본 꺼짐이며 로컬 비교 때만 서버 시작 전 `$env:PNJ_TOPIC_MODEL='on'`과 `data/models/companion_followup/topic.json`을 사용합니다. 생성 모델과 외부 데이터셋은 필수 실행 조건이 아닙니다. [이전 자료와 실험](.verification/cozy-companion-followup/ml/자료와실험.md) · [과거 대화 평가](.verification/cozy-companion-followup/eval/비교안내.txt)
+
+격리 회귀에는 프로젝트 전용 의존성을 사용하세요. 014가 매번 별도 포트와 DB를 준비합니다. 날짜를 고정한 비교와 실제 영업 확인은 다릅니다.
+
+```powershell
+$env:PNJ_CHECK_APP='travel-chat-unified'
+$env:PNJ_DB_PATH=Join-Path (Get-Location) '.verification/travel-chat-unified/pytest-local.sqlite3'
+.\.venv\Scripts\python.exe -X utf8 -m pytest tests -q
+python -X utf8 -m pytest research -q
+Set-Location frontend
+npm.cmd run lint
+npm.cmd run build
+node tests/014_flow.mjs --modes --companion --unified --built
+node tests/014_flow.mjs --modes --companion --tabs --built
+node tests/014_flow.mjs --modes --companion --options --built
+node tests/014_flow.mjs --modes --companion --matrix --built
+node tests/014_flow.mjs --modes --companion --saved-matrix --built
+node tests/014_flow.mjs --modes --companion --precise --save-only --built
+node tests/014_flow.mjs --modes --companion --companion-fixture --built
+node tests/014_flow.mjs --modes --edit-chat --built
+node tests/014_flow.mjs --survey-recovery --built
+node tests/014_flow.mjs --compare-nav
+```
+
+이전 [Cozy Companion](MD모음_PHASE/PHASE12.md#cozy-companion)과 [후속](MD모음_PHASE/PHASE12.md#cozy-companion-후속)은 당시의 실험과 운영 기록입니다.
+
+## [Cozy Mode 2차](MD모음_PHASE/PHASE12.md#cozy-mode-2차) · 여행중 수정
+
+비교할 때는 장소 이름을 눌러 사진과 방문 시간을 확인해요. 코스를 고르면 방문 정보와 동선 약도가 펼쳐져요. ‘말씀하신 조건’은 필요할 때 직접 열어 보세요.
+
+## [Cozy Chat](MD모음_PHASE/PHASE12.md#cozy-chat)
+
+PC 왼쪽이나 모바일 하단의 **여행중 수정**을 누르면 지금 선택한 친구와 바로 이야기할 수 있어요. “사진 있는 호텔 보여 줘”라고 말한 뒤 카드의 **이 호텔로 변경안 보기**를 누르거나 “두 번째 호텔로 해줘”라고 해 보세요. “둘째 날 점심까지 다녀왔어. 오후 산책 대신 카페 가고 싶어”처럼 일정을 말해도 돼요. 전후 차이와 날짜별 동선을 확인한 뒤 **변경 저장**을 눌러야 저장한 여행이 바뀌어요. 비교 중에는 **이 추천안에 반영**하고 **이 코스 선택**에서 저장해요. 대화는 창을 닫을 때 사라져요.
+
+[화면과 검증 결과](.verification/cozy-chat/index.html) · [이전 화면 기록](.verification/cozy-v2/index.html)
+
+개발 검사는 `frontend`에서 아래 순서로 실행합니다. 014가 매번 별도 DB와 서버를 만들고 종료합니다. 기존 앱에 연결하지 않습니다.
+
+```powershell
+$env:PNJ_CHECK_APP='cozy-chat'
+npm.cmd run build
+node tests/014_flow.mjs --modes --edit-chat --built
+node tests/014_flow.mjs --compare-nav --cozy --built
+```
+
+루트에서 `.\.venv\Scripts\python.exe -m pytest tests/_262_test_trip_edit.py tests/_265_test_edit_dialog.py -q`로 서버 회귀를 확인합니다. 로컬 사진의 표시에는 180 등록부와 기존 `data/cache/phase11-plus` 원본 묶음이 필요합니다.
+
+## [첫 화면에서 저장한 여행까지](MD모음_PHASE/PHASE12.md#cozy-mode-코스-비교와-바로가기)
+
+목적지가 없어도 홈에서 여행 친구와 함께 시작할 수 있어요. 기분을 적거나 생략하고 날짜와 원하는 활동을 알려 주세요. 같은 일차의 방문지를 나란히 비교해 보세요. 좁은 화면은 추천 탭을 눌러 바꿔 볼 수 있어요. 장소명을 누르면 사진과 제안 시각, 소개와 지도 링크가 펼쳐져요. ‘바로가기’에서 일차나 입력란으로 이동해도 저장되지 않아요. ‘이 코스 선택’을 누르면 버튼에 표시된 스타일로 저장되고, 이후 다른 여행 스타일을 눌러 날짜별 방문 수와 자유시간, 예상 이동을 비교할 수 있어요. ‘변경 저장’을 눌러야 새 일정이 적용돼요. 마이페이지 → 저장한 여행 → 일정 열기에서 이어 볼 수 있어요.
+
+[코스 비교 전후 화면](.verification/cozy-nav/compare.html)은 이 PC에서 브라우저로 열어 보세요. 화면은 005 → 251·252 → 007 → 074 → 254·256 → 070 순서로 읽습니다.
+
+`frontend`에서 `npm run build` 후 `node tests/014_flow.mjs --compare-nav --cozy --built`를 실행하면 격리 DB와 캡처가 `.verification/cozy-nav/browser-…` 아래 새로 생깁니다. 이 PC에서 이전 화면과 같은 조건인지 비교할 때만 먼저 PowerShell에서 `$env:PNJ_COMPARE_BEFORE='browser-jUwn3R'`로 지정합니다. `node tests/258_compare_cases.mjs`는 회원·서버 없이 합성 코스로 UI만 확인합니다.
+
+Cozy 1차에 사용한 절차도 유지합니다. `frontend`에서 `npm run build` 후 `node tests/014_flow.mjs --cozy --built`로 격리 검사를 실행합니다. 이전 실행 폴더가 있으면 `node tests/250_cozy_check.mjs --compare <전_폴더명> <후_폴더명>`으로 [로컬 비교 화면](.verification/cozy-v1/compare.html)을 만듭니다. 두 폴더는 `.verification/cozy-v1/`에 함께 둡니다. 12차-11의 로컬 입력 사례 파일이 필요합니다.
+
+## [12차-12 · 동선 간의 거리 짐작해보기](MD모음_PHASE/PHASE12.md#12차-12)
+
+여행 상세의 날짜 아래에서 펼쳐진 약도를 볼 수 있어요. 핀이나 목록의 번호를 누르면 관련 구간을 함께 강조해요. 제목으로 접었다 펴고, 재생 중에는 정지 버튼으로 전체 경로를 바로 확인할 수 있어요. 동작 줄이기를 켜면 완성된 약도가 바로 보여요.
+
+구간별 직선거리와 경로 자료를 구별해 읽어 주세요. 숙소 복귀는 점선으로 표시하고 번호 구간 합계에서 뺐어요. 실제 도로와 교통편은 기존 장소별 지도와 길찾기 링크에서 확인하세요.
+
+검증은 `frontend`에서 `node tests/249_route_cases.mjs`로 좌표 예외를, `node tests/014_flow.mjs --routes`로 합성 회원과 실제 API 연결을 확인합니다. 후자는 아래 12차-11 검증 입력 파일이 필요하며 날짜를 2026-12-18로 고정합니다. 실제 서버 시계는 `--live`, `npm run build` 후 빌드 검증은 `--built`를 추가합니다. 고정된 여행 날짜가 지난 뒤에는 회귀용 고정 시계를 사용합니다. 결과는 매번 `.verification/phase12-12/`의 별도 폴더에 남습니다.
+
+## [12차-11 · 날짜별 요청과 여행 스타일](MD모음_PHASE/PHASE12.md#12차-11)
+
+여행 날짜를 고르고 날마다 하고 싶은 일을 한 번에 입력해 보세요. 숙소가 정해지지 않아도 찾은 장소부터 볼 수 있어요. 조회가 끊겼을 때는 같은 대화에서 다시 조회할 수 있어요.
+
+추천 카드에서 한 안을 선택하면 일정 합계가 있는 코스는 J, 그 외에는 P&J로 저장해요. 출발 전 P는 핵심 방문과 긴 자유시간, P&J는 주요 방문과 여유, J는 가능한 선택 방문과 구간별 시간표를 보여 줘요. 날짜를 눌러 방문과 시간을 확인하고 **변경 저장** 또는 **취소**를 선택하세요. 고정 방문이 많으면 세 일정이 비슷할 수 있어요.
+
+검증은 프로젝트 루트에서 `$env:PNJ_CHECK_APP='11'`을 지정하고 `Set-Location frontend` 후 `node tests/014_flow.mjs --modes --live --weather`로 실행합니다. 첨부 검증 자료의 `cases.json`은 프로젝트 루트 기준 `.verification/phase12-11/source/cases.json`에 준비합니다. 일반 앱에는 이 자료가 필요 없습니다. `--multiday`는 별도의 12차-10 입력입니다. 두 검사 모두 새 격리 회원과 DB를 사용합니다.
+
+## 다일 여행에서 확인할 것
+
+[12차-10 실제 화면과 검증](MD모음_PHASE/PHASE12.md#12차-10) · 첫날 늦게 놀고 싶은 마음과 다음 날의 피로를 함께 반영해요. 쉬고 싶은 날은 “둘째 날은 비워 줘”처럼 알려 주세요. 예약 여부, 심야 이동, 공휴일 영업은 따로 확인해 주세요. 경로 자료가 없는 곳은 직선거리와 계획용 예상 시간을 구분해요.
+
+- 로컬 공개 보완 자료는 `data/cache/tourism/daily-places.json`에 있어요. 이 파일이 없으면 원래 자료로 조회하지만 주변 식사·숙소가 줄어요. [수집 근거와 갱신 방법](MD모음_PHASE/PHASE12.md#다일-공개-후보)을 확인하세요.
+- 회귀 확인은 루트에서 `.\.venv\Scripts\python.exe -m pytest tests/_242_test_daily_itinerary.py -q`, frontend에서 `node tests/014_flow.mjs --multiday`로 실행해요. 실제 회원과 분리된 DB에 저장하고 녹화 없이 확인해요.
+
+## 일반 앱 실행과 자연어 여행 요청
+
+프로젝트 루트에서 `.\start.ps1`으로 실행해요. 날짜와 활동을 먼저 말하거나 기분을 생략해도 돼요. 실시간으로 확인되지 않은 비 조건은 장소 후보와 구분해요. 새 여행을 시작하면 이전 조건이 이어지지 않아요. [실제 검색 근거와 한계](MD모음_PHASE/PHASE12.md#12차-9)를 확인하세요.
+
+- 같은 개발 환경에서 격리 검증은 `frontend`에서 `node tests/014_flow.mjs --natural`로 실행해요. 기본은 날씨 조회를 끄고 `--weather`를 명시하면 서버의 기상청 설정을 사용해요. 회귀 기준일은 2026-12-17이고 실제 앱은 현재 한국 시간을 써요. 이 검증은 영상 녹화 없이 실행돼요.
+- 순차 요청은 `data/cache/tourism/route-places.json`이 있으면 053에서 추가로 읽어요. 다른 PC에서 갱신하려면 관광공사 조회 권한과 호출 한도를 확인하고 루트에서 `.\.venv\Scripts\python.exe -m backend._237_route_places collect`를 실행해요. 공공 자료를 재조회하는 별도 명령이며 앱 시작 시에는 실행되지 않아요. 원본 관광 자료는 그대로 유지돼요.
+
+## 이전 계정으로 다시 접속하기
+
+- `.\start.ps1`에서 가입했다면 같은 명령으로 [개발 화면](http://127.0.0.1:5173/)에 접속하세요. 기본 파일은 `data/pnj.sqlite3`예요. 따로 `PNJ_DB_PATH`를 설정했다면 당시 경로와 실행 안내를 대조하세요.
+- `.\229_present.ps1`에서 새로 가입한 계정은 [고정 발표 화면](http://127.0.0.1:8764/)에서 같은 명령으로 이용하세요. `.verification/phase12-6/deploy/presentation.sqlite3`에 남으니 이 폴더를 지우지 마세요. `-Demo`는 같은 포트에서 별도 파일을 매번 만들어요. 두 모드를 동시에 실행하지 마세요.
+- 개발과 발표를 같이 열면 같은 주소의 로그인 쿠키가 바뀔 수 있어요. 일반 창과 시크릿 창으로 구분해 주세요. 계정을 찾지 못하면 새로 가입하기 전에 터미널의 모드와 DB 경로를 확인하세요.
+- [12차-8 실행·검증 기록](MD모음_PHASE/PHASE12.md#12차-8) · `frontend`에서 `node tests/014_flow.mjs --release`로 두 실사용 사례를 재현할 수 있어요.
+
 ## 나의 여행 친구
+
+[12차-5 유리의 다섯 가지 대화 표정과 비교 자료](MD모음_PHASE/PHASE12.md#12차-5) · 인사 후에는 경청을 기본으로 해요. 여행 날짜나 스타일을 물을 때, 실제로 장소를 찾을 때, 힘든 이야기를 받아줄 때 표정이 달라질 수 있어요. 12차-10부터 뜻밖의 기쁜 소식에는 놀란 표정도 쓸 수 있어요. 손을 내미는 위로는 제작자 비교용이에요.
+
+`frontend`에서 `npm run build` 후 `node tests/014_flow.mjs --multi`로 통합 검사를 실행해요. `node tests/223_expression_preview.mjs`는 서비스와 분리된 로컬 비교 화면을 만들어요. 마지막에 출력된 `index.html` 경로를 여세요. 다른 친구는 명령 뒤에 `min`, `mia`, `jun`을 붙여요.
 
 [12차-4 유리의 환영·경청과 네 친구의 사진](MD모음_PHASE/PHASE12.md#12차-4) · 유리는 첫 이야기를 보내면 듣는 표정으로 바뀌어요. 입력만 할 때는 웃는 인사를 유지해요. 민·미아·준은 정면 사진으로 함께해요. `frontend`에서 빌드 후 `node tests/014_flow.mjs --expressions`로 확인할 수 있어요. 경청용 사진은 승인한 정확한 파일명을 211의 `chat`에 등록하고 컨테이너용 `.dockerignore`도 맞춰 주세요.
 
@@ -14,7 +264,7 @@
 
 [11차 최종보강 2와 12차 인계](MD모음_PHASE/PHASE11_FINAL_PLUS2.md)에서 가입·대화·코스 근거·이미지와 검증 결과를 확인할 수 있습니다. 새 회원은 성별, 만 나이(1~120), 거주 국가와 지역을 입력합니다. MBTI는 선택이며 마이페이지에서 지우면 다음 답변부터 기본형입니다. 기존 회원은 빈 항목을 그대로 두어도 됩니다. 기존 DB에서는 다음 정상 서버 시작 때 빠진 열만 추가됩니다. 시작 전에는 해당 DB의 일관된 백업을 보관하세요.
 
-여행 대화에서 조건을 말씀하신 뒤 카드의 **말씀하신 조건**을 살펴보세요. 같은 내용을 저장 후 세 가지 안내 방식에서도 확인할 수 있습니다. 사진 대신 사용한 그림에는 일러스트 표시가 있습니다. 복습은 205 → 002 → 073·209 → 207 → 074·183 → 070 순서입니다. `frontend`에서 `node tests/014_flow.mjs --final-handoff --voice`로 격리 회원 비교를 실행합니다.
+여행 대화에서 조건을 말씀하신 뒤 카드의 **말씀하신 조건**을 살펴보세요. 변경을 저장한 뒤에는 새로 배정한 일정의 조건을 확인할 수 있습니다. 사진 대신 사용한 그림에는 일러스트 표시가 있습니다. 복습은 205 → 002 → 073·209 → 207 → 074·183 → 070 순서입니다. `frontend`에서 `node tests/014_flow.mjs --final-handoff --voice`로 격리 회원 비교를 실행합니다.
 
 [11차 최종보강 1](MD모음_PHASE/PHASE11_FINAL_PLUS1.md)에 대화 개선 범위와 한계를 기록했습니다. 이전 보고서도 [MD모음_PHASE](MD모음_PHASE/)에 있습니다. PnJ 실행에는 새 AI Hub 원본이 필요하지 않습니다.
 
@@ -40,7 +290,7 @@
 
 ## 11차 마무리 · 여행 요청을 바꿔 가며 확인하기
 
-기존 `start.ps1`·`stop.ps1`로 실행하고 로그인한 뒤 **나를 위한 서울 여행**에서 기분, 기간, 원하는 여행을 순서대로 입력한다. 예를 들어 2박 3일을 고르고 ‘넷플릭스 보면서 치킨을 시켜 먹는 호캉스’를 말해 본다. 시설 안내가 있는 항목과 예약 전 확인할 사항은 카드에서 확인한다. 코스를 직접 선택하면 같은 계획을 P·P&J·J로 볼 수 있다.
+기존 `start.ps1`·`stop.ps1`로 실행하고 로그인한 뒤 **나를 위한 서울 여행**에서 기분, 기간, 원하는 여행을 순서대로 입력한다. 예를 들어 2박 3일을 고르고 ‘넷플릭스 보면서 치킨을 시켜 먹는 호캉스’를 말해 본다. 시설 안내가 있는 항목과 예약 전 확인할 사항은 카드에서 확인한다. 코스를 직접 선택하고 P·P&J·J의 방문지와 자유시간을 비교할 수 있다.
 
 하단에서 ‘왜 추천했어요?’는 설명만 보고, ‘다른 코스도 보여줘’는 직전 핵심 장소를 제외해 다시 찾는다. ‘방금 말한 조건은 취소할게’는 마지막으로 추가한 조건을 되돌린다. 서울 밖을 입력하면 지원 범위를 안내한다. 서울 여행으로 바꿀 때만 ‘서울에서 비슷하게’라고 답하면 된다. 객실의 실제 예약이나 기존 예약 변경은 지원하지 않는다.
 
@@ -131,10 +381,10 @@ python -X utf8 -m research._128_empathy_pairs
 프로젝트 루트에서 `.\start.ps1`을 실행한다. 처음 가입하면 36문항에 답해 평소 성향 프로필을 만든다. 로그인한 홈에는 **평소 성향 프로필**과 **나를 위한 서울 여행** 두 카드가 보인다. [개발 화면](http://127.0.0.1:5173/)
 
 1. **나를 위한 서울 여행 → PnJ 여행 친구와 여행 찾기**를 누르고 기분을 이야기한다. 적고 싶지 않으면 **기분 생략**을 선택한다.
-2. 시작일과 종료일을 고르거나 **아직 미정**을 누른다. 당일부터 3일까지 코스를 구성한다. 숙박과 날짜 사이의 이동은 별도 확인이 필요하다.
+2. 시작일과 종료일을 고르거나 **아직 미정**을 누른다. 일반 코스는 당일부터 7일까지 구성한다. 숙박과 날짜 사이의 이동은 별도 확인이 필요하다.
 3. 여행 스타일에 원하는 활동·지역·피할 조건을 한 문장으로 답하고 **전송**한다. **스타일 생략**도 가능하다. 예를 들어 “관악구에서 산책하고 싶어”라고 입력하면 관악구 안에서 산책 근거를 찾는다.
 4. 추천 카드에서 날짜별 장소 순서와 현재 마음·평소 성향을 반영한 이유를 읽는다. 최대 3개를 제시하며 조건을 지키는 후보가 부족하면 가능한 수와 이유를 보여 준다.
-5. **이 코스 선택**을 누르면 저장된 계획이 P&J로 열린다. P 또는 J로 바꿔 같은 장소와 순서를 다른 방식으로 볼 수 있다. 다음 로그인에서는 **마이페이지 → 저장한 여행**으로 돌아온다.
+5. **이 코스 선택**으로 저장한 뒤 스타일을 선택해 새 동선과 자유시간을 미리 보고 **변경 저장**을 누른다. 다음 로그인에서는 **마이페이지 → 저장한 여행**으로 돌아온다.
 
 Enter로 전송하고 Shift+Enter로 줄을 바꾼다. 대화 중 입력을 고치거나 연결 오류 후 같은 입력으로 다시 시도할 수 있다. 종료 명령은 `.\stop.ps1`이다. [실제 화면과 대화 사용법](MD모음_PHASE/PHASE10_UI.md) · [회원별 추천과 실패 사례](MD모음_PHASE/PHASE10_DIAGNOSIS.md)
 

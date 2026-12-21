@@ -1,5 +1,6 @@
 """개발 서버 실행·종료. 입력은 포트와 명령, 출력은 접속 주소·로그·소유 프로세스 상태다.
 수업 외 Windows 개발 도구. Job Object에 감독 프로세스를 먼저 넣어 모든 자식의 소유권을 보장한다.
+[수업 기반] 01_Python/02_module.py 1~20행처럼 001의 경로 함수를 가져와 안내에도 사용한다.
 """
 import ctypes as ct
 from ctypes import wintypes as wt
@@ -147,6 +148,13 @@ def worker(api_port, web_port, token):
 
 
 def start(api_port, web_port):
+    from backend._001_database import database_path
+
+    # 서버는 프로젝트 루트에서 기동한다. PNJ_DB_PATH가 상대경로여도 같은 기준으로 표시한다.
+    db = (ROOT / database_path()).resolve()
+    print(f"[PnJ 개발] 회원·여행 계획 DB  {db}")
+    print("직접 가입한 회원과 계획은 같은 DB로 다시 시작하면 유지돼요. 기본 설정에서는 발표용 DB와 분리돼요.")
+    print("발표도 함께 실행한다면 로그인 쿠키가 겹치지 않도록 별도 시크릿 창을 사용하세요.")
     RUN.mkdir(exist_ok=True)
     token = uuid4().hex
     log_path = RUN / ("launch-" + token + ".log")
@@ -159,7 +167,7 @@ def start(api_port, web_port):
         if STATE.exists():
             state = json.loads(STATE.read_text(encoding="utf-8"))
             if state["token"] == token and state["ready"]:
-                print(f"Frontend {state['web']}/  |  Backend {state['api']}/api/questionnaire")
+                print(f"접속  {state['web']}/  |  API  {state['web']}/api -> {state['api']}/api")
                 print(f"Logs: {RUN / 'frontend.log'}  |  {RUN / 'backend.log'}")
                 return
         time.sleep(0.2)

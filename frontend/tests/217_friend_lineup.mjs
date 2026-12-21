@@ -19,7 +19,7 @@ async function measure(p,active,size,photos) {
   await p.locator('.friend-scene[data-preview="'+active+'"]').waitFor()
   await p.waitForFunction(()=>!document.querySelector('[data-asset="loading"]'))
   const row=await p.locator(modal).evaluate(async el=>{
-    await Promise.all([...el.querySelectorAll('img')].map(img=>img.decode()))
+    await Promise.all([...el.querySelectorAll('img[src]')].map(img=>img.decode()))
     await new Promise(resolve=>requestAnimationFrame(resolve))
     await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})))
     const scene=el.querySelector('.friend-scene').getBoundingClientRect()
@@ -32,7 +32,7 @@ async function measure(p,active,size,photos) {
       const body=f.querySelector('img')
       const art=(body || f.querySelector('svg')).getBoundingClientRect()
       const portrait=el.querySelector('.friend-choice input[value="'+f.dataset.id+'"]').parentElement.querySelector('img')
-      const file=img=>img ? decodeURIComponent(new URL(img.currentSrc).pathname.split('/').pop()) : null
+      const file=img=>img ? decodeURIComponent(new URL(img.currentSrc).pathname.split('/friends/').at(-1)) : null
       return {id:f.dataset.id,seat:+f.dataset.seat,head:b.top-scene.top,foot:b.bottom-scene.top,
         x:b.left+b.width/2-scene.left,width:b.width,height:b.height,
         image:body?.naturalWidth || 0,asset:f.dataset.asset,clear,
@@ -46,6 +46,9 @@ async function measure(p,active,size,photos) {
     const buttons=[...el.querySelectorAll('.friend-buttons button,.friend-choice,.friend-close')].map(b=>b.getBoundingClientRect())
     return {frames,roster:[...el.querySelectorAll('input')].map(i=>i.value),radio:el.querySelector('input:checked')?.value,
       label:el.querySelector('.scene-label').textContent,dialog:el.getBoundingClientRect().height,
+      // 291에서 추가한 바깥 테두리를 빼고 실제 전신이 잘리는 안쪽 경계를 잰다.
+      clipBottom:scene.height-parseFloat(getComputedStyle(el.querySelector('.friend-scene')).borderBottomWidth),
+      hintSpace:[...el.querySelectorAll('.friend-hint')].reduce((h,p)=>h+p.getBoundingClientRect().height+parseFloat(getComputedStyle(p).marginTop),0),
       height:scene.height,width:scene.width,scroll:el.scrollHeight-el.clientHeight,
       overflow:Math.max(document.documentElement.scrollWidth-innerWidth,el.scrollWidth-el.clientWidth),
       clipped:buttons.some(b=>b.bottom>innerHeight+1||b.top<0||b.width<43||b.height<43)}
@@ -62,7 +65,9 @@ async function measure(p,active,size,photos) {
   assert.equal(rear.filter(f=>f.x<front.x).length,1)
   assert.ok(rear.every(f=>f.foot<row.height && f.height<front.height))
   assert.ok(front.head/row.height>=.05 && front.head/row.height<=.08)
-  if(size==='pc') assert.ok(row.height>=620 && row.height<=650 && row.dialog>=850 && row.dialog<=870,JSON.stringify(row))
+  // 서울 루프톱 291은 PC 위아래 여백을 합쳐 32px로 유지한다.
+  // 전신 미등록 모의 자료에서만 추가되는 실루엣 안내 한 줄까지 포함한 공간이다.
+  if(size==='pc') assert.ok(row.height+row.hintSpace>=620 && row.height+row.hintSpace<=650 && row.dialog===p.viewportSize().height-32,JSON.stringify(row))
   for (const f of row.frames) {
     const {head,knee,foot}=f.image ? photos[f.id] : {head:0,knee:72,foot:100}
     // 같은 전신 파일이 앞뒤에서 가로·세로 비율을 유지하는지 실제 디코딩 크기와 비교한다.
@@ -72,7 +77,7 @@ async function measure(p,active,size,photos) {
     }
     const y=percent=>f.artTop+f.artHeight*percent/100
     assert.ok(Math.abs(y(head)-f.head)<1)
-    assert.ok(Math.abs(y(f===front?knee:foot)-(f===front?row.height:f.foot))<1)
+    assert.ok(Math.abs(y(f===front?knee:foot)-(f===front?row.clipBottom:f.foot))<1,JSON.stringify(row))
   }
   return row
 }
@@ -197,15 +202,15 @@ async function variants(page,settings,records,catalog) {
     const urls={}
     for (const [i,f] of fixture.friends.entries()) {
       const connected=scenario!=='zero' && (scenario!=='two' || i===0 || i===2)
-      f.chat=null
-      f.card=connected?'test-'+i+'.png':null
-      f.fullBody=connected?'body-'+i+'.png':null
+      f.fullBodyFallback=f.chat=null
+      f.card=connected?'Test/test-'+i+'.png':null
+      f.fullBody=connected?'Test/body-'+i+'.png':null
       f.frame={head:5,knee:72,foot:95,center:50}
       if (!connected) continue
-      urls[f.card]='/friends/'+f.card
+      urls[f.card]='/friends/'+f.card.split('/')[1]
       // 등록명은 있지만 실제 원본이 없을 때는 Vite의 승인 목록에 해당 URL 자체가 없다.
       if (i===2 && scenario==='unregistered') continue
-      urls[f.fullBody]='/friends/'+f.fullBody
+      urls[f.fullBody]='/friends/'+f.fullBody.split('/')[1]
       if(!(i===2 && ['missing','opaque'].includes(scenario))) photos[f.id]=scenario==='padding' && i===2 ? {head:12.5,foot:87.5,knee:12.5+75*67/90}:f.frame
     }
     const built=await build({root,configFile:false,publicDir:false,logLevel:'silent',esbuild:{jsx:'automatic'},

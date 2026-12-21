@@ -4,6 +4,7 @@
 독립된 발화인지 먼저 확인하고 뒤에 새 요구가 남으면 170·121에 맡긴다.
 """
 import re
+from . import _296_stay_scope as scope
 
 # '좋아요'만 있을 때는 진행 동의일 수 있어 감탄을 나타낸 단답만 분리한다.
 DELIGHT = re.compile(r"[\sㅎㅋ.!,]*(?:(?:아|진짜|너무|정말|완전|참|넘)\s*)+좋(?:다|아|네요|아요)[\sㅎㅋ.!…]*")
@@ -11,6 +12,8 @@ DELIGHT = re.compile(r"[\sㅎㅋ.!,]*(?:(?:아|진짜|너무|정말|완전|참|�
 
 def stop_search(text):
     """검색을 멈춰 달라는 말과 특정 장소를 제외해 다시 찾으라는 말을 가른다."""
+    # 숙소를 이미 정해 둔 여행의 '숙소 추천은 필요 없어'는 외출 추천까지 취소하지 않는다.
+    text = scope.DECLINE_HOTEL.sub("",text)
     phrase = re.sub(r"[\s,.!?~…’']+", "", text.casefold())
     if re.search(r"(?:대신|말고).{0,24}(?:찾아|해줘|추천|가자)|그만두지|멈추지|중단하지|dontstop|instead|butfind",phrase):
         return False
@@ -163,6 +166,21 @@ REPORT_TO_ME = re.compile(r"(?:나|저)(?:보고|더러)\s*(피곤|우울|불안
 DENIED = re.compile(r"(피곤|우울|불안|속상|피로)(?:하지(?:는|도)?\s*않(?:아|은데|습니다)|한\s*(?:건|게|것은)\s*(?:아니|아냐|아닌))")
 
 
+def solo_trip(text, previous=False):
+    """본인이 이번에 혼자 하겠다고 말한 여행·활동만 남긴다. '혼자 고민'은 인원 단서가 아니다."""
+    own = (attributed(subject_boundaries(text)) or (text,))[0]
+    for clause in re.split(r"[.,!?\n]|지만|는데", own):
+        if re.search(r"지난|예전|어제|혼자였|다녀왔|싶었|혼자.{0,15}(?:했|갔|쉬었)", clause):
+            continue
+        if re.search(r"혼자.{0,12}(?:말고|아니|취소|철회|싫|않)|(?:함께|같이)\s*(?:갈래|가요|가기로|가고\s*싶어)|"
+                     r"(?:친구|가족|부모님|동생|언니|동료)(?:들)?(?:랑|와|과)\s*(?:함께|같이|갈래|가요|가기로)", clause):
+            previous = False
+        elif re.search(r"혼자(?:서)?\s*(?:(?:조용히|편히|편하게|푹|좀|잠깐)\s*){0,3}"
+                       r"(?:쉬|쉴|휴식|여행|산책|놀|걷|갈래|갈\s*거|가요|가고\s*싶)|나\s*홀로\s*여행", clause):
+            previous = True
+    return previous
+
+
 def denied_report(text):
     report = REPORT_TO_ME.search(text)
     if not report or re.search(r"어제|아까|지난|예전|않았|아니었|사실은|지금은\s*다시",text):
@@ -181,8 +199,80 @@ def corrects_report(text):
     return bool(REPORTED.search(text) and re.search(r"(?:난|전|나는|저는)\s*(?:지금은?\s*)?괜찮(?:아|아요|습니다)[.! ]*$",text))
 
 
+# [수업 기반] 06/03 한국어 영화 리뷰 셀 4·6의 전처리와 01_basic.py 69~83행의 사전.
+# [변경 이유] '나아졌으면'과 '나아졌어요'는 같은 어간이어도 정반대다. 앞에서 한 일과
+# 뒤의 결과를 따로 읽고, 015·117·209가 같은 판정을 쓰도록 원문 대신 표지와 위치만 돌려준다.
+PAST_STRESS = re.compile(
+    r"스트레스(?:를|가|는|도)?\s*(?:(?:너무|많이|조금|좀)\s*){0,2}"
+    r"(?:받(?:는|을|았던)\s*(?:일[이도]?\s*(?:있었|있어서|생겼)|날이었)|"
+    r"받았|받고\s*있었|심했|쌓였|많았|받아서|받다가|받아\s*왔)")
+COPING = re.compile(
+    r"(?P<activity>운동|산책|조깅|러닝|달리기)(?:을|를|도)?\s*"
+    r"(?:하(?:고\s*나(?:니까|니|서)|니(?:까)?|면서|고(?=\s*$))|했(?:더니|는데도?|지만|어요|어|다|고)|해\s*보니|해도)")
+MOOD_RESULT = re.compile(
+    r"(?:(?P<mood>기분|마음)(?:이|은|도)?\s*)?(?P<degree>한결|조금|좀|훨씬|많이|꽤)?\s*"
+    r"(?P<negative>안\s*)?(?P<result>나아졌|좋아졌|나아지지\s*않았)"
+    r"(?P<ending>으면\s*좋겠(?:어요|어|다|네요)|다가|어요|어|네요|네|습니다|다)(?=\s|[.,!~…]|$)")
+
+
+def mood_change(text):
+    """기분 변화가 명확한 본인 발화만 받는다. '날씨가 나아졌다'는 마음의 근거가 아니다."""
+    # '신난 건 아니다'는 이전의 우울함을 다시 말한 것도, 기쁘다고 한 것도 아니다.
+    relief = re.search(r"(?:지금|이제|현재)[은는 ]*(?:(?:기분|마음)[이은 ]*)?(?:한결|조금|좀|많이|훨씬)\s*가벼워(?:진\s*(?:느낌|기분)이?\s*(?:들어|든다)|졌(?:어|네|다))", text)
+    if (relief and re.search(r"지쳤|스트레스|우울했|힘들었|부담",text[:relief.start()])
+            and not (attributed(text) or re.search(r"가방|몸무게|짐이|라고|다고\s*했|라면|모르겠|바라|다시\s*(?:힘들|우울)",text))):
+        return {"status":"better","relief":True, "stress":bool(PAST_STRESS.search(text)),
+                "work":bool(re.search(r"회사|업무|프로젝트|일하",text[:relief.start()])),
+                "activity_span":None,"activity":None,"degree":"","reframed":False,"end":relief.end()}
+    if not re.search(r"나아졌|나아지지|좋아졌", text):
+        return None
+    if attributed(text) or re.search(r'''["'“”‘’]|만약|라고|다고\s*했|다던데|모르겠''', text):
+        return None
+    found = list(MOOD_RESULT.finditer(text))
+    if len(found) != 1:
+        return None
+    hit = found[0]
+    before, after = text[:hit.start()], text[hit.end():]
+    prior = PAST_STRESS.search(before)
+    if prior and re.search(r"(?:안|않|아니|아냐|없었)", before[prior.end():prior.end()+10]):
+        prior = None
+    activity = COPING.search(before)
+    if activity and (re.search(r"(?:못|안)\s*$", before[:activity.start()])
+                     or not re.fullmatch(r"(?:하나도|아직|전혀|별로|지금은?|이제는?|오늘은?|[\s,])*", before[activity.end():])):
+        activity = None
+    # 결과의 대상이 생략되었다면 앞의 대처와 이어지거나 독립적인 시점 정정인지 확인한다.
+    if not hit["mood"] and not activity and not re.fullmatch(
+            r"\s*(?:저는|나는|전|난)?\s*(?:지금은?|이제는?|이젠|잠깐|잠시)\s*", before):
+        return None
+    # 과거 표지가 앞 사건에만 붙은 경우와 결과를 말할 때 다시 나온 경우를 구별한다.
+    timing = before[prior.end():] if prior and activity and prior.end() <= activity.start() else before
+    if re.search(r"어제|지난주|예전|그때|아까", timing) and not re.search(r"지금|오늘|이제|이젠|현재", timing):
+        return None
+    if hit["ending"] == "다가":
+        if hit["negative"] or not re.match(r"\s*(?:지금|이제|오늘)(?:은|는)?\s*(?:더\s*)?힘들(?:어|어요|다|네요)[. !]*$", after):
+            return None
+        status = "worse"
+    elif hit["ending"].startswith("으면"):
+        status = "hope"
+    elif hit["negative"] or "않" in hit["result"]:
+        status = "unchanged"
+    elif (re.search(r"잠깐|잠시", before) or
+          re.search(r"다시|더\s*힘들|여전히|아니|아냐|잠깐|잠시|스트레스|우울|불안|속상|피곤", after)):
+        return None
+    else:
+        status = "better"
+    reframed = bool(re.search(r"원영적\s*사고(?:로|를?\s*(?:발휘|해\s*보|했|하니|덕분))", before)
+                    and not re.search(r"원영적\s*사고.{0,10}(?:않|아니|못|말고)", before))
+    return {"status": status, "stress": bool(prior), "activity": activity["activity"] if activity else "",
+            "activity_span": activity.span() if activity else None,
+            "reframed": reframed, "degree": hit["degree"] or "", "end": hit.end()}
+
+
 def changed_now(text):
     """이전 감정을 비워도 되는지 판정한다. '피곤하지만 즐거워'는 두 감정을 모두 남긴다."""
+    change = mood_change(text)
+    if change:
+        return change["status"] in {"better", "worse"}
     if corrects_report(text) or denied_report(text):
         return True
     own = (attributed(subject_boundaries(text)) or (text,))[0]
@@ -190,11 +280,37 @@ def changed_now(text):
         return False
     return bool(LIGHTER.search(own) or (CALMED.search(own) and re.search("화났|긴장|화가|지금은|이제는",own)) or RESOLVED.search(own)
                 or re.search(r"줄\s*알았.{0,8}막상.{0,12}불안해(?:요)?[.! ]*$",own)
-                or re.search(SHIFT.pattern + r"(?:(?:마음|기분)[은이]?\s*)?(?:좀\s*|한결\s*)?(?:괜찮아|나아졌|안심|다시\s*속상|기대돼|불안해)",own))
+                or re.search(SHIFT.pattern + r"(?:(?:마음|기분)[은이]?\s*)?(?:좀\s*|한결\s*)?(?:괜찮아|안심|다시\s*속상|기대돼|불안해)",own))
 
 
 def mood_scope(text):
     """감정만 조정하고 활동이나 조건은 보존한다. 073의 첫 해석과 062 직전 모두 적용한다."""
+    # 희망하는 활동의 난도를 감수하는 표현은 지금 피곤하다는 근거로 쓰지 않는다.
+    # 그 앞에서 직접 밝힌 ‘지쳤어’와 뒤의 ‘그래도 즐기고 싶어’는 보존한다.
+    text = re.sub(r"(?:힘들|피곤하|지치|고되)(?:더라도|더라면|게\s*되더라도)", " ", text)
+    # 장소에 바라는 '신나는 분위기'와 화자의 '지금 신난다'를 같은 기쁨으로 저장하지 않는다.
+    text = re.sub(r"신나는(?=\s*(?:곳|장소|여행|체험|활동|분위기|경험|음악))", "활기찬", text)
+    text = re.sub(r"기쁜\s*(?:일|소식)[은이도 ]*(?:아니|아냐)", "", text)
+    text = re.sub(r"스트레스[를도 ]*(?:많이\s*)?받았으니(?=.{0,24}(?:놀|즐기|쉬|쉴|활동))", "", text)
+    change = mood_change(text)
+    if change:
+        # 기분이 나아진 정도를 '기쁨' 점수로 바꾸지 않는다. 이전 사건과 이미 한 행동만
+        # 해석용 사본에서 걷어 내고, 이어서 새로 희망한 산책이나 다른 필수 조건은 남긴다.
+        cut = change["end"]
+        past = text[:cut]
+        if change["activity_span"]:
+            # '산책하고 기분이 나아졌어 카페에 가고 싶어'처럼 문장부호가 없어도
+            # 결과 바로 앞에서 확인한 행동 하나만 뺀다. 다른 절의 '산책'은 남긴다.
+            start, end = change["activity_span"]
+            past = past[:start] + " " + past[end:]
+        if change["stress"] and change["status"] in {"better", "worse"}:
+            past = PAST_STRESS.sub(" ", past)
+        if change.get("relief"):
+            past = re.sub(r"우울했(?:었)?|한결\s*가벼워", "", past)
+            text = text[:cut] + re.sub(r"(?:엄청|많이|아주)?\s*(?:신나|들떠|기뻐)\s*(?:있는)?\s*(?:상태|건|것)?(?:은|는|이)?\s*아니", "", text[cut:])
+        if change["status"] != "better":
+            past = past.replace("좋아졌", "나아졌")
+        text = past + text[cut:]
     text = TASTE.sub(lambda m: m[0][:-2]+"담백",text)
     text = NOT_BURNOUT.sub("",text)
     # 부정 어미를 혼자 남겨 앞 활동까지 거절한 것으로 읽지 않도록 같은 감정 구간만 걷어 낸다.
@@ -216,10 +332,10 @@ def mood_scope(text):
 
 # 068은 대중교통 전체를 묶어 추정한다. 지하철만 이용하거나 버스 환승을 빼라는
 # 요청을 교통 선호로 넘기면 실제 구간이 반대일 수 있으므로 별도 확인이 필요하다.
-MODE = r"(?:버스(?!킹)|지하철|택시|자전거)"
+MODE = r"(?:대중\s*교통|버스(?!킹)|지하철|택시|자전거)"
 PROHIBITED = re.compile(
     rf"({MODE})(?:로|를|는|은|만|도|을|에|에서)?\s*(?:(?:갈아타는|환승하는|이용하는|타는)\s*(?:구간|것|일정|코스)?[은는을를]?\s*)?"
-    r"(?:넣지\s*마|빼\s*주|빼\s*줘|금지|타지\s*않|피해|제외|싫어|안\s*(?:타|탈|가|돼)|못\s*타)"
+    r"(?:말고|없이|이용하지\s*않|안\s*이용|넣지\s*마|빼\s*주|빼\s*줘|금지|타지\s*않|피해|제외|싫어|안\s*(?:타|탈|가|돼)|못\s*타)"
 )
 RESTRICTED = re.compile(rf"{MODE}만\s*(?:탈|타|이용|가능|쓸|써|으로|고집|다닐)|(?:only\s+(?:by\s+)?(?:subway|bus)|no\s+bus(?:es)?\b)",re.I)
 

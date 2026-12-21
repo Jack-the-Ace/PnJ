@@ -1,6 +1,6 @@
 # 파일 생성 순서
 
-다음 번호는 **222**이다. [12차-4 표정 전환과 검증](MD모음_PHASE/PHASE12.md#12차-4)을 확인한다. 000부터 221까지 프로젝트 전체에서 한 번씩 썼다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
+다음 번호는 **316**이다. [프로젝트 마무리 09](MD모음_PHASE/PHASE12.md#프로젝트-마무리-09)을 확인한다. 000부터 315까지 프로젝트 전체에서 한 번씩 썼다. 09차에 프로그램 파일 추가·삭제·재번호는 없으며 개발을 마감했다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
 
 | 번호 | 실제 경로 | 역할과 입출력 | 수업에서 연결한 내용 | 새로 추가한 개념 |
 |---|---|---|---|---|
@@ -184,7 +184,7 @@
 | 177 | `research/_177_plus_dialog.py` | 같은 입력 A/B/C 비교 및 마지막 12가족 확인 | 03/02 셀 14·21·23, 06/07 셀 2 | 중복 점검·구간별 지연·새 실행 파일 |
 | 178 | `tests/_178_test_talk.py` | 웃음·반어·주체·정정·영어 회귀 | 06/07 셀 2, 08/02 94~119행 | 긍정과 반례를 따로 검사 |
 | 179 | `research/_179_place_photos.py` | 공공 사진 조회와 검증 → 지점별 목록과 원본 캐시 | 01/02 19~23행, 03/02 셀 14·21·23, 09/01 38~68행 | 사진 크기·권리·지문과 재사용 |
-| 180 | `frontend/src/180_place_photos.json` | 공개 장소 ID → 305개 대표 사진 정보 | 179의 공개 결과 | 파일명·원본 주소·크기·저작자·권리 유형 |
+| 180 | `frontend/src/180_place_photos.json` | 공개 장소 ID → 306개 대표 사진 정보 | 179의 공개 결과 | 파일명·원본 주소·크기·저작자·권리 유형 |
 | 181 | `backend/_181_amenities.py` | 호텔 시설 출처 및 별도의 합성 후기 분류 | 01/01 56~95행, 06/07 셀 2 | 조건부·미확인·불일치 구분 |
 | 182 | `frontend/src/182_trip_story.js` | 확정된 방문 → 대표 사진·제목·이유·주의사항 | 01/01 56~105행, 08/02 94~119행 | 대표 방문과 사진의 장소 ID 일치 |
 | 183 | `frontend/src/183_PlaceView.jsx` | 사진·상세·네이버 검색·호텔 안내 | 09/01 35~56행, 기존 070 | 로딩 실패 대체·기본 대화상자 |
@@ -226,6 +226,120 @@
 | 219 | `frontend/tests/219_place_images.mjs` | 합성 장소와 로컬 사진 → 이미지 순서·지연·오류·복구 검증 | 01/01 56~83행, 08/02 94~116행 | 격리 브라우저 요청 제어 |
 | 220 | `frontend/tests/220_friend_chat.mjs` | 014의 합성 회원 → 첫 인사·작은 프로필·지연 중 변경과 재시도 검증 | 01/01 56~83행, 08/02 94~116행 | 응답 전달 시점 제어, 가상 시계, 표시 크기 측정 |
 | 221 | `frontend/tests/221_friend_expressions.mjs` | 014 합성 회원·220 동작 → 유리 환영·경청과 준의 표시·전송·복구 검사 | 01/01 56~83행, 08/02 94~116행 | 디코딩, 프레임별 표시 수, 응답 보류와 오류 재현 |
+| 222 | `frontend/src/222_chat_expression.js` | 현재 대화 단계와 조회·답변 신호 → 표정과 프로필 좌표 | 01/01 69~83행, 08/02 94~116행 | 배치와 상태 분리 |
+| 223 | `frontend/tests/223_expression_preview.mjs` | 211·222 → 제작자용 로컬 비교 화면과 Chromium 검사 | 같은 두 구간 | 원본 상대경로, 화면별 디코딩 |
+| 224 | `backend/_224_chat_display.py` | 기존 공감 근거와 장소 조회 진입 → 화면 전용 응답 정보 | 같은 두 구간 | 요청별 신호 분리, 응답을 나누어 전송 |
+| 225 | `tests/_225_test_chat_display.py` | 격리 계정과 합성 발화 → 응답 동일성·오류·동시성 검사 | 같은 두 구간 | 늦게 발생한 오류와 세션 만료 |
+| 226 | `frontend/tests/226_multi_expression.mjs` | 014 합성 회원과 실제 추천 → 다중 표정·오류 복구·캡처 | 같은 두 구간 | 프레임별 표시 수와 실제 이미지 요청 대조 |
+| 227 | `frontend/tests/227_graduation.mjs` | 014의 격리 회원 → 목적지 없는 대화·재추천·스타일 전환·재로그인, 수치·캡처·영상 | 01_Python/01_basic.py 69~83행, 08 LangGraph AI Agent/02 langgraph_conditional_edge.py 94~116행 | 두 번째 빈 탭의 MediaRecorder로 실제 브라우저 캡처 녹화 |
+| 228 | `tests/_228_test_graduation.py` | 혼자 여행·교통·실내·공감 반례와 실제 추천·저장 비교 | 227과 같은 구간, 09 MCP 연동/01 github_mcp_client.py 35~54행 | pytest 매개변수별 회귀와 API 통합 |
+| 229 | `229_present.ps1` | 빌드·격리 DB 선택 → 이 PC 전용 시연 서버 | 01_Python/01_basic.py 69~83, 121~128행, 02_module.py 1~20행 | 별도 프로세스 환경과 콘솔 전용 임시 로그인 안내 |
+| 230 | `frontend/src/230_route_changes.js` | 직전·현재 서버 응답 → 확인되는 요청 차이와 코스 순위·순서·방문지 변화 | 01_Python/01_basic.py 69~83행 | 이미 짝지은 동선은 비교에서 한 번만 소비 |
+| 231 | `frontend/tests/231_showcase.mjs` | 014의 합성 회원·실제 전시 추천 → 소개·비교·사진 오류 검증 | 위 구간, 08 LangGraph AI Agent/02 langgraph_conditional_edge.py 94~116행 | 실제 결과를 바탕으로 브라우저 요청 한 건씩 분기·대체 |
+| 232 | `backend/_232_ordered_route.py` | 사용자 방문 순서와 실제 장소·메뉴 근거를 대조해 미확정 단계도 보존 | 01_Python/01_basic.py 69~83행, 09 MCP 연동/01 github_mcp_client.py 84~98행 | 방문 기록과 요청 단계를 분리 |
+| 233 | `tests/_233_test_ordered_route.py` | 순서·부정·메뉴와 계획 복원 회귀 | 위 구간, 08 LangGraph AI Agent/02 langgraph_conditional_edge.py 94~116행 | 근거가 있는 합성 자료와 실제 MCP 구분 |
+| 234 | `frontend/tests/234_release.mjs` | 격리 회원 → 감정 변화·복합 요청·저장 및 재로그인 대조 | 01_Python/01_basic.py 69~83행, 08/02 94~116행 | 실제 브라우저와 오류 응답 모사 |
+| 235 | `frontend/tests/235_natural_trip.mjs` | 014에서 일반 개발 앱의 전송·초안·실제 후보·복원 검사 | 01_Python/01_basic.py 69~83행, 08/02 94~110행 | 브라우저의 실제 요청 수와 응답 비교 |
+| 236 | `backend/_236_trip_weather.py` | 여행 기간과 한국 달력 → 조합·방문 구별 날씨 판정 | 01_Python/01_basic.py 69~83행, 02_module.py 12~23행 | 격자별 24시점, 결측과 오류 분리 |
+| 237 | `backend/_237_route_places.py` | 공개 분류·메뉴·객실 자료 → 053 선택 조회 | 01_Python/02_module.py 19~23행, 09 MCP 연동/01 github_mcp_client.py 84~98행 | 서비스 키 없는 공개 근거 캐시 |
+| 238 | `backend/_238_meal_stay.py` | 전송한 희망·정정 → 방문 묶음과 날짜별 재검사 | 01_Python/01_basic.py 69~83행, 08/02 94~116행, 09/01 84~98행 | 방문 ID와 객실 속성 분리 |
+| 239 | `tests/_239_test_natural_trip.py` | 제공된 20사례와 후속 방어 시험 | 01_Python/01_basic.py 69~83행, 08/02 94~110행 | 테스트에만 기준 시각·대역 지정 |
+| 240 | `frontend/tests/240_multiday.mjs` | 검수 시나리오 → API·세 스타일·부분 변경·저장본 비교 | 01_Python/01_basic.py 69~83행, 08/02 94~110행 | 격리 Chromium, 변경 전후 JSON |
+| 241 | `backend/_241_daily_itinerary.py` | 핵심 코스와 공개 후보 → 날짜별 일정·숙박·근거 | 01_Python/01_basic.py 69~83행, 08/02 94~110행, 09/01 84~98행 | 자정 경계, 직선거리와 이동시간 구분 |
+| 242 | `tests/_242_test_daily_itinerary.py` | 기간·시각·조건과 실제 MCP 결과 대조 | 01_Python/01_basic.py 69~83행, 08/02 94~110행, 09/01 84~98행 | 회귀 테스트 날짜 고정, 별도 DB |
+| 243 | `frontend/tests/243_trip_modes.mjs` | 전송 전후, 장애 복구, 스타일 비교와 복원 | 01_Python/01_basic.py 69~83행, 08/02 94~110행 | Chromium 응답 지연 제어 |
+| 244 | `backend/_244_day_requests.py` | 반복된 일차별 조건·수정과 활동 배정 | 01/01 69~83행, 08/02 94~110행, 09/01 84~98행 | 일차별 제약 병합 |
+| 245 | `backend/_245_style_schedule.py` | 선택 방문과 구간 재계산, 시각·여유 합산 | 01/01 69~83행, 08/02 94~110행, 09/01 84~98행 | 시간 범위와 방향별 이동 근거 |
+| 246 | `tests/_246_test_style_schedule.py` | 모드별 제약·시간 검산 | 01/01 69~83행, 08/02 94~110행 | F1 합성 이동표와 경계 검사 |
+| 247 | `frontend/src/247_route_geometry.js` | 날짜별 장소·이동 근거 → 좌표·곡선·표식 배치 | 01/01 69~83행 | 하버사인, 동일 축척, 충돌 검사 |
+| 248 | `frontend/src/248_CourseMap.jsx` | 날짜별 방문·구간 → 약도와 목록 | 08/02 94~110행 | SVG 경로·노출 관찰·프레임 정리 |
+| 249 | `frontend/tests/249_route_cases.mjs` | 합성 좌표·구형 일정 → 실제 DOM 검사 | 01/01 69~83행, 08/02 94~110행 | 화면 좌표 변환과 장애 경계 |
+| 250 | `frontend/tests/250_cozy_check.mjs` | 014·243의 격리 브라우저 → 화면별 크기·캡처·전후 비교 | 01/01 69~83행, 08/02 94~110행 | 두 실행의 화면·폭·높이 대조, 로컬 HTML |
+| 251 | `frontend/src/251_cozy.css` | 005 공통 색·곡률·여백 → 007 홈·074 대화와 추천·070 일정 | 01/01 69~83행 이름별 값 관리 | CSS 변수, 키보드 초점, 반응형 배치 |
+| 252 | `frontend/src/252_cozy_forms.css` | 가입·검사·점수·회원 및 친구 선택 상태 → 강조와 조작 영역 | 01/01 69~83행, 03/02 24번째 셀 | 선택 상태, 실제 축 점수의 길이 표시 |
+| 253 | `frontend/tests/253_compare_nav.mjs` | 같은 추천 → 전후 높이·방문 ID·키보드·터치·저장 경계 확인 | 01/01 69~83행 | 실제 레이아웃 측정, 요청 관찰 |
+| 254 | `frontend/src/254_TripShortcuts.jsx` | 현재 일차와 화면별 기능 → 바로가기·포커스 | 08/02 94~110행 | ResizeObserver, aria-current |
+| 255 | `frontend/src/255_shortcuts.css` | 본문 여백·가용 높이 → 고정 또는 접이식 메뉴 | 254의 분기와 연결 | sticky, 동적 높이 |
+| 256 | `frontend/src/256_CourseCompare.jsx` | 추천 후보 → 일차별 방문·근거·명시적 선택 | 01/01 69~83행 | useId, 여러 코스의 공통 항목 |
+| 257 | `frontend/src/257_compare.css` | 비교 열·편집 상태 → 일차 정렬과 모바일 탭 | 256의 일차 목록 | CSS subgrid |
+| 258 | `frontend/tests/258_compare_cases.mjs` | 합성 1·2·3개 코스, 1·3·7일 등 → 정렬·재방문·선택 검사 | 01/01 69~83행, 08/02 94~110행 | Vite 메모리 검사 화면 |
+| 259 | `frontend/tests/259_cozy_v2.mjs` | 같은 코스·화면 폭 → 전후 수치, 여행중 대화·취소·복원 검사 | 01/01 69~83행 | 브라우저 요청 지연과 중복 검증 |
+| 260 | `backend/_260_trip_edit.py` | 본인 임시안·저장 여행과 한 문장 → 부분 변경안 또는 확인 질문, 명시적 반영 | 01/01 69~83행, 08/02 94~110행, 09/01 38~74행 | 원안과 진행 버전 대조, 변경안 재계산 |
+| 261 | `frontend/src/261_TripEdit.jsx` | 현재 날짜와 코스 → 친구 대화·호텔 카드·변경 제안 | 08/02 94~110행 | dialog, VisualViewport, 이전 요청 취소 |
+| 262 | `tests/_262_test_trip_edit.py` | 합성 코스·장소와 메모리 DB → 경계·비용·시각·보존 회귀 | 01/01 69~83행 | pytest 매개변수와 격리 후보 |
+| 263 | `backend/_263_edit_hotels.py` | 일차·공개 사진·여행 조건 → 숙소 카드 및 교체 가능성 확인 | 01/01 69~83행, 08/02 94~110행, 09/01 38~74행 | 지점별 원본 대조, 연박·복귀·익일 출발 검산 |
+| 264 | `backend/_264_edit_dialog.py` | 탭의 문맥과 새 발화 → 질문·탐색·제안·취소 | 01/01 69~83행, 08/02 94~110행 | 후보 번호와 일차, 진행·유지 요청 분리 |
+| 265 | `tests/_265_test_edit_dialog.py` | 합성 일정·공개 사진 → 다중 발화 및 저장 경계 확인 | 01/01 69~83행, 08/02 94~110행 | 실제 지점 사진과 잘못된 자료를 분리한 통제 시험 |
+| 266 | `backend/_266_add_visit.py` | 여행·조건과 후보 → 새 방문·시간표·경로 | 01/01 69~83행, 08/02 94~110행, 09/01 38~74행 | 연속 구간과 원안 검산 |
+| 267 | `backend/_267_companion.py` | 수다 한 턴과 최근 단서 → 답변·표정 | 01/01 69~83행, 08/02 94~110행 | 일정 권한 없는 대화 |
+| 268 | `frontend/src/268_Companion.jsx` | 현재 친구와 여행 범위 → 수다 창·선택적 인계 | 01/01 69~83행, 08/02 94~110행 | 모달 및 요청 수명 |
+| 269 | `tests/_269_test_companion.py` | 수다 API와 말투·게임·입력 경계 검사 | 01/01 69~83행, 08/02 94~110행 | 일정 호출 격리 |
+| 270 | `tests/_270_test_add_visit.py` | 통제 시간표 → 한계값·중복 방문·조회 검사 | 01/01 69~83행 | 검증 서버 전용 공급처 |
+| 271 | `frontend/tests/271_companion.mjs` | 브라우저 원문 → 실제 저장과 복원·성능 기록 | 01/01 69~83행 | 약도 순서와 응답 유실 |
+| 272 | `frontend/src/272_companion.css` | 수다 창과 반응 이미지 → 반응형 화면 | 01/01 69~83행 | 키보드 높이와 스크롤 분리 |
+| 273 | `backend/_273_visit_intent.py` | 편집 발화 → 동작과 새 장소 유형 | 08/02 94~110행 | 부정의 범위와 정정 |
+| 274 | `tests/_274_test_companion_intent.py` | 연속 대화 → 제안과 권한 검사 | 08/02 94~110행 | 고정한 추가 표현의 별도 평가 |
+| 275 | `frontend/tests/275_social_checks.mjs` | 실제 수다 → 전환·권한·표정·오류 검사 | 01/01 69~83행 | 이미지와 응답 장애 모사 |
+| 276 | `tests/_276_test_add_commit.py` | 추가 제안 → 후보·영구 저장 경계 검사 | 01/01 69~83행 | 동시 창과 재시도 |
+| 277 | `research/_277_followup_train.py` | 분할된 연구 자료 → 분류기와 실측 | 06/03 kiwi 셀 13~14 | 누출 대조와 독립 검증 |
+| 278 | `backend/_278_topic_model.py` | 발화와 로컬 계수 → 주제 또는 보류 | 06/03 kiwi 셀 13~14 | 선택적 JSON 모델 |
+| 279 | `frontend/src/279_FriendMotion.jsx` | 승인 프레임과 사건 → 현재 한 컷 | 01/01 69~83행 | 디코딩과 취소 |
+| 280 | `frontend/tests/280_followup.mjs` | 실제 대화 → 시각별 프레임 검사 | 01/01 69~83행 | 브라우저 관찰 |
+| 281 | `research/_281_local_dialog.py` | 격리 대화 → 로컬 추론·자원 비교 | 07/01 ollama 14~33행 | 시간 제한과 재현 |
+| 282 | `frontend/tests/282_discussion.mjs` | 원문·진입점 → 요청과 화면 대조 | 01/01 69~83행 | 화면 크기와 모델 대조 |
+| 283 | `backend/_283_discussion.py` | 현재 요청과 단서 → 질문 처리 | 01/01 69~83행, 08/02 94~110행 | 주제 교체와 조건 정정 |
+| 284 | `tests/_284_test_discussion.py` | 연속 입력 → 상태·중립·실패 회귀 | 01/01 69~83행 | 선택 모델이 없는 경우 |
+| 285 | `backend/_285_travel_reply.py` | 날짜·시각 정정, 보존 표현과 확인한 사실 → 이번 턴의 답과 표정 단서 | 01/01 69~83행 | 표시와 변경 권한 분리 |
+| 286 | `research/_286_travel_dialog_eval.py` | 고정 대화와 동일 일정 → 변경 전후 독립 서버 평가 | 01/01 69~83행 | 구판 메모리 적재와 미노출 입력 지문 |
+| 287 | `frontend/tests/287_unified.mjs` | 격리 회원 → 같은 대화 재개·제안·모션·실제 그림 검사 | 01/01 69~83행 | 두 탭과 응답 지연, 화면 실측 |
+| 288 | `tests/_288_test_travel_reply.py` | 합성 여행·실제 편집기 → 발화별 상태·동시 확정 검사 | 01/01 69~83행 | SQLite 동시 접근과 선택 모델 장애 |
+| 289 | `frontend/tests/289_survey_recovery.mjs` | 28번 재검사 → 전송 전후 단절과 복구 | 01/01 56~83행, 08/02 94~116행 | 실제 서버와 통신 실패 주입 |
+| 290 | `frontend/tests/290_seoul_day.mjs` | 014의 격리 회원 → 화면별 조작·명암, 인물·바닥, 대화 경계와 후속 발화 검사 | 01/01 69~83행 | DOM 실측·터치·리사이즈·이미지 실패 |
+| 291 | `frontend/src/291_seoul_day.css` | 005에서 마지막 적용 → 친구 선택·대화·변경 카드의 역할별 표현 | 01/01 69~83행의 역할별 값 구분 | 제공 시안의 cqw 지평선과 투명 여백별 독립 그림자 |
+| 292 | `frontend/src/292_Rooftop.jsx` | 선택한 배경 → 창 단위 야경 로딩, 오류 복구, 서울 무대 | 01/01 69~83행, 08/02 94~116행 | 이미지 디코딩, 이전 응답 무효화, 정적 SVG 원경 |
+| 293 | `frontend/tests/293_rooftop.mjs` | 014 격리 화면 → 두 모드의 좌표·조작·사진 | 01/01 69~83행 | CSS 전환 종료, DPR과 뷰포트 분리 |
+| 294 | `frontend/tests/_294_rooftop_review.py` | 293 측정과 전신 원본 → 접지·가림 대조 | 01/01 56~83행 | 알파 경계와 캡처 좌표 검산 |
+| 295 | `frontend/tests/_295_rooftop_diff.py` | 293의 동일 좌석 야경 두 묶음 → 무대 안팎·모서리·최대 채널 차이 CSV | 01_Python/01_basic.py 69~83행 | 294 읽기 함수, PNG 픽셀과 CSS 좌표의 배율 대조 |
+| 296 | `backend/_296_stay_scope.py` | 문장 → 객실 필수·식사 한 끼·심야 입실 구분 | 01/01 69~83행, 08/02 94~116행 | 절 단위 범위와 메뉴 근거 |
+| 297 | `tests/_297_test_stay_scope.py` | 숙박·식사·일차·재요청 → 서버 회귀 | 01/01 69~83행, 08/02 94~116행, 09/01 35~54행 | 통제한 후보와 실제 분기 대조 |
+| 298 | `frontend/tests/298_avatar_stay.mjs` | 014 격리 앱 → 첨부 전사본·표정·일정 복원 결과 | 01/01 69~83행, 08/02 94~116행 | 재시도·디코딩·일차별 약도 대조 |
+| 299 | `frontend/299_public_summary.mjs` | 허용 모듈·검사 결과 → 정적 요약 | 01/01 69~83행 사전·집합 | Vite 감시·내용 지문·검사 유효 기간 |
+| 300 | `frontend/src/300_Architecture.jsx` | 일반·조건부 호출 → 발표 구조도와 세로 목록 | 08/02 94~116행 노드·분기 | 독립 SVG |
+| 301 | `frontend/src/301_ProjectOverview.jsx` | 공개 요약 → 4개 탭과 상태 판정 표시 | 01/01 69~83행 | 탭 키보드·응답 만료 |
+| 302 | `frontend/src/302_overview.css` | 화면 폭 → 읽기 전용 카드와 배치 | 수업 외 251 응용 | 좁은 폭의 세로 흐름 |
+| 303 | `frontend/tests/303_public_summary.mjs` | 합성 증빙·격리 모듈 → 개발·빌드 경계 확인 | 01/01 69~83행 | 접합점·기록 만료·Vite |
+| 304 | `frontend/tests/304_project_overview.mjs` | 014 격리 앱 → 한영·복귀·공개 경계와 SVG·PNG | 01/01 69~83행 | Playwright 문맥과 글자 경계 |
+| 305 | `backend/_305_visit_target.py` | 현재 여행·발화·대화 단서 → 방문 후보, 제외·선행 검산 또는 질문 | 01/01 69~83행, 08/02 94~110행 | 시각 범위·부분 명칭·원안 비교 |
+| 306 | `tests/_306_test_visit_target.py` | 합성 여행과 대화 → 대상·예약·확정 회귀 | 01/01 69~83행 | 격리 SQLite·매개변수화 |
+| 307 | `frontend/tests/307_density_chat.mjs` | 014의 격리 회원 → 밀도 전환·대화·취소·저장 기록 | 01/01 69~83행, 08/02 94~116행 | Playwright 응답 지연과 유실 |
+| 308 | `frontend/src/308_FolderDiagram.jsx` | 301의 공개 경로 색인 → 2번 탭의 폴더 관계 그림과 읽기용 설명 | 01_Python/01_basic.py 69~83행 사전·집합·목록 | SVG 가지선과 한영 역할 표시 |
+| 309 | `frontend/tests/309_mood_day.mjs` | 014의 격리 회원과 220의 친구 선택 → 기분 카드 실측·전후 캡처·전송 기록 | 01_Python/01_basic.py 69~83행 사전·목록 순회 | Playwright 응답 지연 및 손상 모사, Chromium 캐시와 본문 전송 구분 |
+| 310 | `frontend/tests/310_finish.mjs` | 014의 격리 화면 → 크기별 글자 수·가로 넘침·친구 변경, 키보드와 관리자 장애 복귀 검사 | 01_Python/01_basic.py 69~83행 사전·목록 | 기본 노출 본문 실측, 부분 모듈 차단과 입력 보존 |
+| 311 | `frontend/tests/311_motion.mjs` | 014의 격리 여행 → 대기 사진·반응 순서·오류 대체·일차 선택·쓰기 수·연속 캡처 | 01_Python/01_basic.py 69~83행 사전·목록 | 브라우저 렌더링 시각과 CDP 화면·메모리 대조 |
+| 312 | `backend/_312_course_alternatives.py` | 검산된 서울 코스와 조건 → 기존 순위 보존·실제 대안·미확인 근거 | 01_Python/01_basic.py 69~83행 사전·집합·순회 | 별칭 대조와 지역 단계별 보충, 오프라인 ID 재검산 |
+| 313 | `frontend/tests/313_finish_routes.mjs` | 014 격리 앱 → 선택·재시도·방문 교체·약도·공통 사진 기록 | 01_Python/01_basic.py 69~83행, 08/02 langgraph_conditional_edge.py 94~112행 | 최초 탭 관찰, 응답 유실과 캐시 측정 분리 |
+| 314 | `backend/_314_edit_weather.py` | 여행 질문과 현재 코스 → 날짜별 예보 또는 생성 당시 반영 근거 | 01_Python/01_basic.py 69~83행, 02_module.py 12~23행, 08/02 langgraph_conditional_edge.py 94~112행 | 방문지·발표 회차별 조회, 시간대와 자료 공백 구분 |
+| 315 | `frontend/tests/315_trip_changes.mjs` | 014·313의 격리 앱 → 숙박일·후보·확정·복귀·재접속 검산 | 01_Python/01_basic.py 69~83행, 08/02 langgraph_conditional_edge.py 94~112행 | 응답 순서·유실, 실제 지도 구간과 저장본 대조 |
+
+06차 `frontend/src/images/Avatar/Min/Min_mood_1.webp`는 제공된 투명 원고의 별도 등록명이다. 정적 이미지와 .verification/finish-06/의 로컬 검사 결과에는 프로그램 번호를 부여하지 않는다.
+
+04차의 `frontend/src/images/Seoul/Seoul-mood-day.webp`는 제공된 정적 자산 이름을 유지한다. 검증 출력과 비교 HTML, Work 증빙 ZIP은 번호를 붙이지 않는다.
+
+`.verification/course-fix/`의 격리 사본, 일회성 측정 및 산출 도구, 판정 기록과 전달본은 검증 자료로 번호에서 제외한다.
+
+`project-summary.json`은 빌드가 생성하는 정적 파일이다. `.verification/project-closeout/`의 실행 증거와 전달 자료는 번호 대상에서 제외한다.
+
+`frontend/src/images/Avatar/`의 사용자 제공 파일은 현재 이름과 경로를 유지한다. `.verification/avatar-stay/`의 입력 사본·격리 실행본·대조표·TXT·HTML·그림은 검증 산출물이다.
+
+`frontend/src/images/Seoul/Seoul-day-rooftop.webp`는 제공 원본 파일명으로 유지한다. `.verification/seoul-rooftop-day/`의 기준 빌드·첨부 자료·측정표·HTML·TXT는 검증 산출물이다.
+
+`frontend/src/images/Seoul/Seoul-night.webp`는 제공된 원본 이름을 보존한다. `.verification/seoul-rooftop/`의 검증 로그·화면·집계·비교 페이지는 산출물로 관리한다.
+
+사용자가 지정한 원본 이름 `frontend/src/images/Seoul/Seoul-day.webp`와 `.verification/seoul-day/`의 검사 결과에는 코드 번호를 부여하지 않는다.
+
+277의 로컬 모델 계수와 .verification 전용 결과표·첨부자료·화면·지문은 실행 산출물로 별도 번호를 붙이지 않는다.
+
+180의 추가 원본 1장은 기존 SHA-256 캐시 이름을 유지한다. 검증 자료는 `.verification/cozy-chat/`에 둔다.
 
 [12차 수업 위치와 복습](STUDY_GUIDE.md#12차-여행-친구-복습) · 승인 이미지 파일은 자산명으로 관리한다. 검증용 DB·JSON·화면 캡처는 자동 산출물이다.
 

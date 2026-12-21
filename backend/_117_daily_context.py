@@ -7,6 +7,8 @@ import re
 from . import _016_baseline as base
 from . import _102_context_rules as scope
 from ._015_intent import MindState
+from ._193_turn import mood_change
+from ._144_request_scope import separate_atmosphere
 
 # 세부 표현은 공감용이다. '졸림'을 활동 '수면'으로 바꾸거나 015의 상태에 넣지 않는다.
 FEELINGS = {
@@ -117,7 +119,12 @@ def feeling_terms(clause, past, subject):
     """감정의 근거와 시점, 부정 여부를 어구별로 판정한다. 직접과 간접 근거는 따로 남긴다."""
     for start, end, word in base.mentions(clause, DISPLAY_MOODS):
         left, right = clause[:start], clause[end:]
-        if NOT_SELF_REPORT.match(right):
+        # ‘힘들더라도’는 감수할 수 있다는 조건이다. 별도로 말한 현재 피로는 그대로 남긴다.
+        if NOT_SELF_REPORT.match(right) or re.match(r"^(?:하|해|워|어)?(?:더라도|더라면|게\s*되더라도)", right):
+            continue
+        if (word == "기쁨" and (clause[start:end].startswith("신나") and
+                re.match(r"^는\s*(?:곳|장소|여행|체험|활동|분위기|경험|음악)", right)
+                or re.match(r"^\s*(?:일|소식)[은이도 ]*(?:아니|아냐)", right))):
             continue
         if scope.NONMOOD.search(right) or re.match(r"^(?:운|한|로운|는|될)\s*(?:일|사람|하루|길|가사|공간)", right):
             continue
@@ -134,7 +141,8 @@ def feeling_terms(clause, past, subject):
             continue
         if scope.WISHED_END.search(right) or scope.WISHED_START.search(left) or re.match(r"^(?:(?:이\s*)?됐|았|었)으면",right):
             group = "wanted_moods"
-        elif past or scope.MOOD_END_PAST.search(right):
+        elif (past or scope.MOOD_END_PAST.search(right) or
+              (word == "스트레스" and re.match(r"^[를도 ]*(?:많이\s*)?받았으니", right))):
             group = "past_emotions"
         elif scope.FUTURE.search(clause) and not re.search(r"지금|걱정|기대|긴장|불안|설레|i (?:feel|am)|i'm", clause):
             continue
@@ -212,7 +220,7 @@ def describe(text, previous=None):
     prior = list(previous.desired) if previous else []
     last_other = []
     # 102의 화자 규칙을 살리면서 인용문과 ‘아까는 … 지금은 …’의 시점을 별개로 처리한다.
-    cleaned = base.normalize(QUOTE.sub(" ", text))
+    cleaned = separate_atmosphere(base.normalize(QUOTE.sub(" ", text)))
     cleaned = re.sub(r"\s+(?=지금은|오늘은|이제는|지금\s|now i\b)", ". ", cleaned)
     # 102의 '었는데' 분리가 바뀌기 전 시점의 표지까지 지우지 않도록 절 경계만 조정한다.
     # '지만'은 원래 102가 인식하는 경계이므로 같은 문장 안의 화자도 보존한다.
@@ -313,6 +321,13 @@ def describe(text, previous=None):
     if data["wishes"] and prior and re.search(r"지금은|이제는|\bnow\b", cleaned) and not base.ADD.search(cleaned):
         if any(v not in prior for v in data["wishes"]):
             add(data["events"], "희망 변화")
+    # '스트레스 받는 일이 있었는데 …'는 102에서 절을 나누면 끝의 과거 어미가
+    # 사라진다. 전체 발화에서 193이 확인한 변화만 과거로 옮긴다. 표정도 이 자료를 쓴다.
+    change = mood_change(text)
+    if change and change["stress"] and change["status"] in {"better", "worse"}:
+        if "스트레스" in data["emotions"]:
+            data["emotions"].remove("스트레스")
+        add(data["past_emotions"], "스트레스")
     if "시원섭섭함" in data["emotions"]:
         data["emotions"].remove("시원섭섭함")
         add(data["emotions"], "섭섭함", "홀가분함")

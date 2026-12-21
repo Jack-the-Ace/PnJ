@@ -4,6 +4,7 @@
 """
 import json
 from datetime import date, datetime, timedelta, timezone
+from http.client import HTTPException
 from threading import Lock
 from time import monotonic
 from urllib.error import HTTPError, URLError
@@ -17,6 +18,8 @@ from ._052_tourism_data import NoRedirect, configured_key
 KST = timezone(timedelta(hours=9))
 SOURCE = "https://www.data.go.kr/data/15084084/openapi.do"
 ENDPOINT = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+MEDIUM_SOURCE = "https://www.data.go.kr/data/15059468/openapi.do"
+MEDIUM_ENDPOINT = "https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst"
 # 기상청 2610 격자표에서 3단계(동)가 비어 있는 서울·25구의 대표 지점을 사용한다.
 GRIDS = {
     "서울특별시": (60, 127), "종로구": (60, 127), "중구": (60, 127), "용산구": (60, 126),
@@ -33,6 +36,8 @@ RAIN = {"0": "없음", "1": "비", "2": "비/눈", "3": "눈", "4": "소나기"}
 # 키·회원·방문일은 캐시에 저장하지 않고 격자당 한 회차의 공개 예보만 유지한다.
 _locks = {grid: Lock() for grid in set(GRIDS.values())}
 _cache = {}
+_medium_lock = Lock()
+_medium_cache = {}
 
 
 def latest_issue(now):
@@ -56,7 +61,12 @@ def _download(grid, issued, key):
     params = {"serviceKey": key, "dataType": "JSON", "pageNo": 1, "numOfRows": 2000,
               "base_date": issued.strftime("%Y%m%d"), "base_time": issued.strftime("%H%M"),
               "nx": grid[0], "ny": grid[1]}
-    request = Request(ENDPOINT + "?" + urlencode(params), headers={"Accept": "application/json"})
+    return _request(ENDPOINT, params)
+
+
+def _request(endpoint, params):
+    """단기·중기 요청의 응답 규약이 같다. 연결 단절도 예보 실패로 반환해 장소 검색을 살린다."""
+    request = Request(endpoint + "?" + urlencode(params), headers={"Accept": "application/json"})
     try:
         with build_opener(NoRedirect()).open(request, timeout=3) as response:
             raw = response.read(1_000_001)
@@ -64,7 +74,7 @@ def _download(grid, issued, key):
         if exc.code in {401, 403}:
             return "authorization_error", []
         return ("quota_exceeded" if exc.code == 429 else "provider_error"), []
-    except (URLError, OSError):
+    except (URLError, OSError, HTTPException):
         return "network_error", []
     if len(raw) > 1_000_000:
         return "invalid_result", []
@@ -90,6 +100,11 @@ def _download(grid, issued, key):
             return "invalid_result", []
 
 
+def _reuse_until(status):
+    """통신 단절만 짧게 묶는다. 권한·한도·제공처 오류는 5분 동안 재호출을 막는다."""
+    return monotonic() + (5 if status == "network_error" else 300)
+
+
 def _records_for(grid, issued, key):
     with _locks[grid]:
         cached = _cache.get(grid)
@@ -97,8 +112,45 @@ def _records_for(grid, issued, key):
             return cached[2], cached[3]
         status, rows = _download(grid, issued, key)
         # 장애 때도 다른 회원 요청이 공급자의 호출 한도를 연달아 소모하지 않게 한다.
-        _cache[grid] = (issued, monotonic() + 300, status, rows)
+        _cache[grid] = (issued, _reuse_until(status), status, rows)
         return status, rows
+
+
+def medium_forecast(travel_date, now=None):
+    """단기 범위 밖에는 서울·인천·경기 광역 전망을 덧붙인다. 자치구 강수 형태를 대신할 수 없다."""
+    now = now or datetime.now(KST)
+    issued = now.replace(hour=18, minute=0, second=0, microsecond=0)
+    if issued > now:
+        issued -= timedelta(days=1)
+    offset = (date.fromisoformat(travel_date) - issued.date()).days
+    if not 5 <= offset <= 10:
+        return None
+    key = configured_key("KMA_WEATHER_KEY")
+    info = {"source": "기상청 중기육상예보", "source_url": MEDIUM_SOURCE,
+            "region": "수도권", "issued_at": issued.isoformat(), "date": travel_date}
+    if not key:
+        return {**info, "status": "not_configured"}
+    # 2026.11.26 이후 18시 1회 발표. 같은 수도권 자료를 여행 날짜·자치구별로 반복 호출하지 않는다.
+    region = "11B00000"
+    with _medium_lock:
+        saved = _medium_cache.get(region)
+        if saved and saved[0] == issued and (saved[2] == "ok" or monotonic() < saved[1]):
+            status, rows = saved[2:]
+        else:
+            status, rows = _request(MEDIUM_ENDPOINT, {
+                "serviceKey": key, "dataType": "JSON", "numOfRows": 10, "pageNo": 1,
+                "regId": region, "tmFc": issued.strftime("%Y%m%d%H%M")})
+            _medium_cache[region] = (issued, _reuse_until(status), status, rows)
+    if status != "ok":
+        return {**info, "status": status}
+    if len(rows) != 1 or not isinstance(rows[0], dict) or rows[0].get("regId") != region:
+        return {**info, "status": "invalid_result"}
+    summaries = {}
+    for suffix, label in ([("Am", "오전"), ("Pm", "오후")] if offset < 8 else [("", "하루")]):
+        value = rows[0].get(f"wf{offset}{suffix}")
+        if isinstance(value, str) and value.strip() and len(value) <= 32:
+            summaries[label] = value.strip()
+    return {**info, "status": "ok" if summaries else "no_data", "outlook": summaries}
 
 
 def _summary(rows, grid, issued, visit, now):
@@ -128,7 +180,12 @@ def _summary(rows, grid, issued, visit, now):
                 result = SKY[value]
             else:
                 continue
-            forecast.setdefault(clock, {})[category] = result
+            current = forecast.setdefault(clock, {})
+            # 한 시각에 상충하는 강수 코드가 있으면 나중 값이 앞선 비 예보를 지우지 않게 한다.
+            if category == "PTY" and current.get("PTY", result) != result:
+                current["PTY"] = "미확인"
+            else:
+                current[category] = result
         except (TypeError, ValueError, KeyError, OverflowError):
             continue
     if not forecast:
@@ -137,6 +194,9 @@ def _summary(rows, grid, issued, visit, now):
     temperatures = [period["TMP"] for period in forecast.values() if "TMP" in period]
     chances = [period["POP"] for period in forecast.values() if "POP" in period]
     precipitation = sorted({period["PTY"] for period in forecast.values() if period.get("PTY") not in (None, "없음")})
+    # 314의 여행 대화에는 강수 형태별 실제 시각이 필요하다. 빈 시간은 무강수로 채우지 않는다.
+    hours = {kind: [t for t in clocks if forecast[t].get("PTY") == kind]
+             for kind in precipitation if kind != "미확인"}
     skies = list(dict.fromkeys(forecast[clock]["SKY"] for clock in clocks if "SKY" in forecast[clock]))
     start, end = clocks[0][:2] + "시", clocks[-1][:2] + "시"
     parts = [f"{start}~{end} 예보"]
@@ -152,6 +212,8 @@ def _summary(rows, grid, issued, visit, now):
             "time_count": len(clocks), "temperature_min_c": min(temperatures) if temperatures else None,
             "temperature_max_c": max(temperatures) if temperatures else None,
             "max_precipitation_probability": max(chances) if chances else None,
+            "precipitation_hours": sum("PTY" in period for period in forecast.values()),
+            "precipitation_times": hours,
             "precipitation_types": precipitation if any("PTY" in period for period in forecast.values()) else None,
             "sky_states": skies or None}
 

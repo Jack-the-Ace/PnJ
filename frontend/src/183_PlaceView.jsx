@@ -1,7 +1,7 @@
-// 역할: 공개 장소 한 곳 → 같은 장소의 사진·검색 링크·출처. 수업 09/01 35~56행의 자료 확인 흐름.
+// 역할: 공개 장소 또는 선택한 코스 → 사진 속 장소와 일치하는 검색 링크·출처. 수업 09/01 35~56행의 자료 확인 흐름.
 // [추가 개념] React의 이미지 오류 이벤트로 사진 영역만 바꾼다. 추천 카드 선택과 계획은 유지한다.
 import { createContext, useContext, useState } from 'react'
-import { guideText, imagesFor, illustrationFor, theme } from './182_trip_story.js'
+import { anchorStop, guideText, imagesFor, illustrationFor, theme } from './182_trip_story.js'
 
 function external(link) {
   return typeof link === 'string' && /^https:\/\/[^/\s]+\/?/i.test(link) ? link : undefined
@@ -97,13 +97,38 @@ export function PlacePhoto({ place, priority = false, en, hasLinks = false }) {
     priority={priority} en={en ?? language} hasLinks={hasLinks}/>
 }
 
+// [수업 기반] 01_Python/01_basic.py 69~83행의 사전·집합으로 출처와 장소를 묶고 중복 요청을 피한다.
+// [PnJ 적용] 코스 표지에만 허용한다. 방문지별 설명이나 일정 사진은 계속 PlacePhoto로 해당 장소만 쓴다.
+export function CoursePhoto({ course, en, priority = false, hasLinks = false }) {
+  const language = useContext(English)
+  const stops = course.days.flatMap(day=>day.stops)
+  const main = anchorStop(stops)?.place
+  if (!main) return <PlaceStatus/>
+  const photos = new Map()
+  let art
+  // 핵심 장소의 모든 실사진이 실패한 뒤에만 같은 코스의 다른 방문지를 순서대로 시도한다.
+  for (const place of new Set([main, ...stops.map(stop=>stop.place)])) {
+    for (const item of imagesFor(place)) {
+      if (item.credit && !photos.has(item.src)) photos.set(item.src, {...item, place})
+      if (place===main && !item.credit) art = item
+    }
+  }
+  const images = [...photos.values()]
+  if (art) images.push(art)
+  const key = JSON.stringify([main.id, ...images.map(item=>[item.place?.id, item.src])])
+  return <Frame key={key} place={main} images={images} cover
+    priority={priority} en={en ?? language} hasLinks={hasLinks}/>
+}
+
 // [추가 개념] 바닥의 공통 그림과 현재 후보 한 장만 요청한다. 디코딩 성공 전에는 출처도 바꾸지 않는다.
 // 장소·주소가 바뀌면 Frame 자체가 교체되므로 이전 요청의 늦은 결과가 새 카드에 들어가지 않는다.
-function Frame({ place, images, priority, en, hasLinks }) {
+function Frame({ place: anchor, images, priority, en, hasLinks, cover = false }) {
   const [index, setIndex] = useState(0)
   const [ready, setReady] = useState(false)
   const [lost, setLost] = useState(!common)
   const image = images[index]
+  // 사진이 준비된 순간에만 표시 이름·링크·출처를 그 사진의 방문지로 동시에 전환한다.
+  const place = ready && image?.place ? image.place : anchor
   const [label, href] = place===placeholder ? ['',''] : destination(place)
   const shown = ready ? image : lost ? null : common
   const real = Boolean(shown?.credit)
@@ -129,16 +154,18 @@ function Frame({ place, images, priority, en, hasLinks }) {
     {!ready && (lost ? <Illustration place={place} en={en}/> :
       <img key="base" src={common.src} alt={describe(common)} loading={loading}
         decoding="async" onError={()=>setLost(true)}/>)}
-    {image && <img key={image.src} src={image.src} data-id={place.id} alt={describe(image)}
+    {image && <img key={image.src} src={image.src} data-id={image.place?.id ?? place.id} alt={describe(image)}
       aria-hidden={!ready} loading={loading} decoding="async" referrerPolicy="no-referrer"
       onLoad={loaded} onError={advance}/>}
   </>
-  return <figure className="place-view" data-kind={real?'photo':'illustration'} data-id={place.id} data-stage={stage}>
+  return <figure className="place-view" data-kind={real?'photo':'illustration'} data-anchor-id={anchor.id} data-id={place.id} data-stage={stage}>
     {href ? <a className="place-frame" href={href}
       aria-label={name+' · '+describe(shown)+' · '+linkText(label,en)+(en?' · new tab':' · 새 창')}
       target="_blank" rel="noreferrer">{layers}</a> : <div className="place-frame">{layers}</div>}
-    <figcaption>{real ? <a href={shown.url} target="_blank" rel="noreferrer">{en?'Photo credit':'사진 출처'} · {shown.credit} · {shown.license} ↗</a> :
-      <span>{describe(shown)}{shown && (en?' · Not an actual photo':' · 실제 사진이 아니에요')}</span>}
+    <figcaption>{real ? <a href={shown.url} target="_blank" rel="noreferrer">{cover && !shown.credit.includes(name) && <strong>{name} · </strong>}{en?'Photo credit':'사진 출처'} · {shown.credit} · {shown.license} ↗</a> :
+      // 마지막 대체 아이콘에는 이미 오류 문구가 있다. 코스 표지의 장소명만 남긴다.
+      shown ? <span>{cover && <strong>{name} · </strong>}{describe(shown)}{en?' · Not an actual photo':' · 실제 사진이 아니에요'}</span> :
+      cover && <strong>{name}</strong>}
       {!hasLinks && label.includes('검색') && <small>{linkText(label,en)} ↗</small>}</figcaption>
   </figure>
 }
@@ -152,16 +179,17 @@ const statuses = {
 function requestLabel(label) {
   return label.replace(/(^| · )(?:선호 · )?보행 최소$/, '$1많이 걷지 않는 일정')
     .replace(/(^| · )(?:선호 · )?조용한 환경$/, '$1조용한 곳')
+    .replace(/^선호 · 실내$/, '실내 선호')
 }
 
-export function RequestEvidence({ course, lang, hasLinks = false }) {
+export function RequestEvidence({ course, lang, hasLinks = false, common, expanded = false, titled = true }) {
   const rows = course.request_evidence
   if (!rows?.length) return null
   const en = lang === 'en'
   const places = course.days.flatMap(d=>d.stops).map(s=>s.place)
   const main = rows.filter(r=>r.priority || r.status==='conflict')
   const rest = rows.filter(r=>!main.includes(r))
-  main.push(...rest.splice(0,Math.max(0,4-main.length)))
+  main.push(...rest.splice(0,expanded ? rest.length : Math.max(0,5-main.length)))
   // [수업 기반] 01/01_basic.py 74~81행. 카드 안에서 같은 지점의 같은 출처는 한 번만 연결한다.
   // 사진과 장소명은 각각 클릭할 수 있다. 지도 검색을 조건 충족의 근거로 오해하지 않게 분리한다.
   const linked = new Set()
@@ -179,14 +207,14 @@ export function RequestEvidence({ course, lang, hasLinks = false }) {
       return <li key={i} data-status={r.status}>
         <b>{statuses[r.status]?.[Number(en)]} </b><strong>{en?r.label_en:requestLabel(r.label)}</strong>
         {r.day && <small>{en?'Day '+r.day:r.day+'일차'}</small>}
-        <p>{en?r.detail_en:guideText(r.detail)}{show && (hasLinks && url===link ?
+        <p className={common?.has(JSON.stringify(r))?'shared-detail':undefined}>{en?r.detail_en:guideText(r.detail)}{show && (hasLinks && url===link ?
           <small>{en?'Source · '+linkText(label,en):sourceText}</small> :
           <> <a href={link} target="_blank" rel="noreferrer">{sourceText} ↗</a></>)}</p>
       </li>
     })}</ul>
   }
   return <div className={'request-proof'+(course.kind==='stay'?' facility':'')}>
-    <h4>{en?'Your requests':'말씀하신 조건'}</h4>
+    {titled && <h4>{en?'Your requests':'말씀하신 조건'}</h4>}
     {list(main)}
     {rest.length>0 && <details><summary>{en?'More requests ('+rest.length+')':'조건 '+rest.length+'개 더 보기'}</summary>{list(rest)}</details>}
   </div>

@@ -94,7 +94,7 @@ export async function verifyFriendChat(page,{run,origin,desktop,mobile}) {
     const offset=calls.length
     await page.reload()
     await current(page,id).waitFor()
-    const photos={jun:'Jun_1.png',mia:'Mia_1.png',min:'Min_1.png',yuri:'Yuri_1.png'}
+    const photos={jun:'Jun_1.png',mia:'Mia_1.png',min:'Min_mood_1.webp',yuri:'Yuri_1.png'}
     if (photos[id]) assert.ok((await open(page).locator('img:not([hidden])').getAttribute('src')).includes(photos[id]))
     else assert.equal(await open(page).locator('img').count(),0)
     for (const [size,v] of Object.entries(sizes)) {

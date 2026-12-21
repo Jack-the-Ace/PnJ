@@ -2,13 +2,13 @@
 // [PnJ 적용] 확정된 방문과 근거 → 화면용 사진, 제목과 짧은 안내. 회원 점수와 저장 계획은 그대로 둔다.
 import library from './180_place_photos.json'
 
-import { placeKind, placeNames } from './218_place_kind.js'
+import { placeKind, placeLabel, placeNames } from './218_place_kind.js'
 
 // [PnJ 적용] 등록 파일이 빠진 경우에도 빌드는 계속한다. 공통 그림은 로딩과 최종 대체용이다.
 export function illustrationFor(kind) {
   const src = import.meta.env.PNJ_PLACE_ART?.[kind]
   if (!src) return null
-  const name = kind === '디폴트' ? 'PnJ' : kind
+  const name = placeLabel(kind)
   return {src, kind, alt:name+' 대표 일러스트', altEn:placeNames[kind]+' illustration'}
 }
 
@@ -30,7 +30,7 @@ export function photoFor(place) {
   return imagesFor(place).find(item=>item.credit)
 }
 
-// 074 제목과 같은 대표 장소만 쓴다. 사진 중복을 피하려고 다른 방문지를 대신 표시하지 않는다.
+// 074 제목과 같은 대표 장소만 쓴다. 183에서 사진만 다른 방문지로 대체할 때에는 촬영 장소를 따로 밝힌다.
 export function anchorStop(stops) {
   return stops.find(s=>s.role==='anchor') || stops[0]
 }
@@ -142,7 +142,7 @@ export function story(course, mood = [], lang = 'ko') {
   }
   if (active('산책')) return [/한강/.test(names) ? '한강 곁으로 산책' : area + ' 한 걸음씩', cafe ?
     '걷는 시간과 카페에서 쉬는 시간을 함께 담았어요.' : '정해진 속도 없이 걸으며 주변 풍경을 천천히 살펴보세요.']
-  if (active('독서')) return ['책 한 권과 보내는 시간', '읽고 싶었던 책에 집중할 수 있도록 독서 공간을 골랐어요.']
+  if (active('독서')) return ['책 한 권과 보내는 시간', resting && stops.length === 1 ? '한 곳에 머물며 책장을 천천히 넘겨 보세요. 이동에 쓸 시간을 쉬는 데 쓸 수 있어요.' : '마음에 드는 책을 고르고 천천히 읽어 보세요.']
   if (cafe) return [area + '에서 잠깐, 커피', stops.length === 1 ?
     '한곳에 느긋하게 머물고 싶을 때, 차 한 잔과 함께 쉬어 가세요.' : '카페에 들러 쉬어 가는 시간을 넣었어요.']
   if (active('야경')) return ['불빛을 따라 만나는 서울', '서울의 밤 풍경을 볼 수 있는 곳을 담았어요.']

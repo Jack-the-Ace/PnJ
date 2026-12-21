@@ -29,6 +29,25 @@ VENUE = re.compile(
     r"(?:주류|술|음주)(?:을|를|가|이)?\s*(?:마실\s*수\s*있는|파는|판매(?:하는)?|가능한|허용하는)\s*"
     r"(?:곳|장소|식당|가게|매장)(?:는|은|을|를)?\s*(?:(?:전부|다|모두|꼭)\s*)?(?:피하(?:고\s*싶)?|피해|싫|제외|금지|안\s*가)(?:어요|요)?")
 OTHER_DRINK = re.compile(r"커피|음료|물(?:은|을|이|도)|주스|우유|차(?:는|를|도)|라떼|콜라|에이드|탄산")
+# ‘사람이 너무 적은 곳을 피하고’에서 부정 대상은 앞의 식사·춤이 아니라 장소 분위기다.
+# 동행인을 분리한 뒤 같은 구간을 015의 기존 ‘혼잡’과 170의 방향 판단에 함께 쓴다.
+PEOPLE_COUNT = r"(?:사람|인파)(?:들)?(?:이|은|가|는)?\s*(?:(?:너무|너무나|정말|지나치게|유난히|별로|거의|아예)\s*){0,2}"
+CROWDED = re.compile(PEOPLE_COUNT + r"많(?=은|고|으면|아서|다|아|지)")
+SPARSE = re.compile(PEOPLE_COUNT + r"(?:적은|적게|없는|없고|적으면|없으면|드문)|한산|한적|인적이?\s*드문")
+# ‘평소에는’에서 시작해 ‘이번엔’과 대비한 일반 취향만 제외한다. 알레르기·필수 조건은 이 식에 들어오지 않는다.
+HABIT = re.compile(r"(?:평소(?:에)?(?:는|엔)?|원래(?:는)?)\s*(?:조용|한적|활기차|활기찬|시끌벅적|북적이)"
+                   r"(?:한|하는|하고|고|는)?\s*(?:곳|분위기|동네|장소)(?:을|를|가|이)?\s*(?:좋아하|선호하|좋아했|선호했)"
+                   r"(?:지만|는데|고|어도|더라도)[ .,]*(?:그래도\s*)?(?=오늘|지금|이번|이번만큼|이제)")
+
+
+def separate_atmosphere(text):
+    """[PnJ 적용] ‘춤추고 싶은데 사람이 없는 곳은 싫어’의 '싫어'가 춤에 붙지 않게 나눈다."""
+    def boundary(hit):
+        prefix = re.split(r"[,.?!;\n]|지만", text[:hit.start()])[-1]
+        if rules.WANT.search(prefix) or re.search(r"(?:즐기|마시|추|놀)고\s*$", prefix):
+            return ". " + hit[0]
+        return hit[0]
+    return SPARSE.sub(boundary, text)
 
 
 class CompanionChoice(BaseModel):
@@ -138,7 +157,11 @@ def personal_words(text, previous=None, choices=None, *, alcohol=False):
         # '안 당긴다'는 술 외에도 쓰이므로 단일 동행인 희망이고 본인 절에 목적어가 없을 때만 적용한다.
         if {x.label for x in choices if x.role == "desired"} == {"음주"}:
             clean = re.sub(r"((?:저는|나는|난|전)\s*(?:별로\s*)?)(안\s*당겨)", r"\1술은 \2", clean)
-    return clean
+    clean = re.sub(r"((?:조용한|한적한|활기찬)\s*(?:곳|분위기|동네|장소)(?:을|를|가|이)?)\s*(평소(?:에는|엔))(?=\s*(?:좋아|선호))",
+                   r"\2 \1", clean)
+    clean = HABIT.sub("", clean)
+    # ‘혼잡’ 앞의 정도 표현만 정리한다. ‘않은/싫다’는 기존 절 단위 부정 판단에 남긴다.
+    return separate_atmosphere(CROWDED.sub("사람 많", clean))
 
 
 def cancelled_places(words, records):

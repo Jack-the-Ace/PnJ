@@ -67,9 +67,7 @@ export default function Auth({ register, onSuccess, lang, onLanguage }) {
     <section className="paper auth-card">
       <span className="icon-tile"><Icon name={register ? 'book' : 'compass'}/></span>
       <h1>{title}</h1>
-      <p className="subtle">{register
-        ? (en ? 'All fields except MBTI are required.' : 'MBTI를 제외한 모든 항목을 입력해 주세요.')
-        : (en ? 'Open your travel journal to pick up where you left off.' : '내 여행 수첩을 열고 지난 기록을 이어가세요.')}</p>
+      {register && <p className="subtle">{en ? 'All fields except MBTI are required.' : 'MBTI 외에는 필수 항목이에요.'}</p>}
       <form onSubmit={submit} noValidate onChange={event => {
         setErrors({ ...errors, [event.target.name]: undefined })
         setError('')

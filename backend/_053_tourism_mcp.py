@@ -244,6 +244,10 @@ class CandidateFilter(BaseModel):
     district: str | None = None
     kind: Literal["place", "event"] | None = None
     tags: list[str] = Field(default_factory=list, max_length=64)
+    # 232·238의 방문 순서 검색만 업종·메뉴·객실 근거를 보강한다. 일반 추천의 모집단은 유지한다.
+    route: bool = False
+    # 날짜별 편성에만 검증된 주변 식사·숙박을 추가한다. 조건이나 회원 정보는 MCP로 보내지 않는다.
+    daily: bool = False
 
     @field_validator("district")
     @classmethod
@@ -305,6 +309,21 @@ def neighborhoods(filters):
     return {"by_anchor": result}
 
 
+class RoomEvidence(BaseModel):
+    """숙소 공용시설과 구분하는 객실 단위의 공개 근거. 공실·예약 보장을 뜻하지 않는다."""
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    room: str = Field(min_length=1, max_length=100)
+    attribute: str = Field(min_length=1, max_length=50)
+    source: str = Field(pattern=r"^https?://[^/\s]+\.[^/\s]+(?:/[^\s]*)?$")
+    checked_on: str
+
+    @field_validator("checked_on")
+    @classmethod
+    def valid_day(cls, value):
+        date.fromisoformat(value)
+        return value
+
+
 class Hotel(Place):
     """169의 공개 시설 정보. 체크인 범위와 개별 조건의 설명은 시각이나 보장 여부로 바꾸지 않는다."""
     check_in: str | None = None
@@ -315,6 +334,7 @@ class Hotel(Place):
     dining: str | None = None
     aliases: list[str] = Field(default_factory=list)
     facilities: list[str] = Field(default_factory=list)
+    room_evidence: list[RoomEvidence] = Field(default_factory=list)
 
 
 def read_hotels():
@@ -324,6 +344,23 @@ def read_hotels():
             or any(h.district not in DISTRICTS or h.category != "호텔" or not h.id.startswith("stay:") for h in items)):
         raise ValueError("숙박시설 유형과 소재지를 확인해 주세요.")
     return items
+
+
+def route_places(*, daily=False):
+    """공개 조건만 받는 기존 도구 안에서 방문지와 숙소를 합치고 ID·유형·출처를 다시 검증한다."""
+    if __package__:
+        from . import _237_route_places as route
+    else:
+        # 054의 stdio는 이 파일을 패키지 밖에서 직접 실행한다.
+        import _237_route_places as route
+    rows = read_places(RECOMMENDATION_CATALOG)
+    records = route.enrich([p.model_dump() for p in rows + read_hotels()])
+    if daily:
+        records = route.daily_places(records)
+    places = [Place.model_validate(record) for record in records]
+    if len({p.id for p in places}) != len(places):
+        raise ValueError("보강 장소 ID가 중복됩니다.")
+    return places
 
 
 def build_server():
@@ -346,7 +383,9 @@ def build_server():
     @server.tool(annotations=annotations)
     def recommendation_candidates(filters: CandidateFilter) -> dict:
         """추천용 서울 자료에서 해당 지역·종류·활동의 후보 전체를 읽는다. 개인별 점수는 계산하지 않는다."""
-        rows = [p.model_dump() for p in read_places(RECOMMENDATION_CATALOG) if in_pool(p, filters)]
+        candidates = (route_places(daily=filters.daily) if filters.route or filters.daily
+                      else read_places(RECOMMENDATION_CATALOG))
+        rows = [p.model_dump() for p in candidates if in_pool(p, filters)]
         return {"places": rows, "total": len(rows)}
 
     @server.tool(annotations=annotations)

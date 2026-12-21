@@ -1,6 +1,7 @@
 // 역할: 014의 격리 회원·실제 브라우저에서 입력 → MCP 코스 → 세 안내 → 저장·재로그인을 검증한다.
 // [수업 기반] 09/01 github_mcp_client.py 81~98행처럼 오류를 먼저 확인하고 반환한 실제 장소를 순회한다.
 // [추가 개념] 서버 계획의 불변 부분과 화면 순서를 대조해 스타일 전환으로 일정을 다시 만드는 회귀를 잡는다.
+import {applyMode} from './243_trip_modes.mjs'
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -76,7 +77,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   await checkWidth(page)
   await page.screenshot({ path: path.join(run, '16-mobile-course-options.png'), fullPage: true })
   const saved = await actionResponse(page, '/api/plans', 'POST', (multi.body.options.indexOf(chosen) + 1) + '번 코스 저장하고 열기')
-  assert.deepEqual(saved.sent, { option_id: chosen.option_id, style: 'P&J' })
+  assert.deepEqual(saved.sent, { option_id: chosen.option_id, style: 'J' })
   const plan = saved.body
   const persisted = '/api/plans/' + plan.id
   await page.waitForURL('**/#plan/' + plan.id)
@@ -85,28 +86,38 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   page.on('request', observe)
   try {
     for (const [mode, filename] of [['P&J', 'balance'], ['P', 'free'], ['J', 'detail']]) {
-      if (mode !== 'P&J') {
-        const change = await actionResponse(page, persisted + '/style', 'PATCH', mode)
-        assert.deepEqual(change.sent, { style: mode })
-      }
+      const same=await applyMode(page,mode)
       const guide = page.locator('[data-guide="' + mode + '"]')
       await guide.waitFor()
-      const same = await get(persisted)
+      assert.deepEqual(await get(persisted),plan)
       assert.equal(same.style, mode)
       assert.equal(same.id, plan.id)
-      assert.equal(same.version, plan.version)
-      assert.deepEqual(same.course, plan.course)
-      assert.deepEqual(same.progress, plan.progress)
-      assert.deepEqual(await guide.locator('[data-stop-id]').evaluateAll(nodes => nodes.map(el => el.dataset.stopId)), chosen.stop_ids)
+      assert.equal(same.version,plan.version)
+      const ids=same.course.stop_ids
+      assert.ok(ids.includes(knownId))
+      assert.deepEqual([...ids,...same.course.days.flatMap(d=>d.optional_stops.map(s=>s.place.id))].sort(),[...chosen.stop_ids].sort())
+      if(mode==='J')assert.deepEqual(same.course,plan.course)
+      if(mode==='P')assert.deepEqual(ids,[knownId])
+      assert.deepEqual(same.course.fixed,plan.course.fixed)
+      assert.deepEqual(same.progress,{...plan.progress,visits:Object.fromEntries(ids.map(id=>[id,'pending']))})
+      assert.deepEqual(await guide.locator('[data-stop-id]').evaluateAll(nodes => nodes.map(el => el.dataset.stopId)), ids)
+      // 약도는 세 스타일에 공통인 날짜 영역으로 이동했다. 조작 가능한 핀과 실제 일정을 함께 확인한다.
+      const route=page.locator('.guide-schedule > section > details.mode-map[open]')
+      const scene=route.getByRole('group', { name:'북쪽이 위인 방문 순서 약도' })
+      await scene.waitFor()
+      assert.equal(await scene.count(), 1)
+      assert.deepEqual(await scene.locator('.route-pin').evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),ids)
       assert.match(await page.locator('.trip-fixed').innerText(), /10:30/)
       if (mode === 'P') {
-        assert.ok(await guide.getByRole('link', { name: /지도/ }).count() >= chosen.stop_ids.length)
-        assert.equal(await guide.getByRole('img', { name: '확인한 장소 좌표와 방문 순서' }).count(), 1)
+        assert.ok(await guide.getByRole('link', { name: /지도/ }).count() >= ids.length)
         assert.equal(await guide.locator('.trip-facts').count(), 0)
       } else if (mode === 'P&J') {
-        assert.ok((await guide.innerText()).includes('자유 시간'))
-        assert.equal(await guide.locator('.balance-block').count(), chosen.stop_ids.length)
+        assert.match(await guide.innerText(), /자유\s*시간/)
+        assert.equal(await guide.locator('.balance-block').count(), ids.length)
       } else {
+        for(const block of await guide.locator('.visit-facts').all()){
+          if(!await block.evaluate(el=>el.open))await block.locator('summary').click()
+        }
         const details = await guide.innerText()
         for (const label of ['방문 시작', '출발 예상', '운영·휴무', '예약·입장', '이용요금', '경로 추정', '이동 여유', '10:30']) assert.ok(details.includes(label), label)
         assert.ok(await guide.getByRole('link', { name: /경로 FOSSGIS/ }).count())
@@ -123,7 +134,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
 
   const completed = await actionResponse(page, persisted + '/progress', 'PATCH', '방문 완료')
   assert.equal(completed.body.progress.visits[chosen.stop_ids[0]], 'visited')
-  assert.equal(completed.body.version, plan.version)
+  assert.equal(completed.body.version,plan.version)
   assert.deepEqual(completed.body.course, plan.course)
   await logout(page)
   await login(page, origin)
@@ -200,7 +211,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   const secondPlan = (await actionResponse(page, '/api/plans', 'POST', '1번 코스 저장하고 열기')).body
   await page.waitForURL('**/#plan/' + secondPlan.id)
   const secondPath = '/api/plans/' + secondPlan.id
-  await actionResponse(page, secondPath + '/style', 'PATCH', 'J')
+  await applyMode(page,'J')
   await page.getByText('대중교통 · 소요 시간 미확인', { exact: true }).waitFor()
   assert.ok((await page.locator('[data-guide="J"]').innerText()).includes('시간 미확인'))
   await page.getByRole('button', { name: '여행 마무리', exact: true }).click()
@@ -223,7 +234,7 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.deepEqual(meal.body.options[0].stop_ids, ['kto:2393103', 'kto:2847035'])
   const mealPlan = (await actionResponse(page, '/api/plans', 'POST', '1번 코스 저장하고 열기')).body
   await page.waitForURL('**/#plan/' + mealPlan.id)
-  await actionResponse(page, '/api/plans/' + mealPlan.id + '/style', 'PATCH', 'J')
+  await applyMode(page,'J')
   const mealCost = page.locator('.trip-stats > div').filter({ hasText: '확인한 기본 이용료' })
   assert.equal(await mealCost.locator('b').innerText(), '미확인')
   assert.ok((await mealCost.innerText()).includes('미확인 금액 2건'))
@@ -231,5 +242,5 @@ export async function verifyCourses(page, { origin, run, desktop, mobile, login,
   assert.ok(await page.evaluate(() => !sessionStorage.length && !localStorage.length))
   await writeFile(path.join(run, 'course-browser.json'), JSON.stringify(snapshots, null, 2), 'utf8')
   await home.click()
-  return '당일 코스 실조회·고정 약속·운영 충돌·기간/회피 제약, P/P&J/J 동일 계획과 순서·진행, 재로그인 복원·다른 회원 404, 데스크톱/모바일 확인'
+  return '당일 코스 실조회·고정 약속·운영 충돌·기간/회피 제약, P/P&J/J 필수·선택 분리와 순서·진행, 재로그인 복원·다른 회원 404, 데스크톱/모바일 확인'
 }

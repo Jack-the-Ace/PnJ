@@ -1,6 +1,7 @@
 // 역할: 격리 회원의 실제 대화 입력 → 서버 추천 → 선택한 계획의 세 안내를 화면과 응답에서 대조한다.
 // [수업 기반] 09 MCP 연동/01 github_mcp_client.py 73~98행의 호출·오류 확인·반환 항목 순회.
 // [PnJ 적용] 장애 복구와 취소한 요청의 지연에는 HTTP 503을 주입한다. 성공·사진·영업·경로는 실제 응답으로 확인한다.
+import {applyMode} from './243_trip_modes.mjs'
 import { placeKind } from '../src/218_place_kind.js'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -11,14 +12,14 @@ const moods = '/api/travel/mood'
 const photosById = JSON.parse(await readFile(new URL('../src/180_place_photos.json',import.meta.url),'utf8')).photos
 const send = (page, name) => page.getByRole('button', { name, exact: true })
 const link = (page, name) => page.getByRole('link', { name, exact: true })
-const results = page => page.getByRole('region', { name: '개인맞춤 여행 추천' })
+const results = page => page.getByRole('region', { name: /^(개인맞춤 여행 추천|Personalised trips)$/ })
 
 // 2026-12-11 금요일로 고정하면 날짜가 지난 뒤 운영 검증에 이르지 못한다.
 // 한국 기준 다음 금요일부터 토·일요일을 고르며, 서버의 지난 날짜 검사는 그대로 사용한다.
 const today = new Date(Date.now() + 9 * 3600000)
 const dateFromFriday = delta => new Date(today.getTime() +
   (((5 - today.getUTCDay() + 7) % 7 || 7) + delta) * 86400000).toISOString().slice(0, 10)
-const [friday, saturday, sunday, tuesday] = [0, 1, 2, 4].map(dateFromFriday)
+const [friday, saturday, sunday, beyondWeek] = [0, 1, 2, 8].map(dateFromFriday)
 
 function responseFor(page, pathname) {
   return page.waitForResponse(res => new URL(res.url()).pathname === pathname && res.request().method() === 'POST',
@@ -33,7 +34,9 @@ async function postFromScreen(page, pathname, act) {
 
 async function openConversation(page) {
   await link(page, '홈').click()
-  await link(page, 'PnJ 여행 친구와 여행 찾기').click()
+  // 240을 같은 회원으로 먼저 실행한 경우 선택한 유리의 이름까지 정확히 확인한다.
+  const label=process.argv.includes('--multiday')?'유리와 여행 찾기':'PnJ 여행 친구와 여행 찾기'
+  await link(page, label).click()
   await page.getByText('오늘은 어떤 기분이에요? 편하게 이야기해 주세요.', { exact: true }).waitFor()
 }
 
@@ -62,12 +65,76 @@ async function chooseDates(page, start, end, useEnter = false) {
   await page.getByLabel('원하는 여행 스타일', { exact: true }).waitFor()
 }
 
+// [PnJ 적용] 256은 좁은 화면에서 탭을 고른 뒤 한 장소씩 펼친다.
+// DOM에만 남아 있는 다른 탭의 장소명으로 통과하지 않도록 실제 탭과 펼침 버튼을 누른다.
+async function showCard(card) {
+  const grid = card.locator('..')
+  const tabs = grid.locator('.compare-tabs [role=tab]')
+  if (await tabs.first().isVisible()) {
+    const i = await card.evaluate(el => [...el.parentElement.querySelectorAll('article[data-option]')].indexOf(el))
+    if (await tabs.nth(i).getAttribute('aria-selected') !== 'true') await tabs.nth(i).click()
+  }
+  await card.waitFor()
+}
+
+async function showInfo(scope, key) {
+  const control = scope.locator('.compare-info button[data-info="'+key+'"]').first()
+  if (await control.getAttribute('aria-expanded') !== 'true') await control.click()
+  const info = scope.locator('.info-detail:visible').first()
+  await info.waitFor()
+  return info
+}
+
+async function showVisit(card, index=0) {
+  const row = card.locator('.compare-visit').nth(index)
+  const toggle = row.locator('button.compare-stop')
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+  const frame = row.locator('.compare-open .place-view:not([data-stage="loading"])')
+  await frame.waitFor({ timeout: 30000 })
+  return frame
+}
+
+// 한 코스의 다른 방문지에서 빌린 사진은 행별 사진이 될 수 없다.
+// 일차·순서·장소마다 ID와 사진의 실제 출처, 그림의 업종과 출처 분리를 함께 검증한다.
+async function checkVisits(card, course) {
+  const stops = course.days.flatMap(day => day.stops)
+  assert.deepEqual(await card.locator('.compare-visit').evaluateAll(rows=>rows.map(row=>row.dataset.stopId)),
+    stops.map(s => s.place.id))
+  assert.deepEqual(await card.locator('.stop-name').allTextContents(), stops.map(s=>s.place.name_ko))
+  for (const [i, {place}] of stops.entries()) {
+    const frame = await showVisit(card, i)
+    assert.equal(await frame.getAttribute('data-anchor-id'), place.id)
+    assert.equal(await frame.getAttribute('data-id'), place.id)
+    const image = frame.locator('img')
+    await image.evaluate(el => el.decode())
+    if (await frame.getAttribute('data-kind') === 'photo') {
+      assert.ok(course.stop_ids.includes(place.id))
+      assert.equal(await image.getAttribute('data-id'), place.id)
+      const photo = photosById[place.id]
+      const src = await image.getAttribute('src')
+      const local = photo && src==='/api/place-photos/'+photo.file
+      assert.ok(local || (place.image_url && src===place.image_url), '해당 방문지의 실제 사진 주소')
+      const credit=frame.locator('figcaption a')
+      assert.ok((await credit.innerText()).includes(local ? photo.license : place.image_license))
+      assert.equal(await credit.getAttribute('href'),local ? photo.url : place.image_url)
+    } else {
+      const kind=placeKind(place)
+      assert.equal(await image.getAttribute('alt'),(kind==='디폴트'?'PnJ':kind==='클럽나이트'?'클럽':kind)+' 대표 일러스트')
+      if(kind==='일반음식점') assert.ok(place.category==='일반음식점' || place.activities?.includes('식사'))
+      assert.equal(await frame.locator('figcaption a').count(),0)
+    }
+  }
+  if (stops.length) await card.locator('button.compare-stop[aria-expanded="true"]').click()
+  assert.equal(await card.locator('.compare-open').count(),0)
+}
+
 async function compareCards(page, body) {
   const panel = results(page)
   await panel.waitFor()
-  const cards = panel.locator(':scope > .chat-course-grid article[data-option]')
-  assert.equal(await cards.count(), body.options.length)
+  const cards = panel.locator('.chat-course-grid').first().locator('article[data-option]')
   assert.ok(body.options.length > 0 && body.options.length <= 3)
+  await panel.locator('article[data-option="'+body.options[0].option_id+'"]').waitFor({state:'attached'})
+  assert.equal(await cards.count(), body.options.length)
   // 점수가 없는 후보는 측정값이 있는 후보 뒤에 온다. 동점을 허용하고 0점도 실제 수치로 비교한다.
   let previousScore = Infinity
   for (const { personalization: { score } } of body.options) {
@@ -81,39 +148,26 @@ async function compareCards(page, body) {
   assert.ok(body.retrieval.some(c => c.tool === 'course_neighborhoods' && !c.failure))
   for (const [i, option] of body.options.entries()) {
     const card = cards.nth(i)
-    // 이미지 디코딩이 끝나고 최종 출처가 정해진 같은 화면을 대조한다.
-    await card.scrollIntoViewIfNeeded()
-    await card.locator('.place-view:not([data-stage="loading"])').waitFor()
-    const label = await card.textContent()
+    await showCard(card)
+    const why = await showInfo(card,'reason')
+    const label = await why.textContent()
     assert.equal(option.rank, i + 1)
-    assert.ok(label.includes('TOP ' + option.rank))
+    assert.equal(await card.getAttribute('data-option'),option.option_id)
+    assert.equal((await card.locator('.chat-rank').innerText()).trim(), '추천 ' + option.rank)
     assert.equal(await card.locator('.chat-fit strong').innerText(), fitLabel(option))
+    assert.ok((await card.locator('.chat-fit-note').innerText()).includes('알고리즘 점수'))
     if (option.match_reason) assert.ok(label.includes(option.match_reason))
     assert.ok(label.includes(option.concept))
     assert.ok(label.includes(option.personalization.profile_reason))
     assert.ok(label.includes(option.personalization.mood_reason))
+    await why.locator('button.info-close').click()
     const stops = option.days.flatMap(day => day.stops)
-    for (const { place } of stops) assert.ok(label.includes(place.name_ko), place.name_ko)
     assert.deepEqual(stops.map(s => s.place.id), option.stop_ids)
-    const anchor=(stops.find(s=>s.role==='anchor') || stops[0]).place
-    assert.equal(await card.locator('.place-view').getAttribute('data-id'),anchor.id)
-    for (const art of await card.locator('[data-kind="illustration"] img').all()) {
-      const kind=placeKind(anchor)
-      assert.equal(await art.getAttribute('alt'),(kind==='디폴트'?'PnJ':kind)+' 대표 일러스트')
-      if(kind==='일반음식점') assert.ok(anchor.category==='일반음식점' || anchor.activities?.includes('식사'))
-      assert.equal(await card.locator('figcaption a').count(),0)
-    }
-    for (const {src,id} of await card.locator('[data-kind="photo"] img').evaluateAll(all=>all.map(el=>({src:el.getAttribute('src'),id:el.dataset.id})))) {
-      const verified = stops.find(({ place }) => place.id === id)
-      assert.ok(verified, '실제 방문지와 대표 사진의 연결')
-      const photo = photosById[id]
-      assert.equal(src, photo ? '/api/place-photos/'+photo.file : verified.place.image_url)
-      assert.ok(label.includes(photo?.license || verified.place.image_license))
-    }
+    await checkVisits(card,option)
     await card.getByRole('button', { name: 'TOP ' + option.rank + ' 코스 선택', exact: true }).waitFor()
   }
   assert.equal(await panel.locator('.chat-shortage').count(), body.options.length < 3 ? 1 : 0)
-  assert.ok((await panel.locator('.chat-fit-note').textContent()).includes('알고리즘 점수'))
+  await showCard(cards.first())
   const seen = new Set(body.options.flatMap(course => course.stop_ids))
   for (const [key, title] of [['related', '또 다른 선택'], ['discovery', '뜻밖의 발견']]) {
     const extra = body[key]
@@ -126,12 +180,17 @@ async function compareCards(page, body) {
         seen.add(id)
       }
       const card = region.locator('article[data-option="' + course.option_id + '"]')
+      await showCard(card)
+      const why=await showInfo(card,'reason')
       assert.equal(await card.locator('.chat-fit strong').innerText(), fitLabel(course))
       assert.equal(await card.locator('.chat-rank').count(), 0)
       if (course.match_reason) assert.ok((await card.innerText()).includes(course.match_reason))
+      await why.locator('button.info-close').click()
+      await checkVisits(card,course)
       const anchor = course.days.flatMap(day => day.stops).find(stop => stop.role === 'anchor')
       await card.getByRole('button', { name: title + ' · ' + anchor.place.name_ko + ' 코스 선택' }).waitFor()
     }
+    if (extra.length) await showCard(region.locator('article[data-option]').first())
   }
   return cards
 }
@@ -254,7 +313,7 @@ async function visual(page, {run, desktop, mobile, phase}) {
     const {body:pick}=await postFromScreen(page,'/api/plans',()=>send(page,'TOP 1 코스 선택').click())
     assert.deepEqual(pick.course.stop_ids,body.options[0].stop_ids)
     for(const mode of ['P&J','P','J']){
-      if(mode!=='P&J') await send(page,mode).click()
+      await applyMode(page,mode)
       await page.locator('[data-guide="'+mode+'"]').first().waitFor()
       await screens(type+'-'+mode.replace('&','-'))
     }
@@ -357,7 +416,19 @@ async function verifyHandoff(page,{run,origin,login,logout,desktop,mobile}) {
   assert.equal(await cafeCard.getByText(/사진 출처/).count(),0)
   for(const [name,screen] of views) await shot('cafe-'+name,cafeCard,screen)
   const meal = await submitStyle('한정식을 먹고 싶어요.')
-  const artCard = cards.filter({has:page.locator('img[alt="일반음식점 대표 일러스트"]')}).first()
+  // 핵심 식당에 사진이 없어도 같은 코스 카페의 사진이 먼저 나온다.
+  // 실제 표지와 출처를 검증한 다음 그 한 요청만 실패시켜 기존 그림 대체 검사도 계속한다.
+  const mealCard=cards.first()
+  const cover=mealCard.locator('.place-view[data-stage="photo"]')
+  await cover.waitFor()
+  const [restaurant,second]=meal.options[0].stop_ids
+  assert.equal(await cover.getAttribute('data-anchor-id'),restaurant)
+  assert.equal(await cover.getAttribute('data-id'),second)
+  assert.equal(await cover.locator('figcaption a').getAttribute('href'),photosById[second].url)
+  await shot('meal-course-photo',mealCard,mobile)
+  const failCover=async view=>view.locator('img[data-id]').evaluate(el=>{el.src='/api/place-photos/'+'f'.repeat(64)+'.jpg'})
+  await failCover(cover)
+  const artCard = cards.first().filter({has:page.locator('img[alt="일반음식점 대표 일러스트"]')})
   await artCard.waitFor()
   const selectedId = await artCard.getAttribute('data-option')
   const choice = meal.options.find(c=>c.option_id===selectedId)
@@ -373,7 +444,7 @@ async function verifyHandoff(page,{run,origin,login,logout,desktop,mobile}) {
   await page.waitForURL('**/#plan/'+pick.id)
   assert.deepEqual(pick.course.request_evidence,choice.request_evidence)
   for(const mode of ['P&J','P','J']){
-    if (mode!=='P&J') await send(page,mode).tap()
+    await applyMode(page,mode)
     await page.locator('[data-guide="'+mode+'"]').first().waitFor()
     for(const [name,screen] of views) await shot('plan-'+mode.replace('&','-')+'-'+name,page.locator('.trip-guide'),screen)
   }
@@ -382,6 +453,11 @@ async function verifyHandoff(page,{run,origin,login,logout,desktop,mobile}) {
   await link(page,'마이페이지').click()
   await link(page,'저장한 여행').click()
   const savedRow=page.locator('.saved-preview').filter({has:page.locator('a[href="#plan/'+pick.id+'"]')})
+  const savedPhoto=savedRow.locator('.place-view[data-stage="photo"]')
+  await savedPhoto.waitFor()
+  assert.equal(await savedPhoto.getAttribute('data-id'),second)
+  await shot('saved-course-photo',savedRow,mobile)
+  await failCover(savedPhoto)
   await savedRow.locator('.place-view[data-stage="art"] img').evaluate(node=>node.decode())
   assert.equal(await savedRow.locator('.place-view').getAttribute('data-id'),choice.stop_ids[0])
   for(const [name,screen] of views) await shot('saved-list-'+name,savedRow,screen)
@@ -491,6 +567,7 @@ async function verifyHandoff(page,{run,origin,login,logout,desktop,mobile}) {
   const {body:saved}=await postFromScreen(page,'/api/plans',()=>cards.first().locator('button.primary').tap())
   await page.waitForURL('**/#plan/'+saved.id)
   await page.reload()
+  await page.locator('.all-conditions > summary').click()
   await page.locator('.request-proof').getByText('독립서점',{exact:true}).first().waitFor()
   const plan=await (await page.request.get(origin+'/api/plans/'+saved.id)).json()
   assert.deepEqual(plan.course.request_evidence,book.options[0].request_evidence)
@@ -621,12 +698,12 @@ export async function verifyFinal(page, settings) {
   await page.waitForURL('**/#plan/' + pick.id)
   assert.deepEqual(pick.course.stop_ids, hotel.options[0].stop_ids)
   for (const mode of ['P&J','P','J']) {
-    if (mode !== 'P&J') await send(page,mode).click()
+    const actual=await applyMode(page,mode)
     await page.locator('[data-guide="'+mode+'"]').first().waitFor()
-    const actual = await (await page.request.get(saved)).json()
+    assert.deepEqual(await (await page.request.get(saved)).json(),pick)
     assert.equal(actual.style, mode)
-    assert.deepEqual(actual.course, pick.course)
-    assert.equal(actual.version, pick.version)
+    assert.deepEqual(actual.course, {...pick.course, style:mode})
+    assert.equal(actual.version,pick.version)
     await capture(page, run, 'stay-guide-' + mode.replace('&','-'))
     if (mode === 'J') {
       await page.setViewportSize(desktop)
@@ -825,7 +902,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   const waiting = page.getByText('잘 어울리는 여행을 찾고 있어요…', { exact: true })
   const retry = send(page, '다시 시도')
   await retry.waitFor()
-  await page.locator('.place-status img').evaluate(el=>el.decode())
+  assert.equal(await page.locator('.place-status img').count(),0)
   await capture(page,run,'21-image-retry')
   assert.equal(failedPayload.text, styleText)
   assert.equal(await editor.inputValue(), styleText)
@@ -849,7 +926,7 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     const response = responseFor(page, recommend)
     await retry.click()
     await waiting.waitFor()
-    await page.locator('.place-status img').waitFor()
+    assert.equal(await page.locator('.place-status img').count(),0)
     await capture(page, run, '22-loading-desktop')
     // 대기 중 Enter를 다시 보내도 같은 추천 요청이 추가되지 않아야 한다.
     await page.keyboard.press('Enter')
@@ -866,43 +943,39 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     note('당일 전시 희망 · 503 이후 실제 성공', body)
     const bounds = await cards.evaluateAll(items => items.map(it => it.getBoundingClientRect().top))
     assert.ok(Math.max(...bounds) - Math.min(...bounds) <= 2, '세 추천 카드가 PC에서 같은 행')
-    // 첫 화면에 실제로 사용한 사진이 아직 디코딩 중인 상태에서 캡처하지 않는다.
-    if (offline) {
-      // 외부 통신을 차단해도 내부 캐시 사진 또는 대체 그림을 표시한다.
-      for (const card of await cards.all()) {
-        await card.scrollIntoViewIfNeeded()
-        await card.locator('.place-view:not([data-stage="loading"]) .place-frame > :is(img,.trip-art)').waitFor()
-        await card.locator('img').evaluateAll(elements=>Promise.all(elements.map(el=>el.decode().catch(()=>{}))))
-      }
-    } else {
-      for (const image of await cards.locator('img').all()) {
-        await image.scrollIntoViewIfNeeded()
-        await image.evaluate(node => node.decode())
-      }
-      assert.ok(await cards.locator('img').count(), '전시 사례의 권리 확인 대표사진')
-    }
+    // 위에서 각 방문의 사진을 모두 대조했다. 기본 비교 화면에는 사진이 없어야 한다.
+    assert.equal(await cards.locator('.place-view').count(),0)
     await page.evaluate(() => window.scrollTo(0, 0))
     await capture(page, run, '23-top3-desktop')
+    for (const card of await cards.all()) {
+      const photo = await showVisit(card)
+      if (offline) await photo.locator('.place-frame > :is(img,.trip-art)').waitFor()
+      else await photo.locator('img').evaluate(el=>el.decode())
+    }
+    assert.equal(await cards.locator('.place-view').count(),body.options.length)
+    await capture(page,run,'23-top3-visits-desktop')
+    for (const card of await cards.all()) await card.locator('button.compare-stop[aria-expanded="true"]').click()
+    await page.evaluate(() => window.scrollTo(0, 0))
     await page.setViewportSize(mobile)
     await capture(page, run, '24-top3-mobile')
     assert.ok(body.related.length && body.discovery.length, '전시 요청의 연관·발견 영역이 각각 표시되어야 한다')
     const alternative = body.related[0]
     const selected = await postFromScreen(page, '/api/plans', () => page.getByRole('region', { name: '또 다른 선택', exact: true })
-      .locator('[data-option="' + alternative.option_id + '"] button').click())
+      .locator('[data-option="' + alternative.option_id + '"] button.compare-choose').click())
     assert.equal(selected.sent.option_id, alternative.option_id)
     pick = selected.body
     assert.deepEqual(pick.course.stop_ids, alternative.stop_ids)
     assert.ok(!JSON.stringify(pick.course).includes(styleText))
     await page.waitForURL('**/#plan/' + pick.id)
     for (const mode of ['P&J', 'P', 'J']) {
-      if (mode !== 'P&J') await send(page, mode).click()
+      const actual=await applyMode(page,mode)
       const guide = page.locator('[data-guide="' + mode + '"]')
       await guide.first().waitFor()
-      const actual = await get('/api/plans/' + pick.id)
+      assert.deepEqual(await get('/api/plans/'+pick.id),pick)
       assert.equal(actual.style, mode)
-      assert.equal(actual.version, pick.version)
-      assert.deepEqual(actual.course, pick.course)
-      assert.deepEqual(actual.progress, pick.progress)
+      assert.equal(actual.version,pick.version)
+      assert.deepEqual(actual.course, {...pick.course, style:mode})
+      assert.deepEqual(actual.progress,pick.progress)
     }
     assert.equal(calls.length, 1)
     evidence.push({ selection: '또 다른 선택', ids: pick.course.stop_ids, styles: ['P&J', 'P', 'J'], recommendationRequests: calls.length })
@@ -923,7 +996,8 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     assert.equal(created.status(), 201)
     if (noProfile) await noProfile(other.request,headers)
     assert.equal((await other.request.get(origin + '/api/plans/' + pick.id)).status(), 404)
-    assert.equal((await other.request.patch(origin + '/api/plans/' + pick.id + '/style', { headers, data: { style: 'P' } })).status(), 404)
+    assert.equal((await other.request.post(origin+'/api/plans/'+pick.id+'/preview',{headers,data:{style:'P'}})).status(),404)
+    assert.equal((await other.request.patch(origin+'/api/plans/'+pick.id+'/progress',{headers,data:{action:'next',revision:pick.progress.revision,style:'P'}})).status(),404)
     evidence.push({ selection: '또 다른 선택', relogin: 'J', otherMemberRead: 404, otherMemberWrite: 404 })
   } finally { await other.close() }
 
@@ -950,12 +1024,12 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   await capture(page, run, '25-multiday-mobile')
   await openConversation(page)
   await send(page, '기분 생략').click()
-  await chooseDates(page, saturday, tuesday)
+  await chooseDates(page, saturday, beyondWeek)
   const over = await postFromScreen(page, recommend, () => send(page, '스타일 생략').click())
   assert.equal(over.body.status, 'unsupported')
   assert.equal(over.body.options.length, 0)
   await results(page).getByRole('status').filter({ hasText: over.body.message }).waitFor()
-  note('4일 범위 안내', over.body)
+  note('8일 범위 안내', over.body)
   await openConversation(page)
   await enterMood(page, '설레.')
   await send(page, '아직 미정').click()
@@ -971,7 +1045,8 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   assert.ok((await get('/api/courses/places')).places.some(p => p.id === 'kto:756594' && p.district === '관악구'))
   assert.ok(district.body.options.length > 0)
   note('관악구 산책 · 지역 안의 실제 근거', district.body)
-  await send(page, '여행 스타일 수정').filter({ visible: true }).click()
+  await page.locator('.chat-history summary').click()
+  await send(page, '여행 스타일 수정').click()
   await editor.fill('관악구에서 춤을 추고 싶어. 술은 마시기 싫어.')
   const sparse = await postFromScreen(page, recommend, () => editor.press('Enter'))
   assert.ok(['ok', 'empty'].includes(sparse.body.status))
@@ -982,7 +1057,10 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
     }
   }
   if (sparse.body.options.length < 3) await results(page).getByRole('button', { name: '희망 활동·지역 조정' }).waitFor()
-  await results(page).getByRole('status').filter({ hasText: sparse.body.message }).waitFor()
+  if (sparse.body.options.length) {
+    const info=await showInfo(results(page).locator('.chat-result-heading'),'conditions')
+    assert.ok((await info.innerText()).includes(sparse.body.message))
+  } else await results(page).getByRole('status').filter({ hasText: sparse.body.message }).waitFor()
   assert.deepEqual(sparse.sent.mood, district.sent.mood)
   note('스타일 정정 · 관악구 춤과 음주 회피', sparse.body)
   await openConversation(page)
@@ -1008,17 +1086,17 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   const surprise = another.body.discovery[0]
   assert.ok(surprise)
   const discovered = await postFromScreen(page, '/api/plans', () => page.getByRole('region', { name: '뜻밖의 발견', exact: true })
-    .locator('[data-option="' + surprise.option_id + '"] button').click())
+    .locator('[data-option="' + surprise.option_id + '"] button.compare-choose').click())
   assert.equal(discovered.sent.option_id, surprise.option_id)
   assert.deepEqual(discovered.body.course.stop_ids, surprise.stop_ids)
   await page.waitForURL('**/#plan/' + discovered.body.id)
   for (const mode of ['P&J', 'P', 'J']) {
-    if (mode !== 'P&J') await send(page, mode).click()
+    const current=await applyMode(page,mode)
     await page.locator('[data-guide="' + mode + '"]').first().waitFor()
-    const current = await get('/api/plans/' + discovered.body.id)
+    assert.deepEqual(await get('/api/plans/'+discovered.body.id),discovered.body)
     assert.equal(current.style, mode)
-    assert.deepEqual(current.course, discovered.body.course)
-    assert.equal(current.version, discovered.body.version)
+    assert.deepEqual(current.course, {...discovered.body.course,style:mode})
+    assert.equal(current.version,discovered.body.version)
   }
   evidence.push({ selection: '뜻밖의 발견', ids: surprise.stop_ids, styles: ['P&J', 'P', 'J'] })
   await openConversation(page)
@@ -1028,17 +1106,18 @@ export async function verifyTravelChat(page, { origin, run, desktop, mobile, log
   const night = await postFromScreen(page, recommend, () => editor.press('Enter'))
   await compareCards(page, night.body)
   for (const option of night.body.options) {
-    assert.equal(option.days.filter(day => day.free_day).length, 1)
+    assert.equal(option.days.filter(day => day.free_day).length, 0)
+    assert.ok(option.days.every(day=>day.stops.length>0))
     const core = option.days.flatMap(day => day.stops).find(stop => stop.role === 'anchor')
     assert.ok(['자유 댄스', '음주'].every(activity => core.place.activities.includes(activity)))
   }
-  note('음주·춤·교류 · 밤 문화 방문과 자유 일정', night.body)
+  note('음주·춤·교류 · 밤 문화 방문과 다음 날 방문', night.body)
   const nightPick = await postFromScreen(page, '/api/plans', () => send(page, 'TOP 1 코스 선택').click())
   await page.waitForURL('**/#plan/' + nightPick.body.id)
   for (const mode of ['P&J', 'P', 'J']) {
-    if (mode !== 'P&J') await send(page, mode).click()
+    await applyMode(page,mode)
     await page.locator('[data-guide="' + mode + '"]').first().waitFor()
-    await page.getByText('자유 일정 · 정해 둔 방문 장소가 없어요.').waitFor()
+    assert.equal(await page.locator('[data-guide="'+mode+'"]').count(),2)
   }
   assert.deepEqual((await get('/api/me')).latest, me.latest)
   await page.setViewportSize(mobile)
@@ -1150,7 +1229,8 @@ async function verifyRefinements(page, run, desktop, mobile) {
   // 음주 회피와 두 방문지 모두를 입증할 수 없는 때에는 보류 사유를 화면에 표시해야 한다.
   if (a.body.options.some(o=>!o.days.some(d=>d.stops.some(s=>s.place.activities.includes('카페'))))) {
     assert.ok(a.body.travel_notes.some(line=>line.includes('카페') && line.includes('보류')))
-    await results(page).locator('.chat-notes').filter({hasText:'추가 방문은 보류'}).waitFor()
+    const info=await showInfo(results(page).locator('.chat-result-heading'),'caution')
+    await info.filter({hasText:'추가 방문은 보류'}).waitFor()
   }
   await box.scrollIntoViewIfNeeded()
   assert.equal(await page.getByRole('alert').count(),0)
@@ -1159,7 +1239,7 @@ async function verifyRefinements(page, run, desktop, mobile) {
   assert.ok(b.body.state.avoided.includes('음주') && !b.body.state.avoided.includes('카페'))
   await page.locator('.chat-history summary').filter({hasText:'대화 내용과 조건 수정'}).click()
   assert.deepEqual(await page.locator('.chat-turns li').allTextContents(),b.sent.refinements)
-  await results(page).getByRole('button',{name:'여행 스타일 수정',exact:true}).click()
+  await send(page,'여행 스타일 수정').click()
   await send(page,'2번째 추가 요청 빼기').click()
   assert.equal(await page.locator('.chat-turns li').count(),1)
   // 화면에서 요청을 뺀 뒤 서버가 최신 배열로 재계산하는지 확인한다. 이전 결과를 그대로 보여주면 실패한다.
@@ -1190,7 +1270,7 @@ async function verifyRefinements(page, run, desktop, mobile) {
   const night=await postFromScreen(page,recommend,()=>style.press('Enter'))
   await compareCards(page,night.body)
   const stay=await follow('그 근처에 호텔도 함께 추천해 주세요.',1)
-  assert.ok(stay.body.options.every(o=>o.days[0].lodging_request?.status==='unverified' && o.days[1].free_day))
+  assert.ok(stay.body.options.every(o=>['candidate','unverified'].includes(o.days[0].lodging_request?.status) && !o.days[1].free_day && o.days[1].stops.length))
   const days=await follow('첫날 밤에 클럽을 가고 둘째 날은 쉬고 싶어요.',2)
   assert.ok(days.body.options.every(o=>o.days[0].lodging_request?.kind==='호텔'))
   assert.ok(days.body.options.every(o=>o.days[0].stops.length && o.days[1].stops.length))
@@ -1200,11 +1280,12 @@ async function verifyRefinements(page, run, desktop, mobile) {
   const saved=await postFromScreen(page,'/api/plans',()=>send(page,'TOP 1 코스 선택').click())
   await page.waitForURL('**/#plan/'+saved.body.id)
   for (const mode of ['P&J','P','J']) {
-    if(mode!=='P&J') await send(page,mode).click()
+    const plan=await applyMode(page,mode)
     await page.locator('[data-guide="'+mode+'"]').first().waitFor()
     await page.getByLabel('숙박 희망',{exact:true}).waitFor()
-    const plan=await (await page.request.get(new URL('/api/plans/'+saved.body.id,page.url()).href)).json()
-    assert.deepEqual(plan.course,saved.body.course)
+    assert.deepEqual(await (await page.request.get(new URL('/api/plans/'+saved.body.id,page.url()).href)).json(),saved.body)
+    assert.deepEqual(plan.course.days.map(d=>d.date),saved.body.course.days.map(d=>d.date))
+    for(const d of saved.body.course.days)for(const stop of d.stops.filter(s=>s.role==='anchor'||s.required))assert.ok(plan.course.stop_ids.includes(stop.place.id))
     assert.equal(plan.style,mode)
   }
   assert.ok(!JSON.stringify(saved.body.course).includes(days.sent.refinements[1]))

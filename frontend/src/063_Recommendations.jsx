@@ -77,7 +77,7 @@ export default function Recommendations({ previous, previousSummary }) {
   return <main className="main-pad rec-page">
     <a className="back-link" href="#home"><Icon name="back" size={16}/>나의 여행 수첩</a>
     <h1>나를 위한 서울 여행</h1>
-    <p className="subtle">오늘 하고 싶은 일과 평소 성향을 함께 살펴 한 장소에서 즐길 경험을 골라요.</p>
+    <p className="subtle">평소 성향에 맞는 한 곳을 찾아요.</p>
     <form className="paper mind-form" onSubmit={submit}>
       <label htmlFor="rec-text">오늘 하고 싶은 일과 여행 조건</label>
       <textarea id="rec-text" rows={3} maxLength={1000} autoComplete="off" disabled={busy}

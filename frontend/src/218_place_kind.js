@@ -6,8 +6,12 @@ export const placeNames = {
   일반음식점: 'Restaurant', 주류판매음식점: 'Restaurant serving alcohol',
   카페: 'Café', 펍: 'Pub', 펜션: 'Pension', 풀빌라: 'Pool villa',
   호텔: 'Hotel', 쇼핑몰: 'Shopping mall', 박물관: 'Museum', 테마파크: 'Theme park',
-  디폴트: 'PnJ',
+  클럽나이트: 'Dance club', 디폴트: 'PnJ',
 }
+
+// 제작 파일의 이름과 화면에서 읽는 업종을 구분한다. 클럽은 지정한 WebP 판본만 사용한다.
+export const placeFile = kind => 'PnJ_기본사진_'+kind+(kind==='클럽나이트'?'.webp':'.png')
+export const placeLabel = kind => ({디폴트:'PnJ', 클럽나이트:'클럽'})[kind] ?? kind
 
 // 053의 분류와 169 호텔은 장소 단위다. 펍을 방문하는 행사는 펍 자체가 아니다.
 // 이름이나 음주 활동만으로 주류 판매를 추측하지 않고 정확한 업종만 연결한다.
@@ -15,6 +19,8 @@ const subtypes = {
   근린공원: '공원', 도시공원: '공원', 국립공원: '공원',
   관광호텔: '호텔', 농어촌민박: '민박', 관광펜션: '펜션', 풀빌라펜션: '풀빌라',
   커피전문점: '카페', 복합쇼핑몰: '쇼핑몰',
+  댄스클럽: '클럽나이트', 나이트클럽: '클럽나이트',
+  힙합댄스클럽: '클럽나이트', 언더그라운드댄스클럽: '클럽나이트',
 }
 
 // 052는 음식점 대분류에도 '식사'를 붙인다. 089의 업종과 메뉴 근거 또는
@@ -25,7 +31,8 @@ function foodKind(place, tags, basis, code) {
       /카페 ← (?:카페|TourAPI|관광공사 업종)/.test(basis)) return '카페'
   const clues = [place.name_ko, place.name_en, ...tags].join(' ')
   if (/카페|커피|찻집|디저트|제과|주점|주류|맥주|와인|호텔|숙박|모텔|호프|펍|클럽|음주|술집|이자카야|\b(?:caf[eé]|coffee|hotel|motel|pub|bar)\b/i.test(clues)) return '디폴트'
-  if (tags.includes('식사') && /식사 ← 관광공사 업종·공개 메뉴 \S/.test(basis)) return '일반음식점'
+  // 089와 237의 보관 형식이 달라도 식사 업종과 공개 메뉴가 모두 있어야 한다.
+  if (tags.includes('식사') && /(?:식사 ← 관광공사 업종·공개 메뉴 |관광공사 식사 분류 FD0[123]\d{4} · 공개 메뉴 )\S/.test(basis)) return '일반음식점'
   if (tags.includes('식사') && /식사 ← 음식점/.test(basis) &&
       /식당|한정식|요리|대표\s*메뉴|식사\s*메뉴/.test(place.description)) return '일반음식점'
   return '디폴트'
@@ -34,6 +41,8 @@ function foodKind(place, tags, basis, code) {
 export function placeKind(place) {
   if (!place || place.kind === 'event' || typeof place.category !== 'string') return '디폴트'
   const category = place.category.replace(/\s+/g, '')
+  // 080의 춤을 출 수 있는 시설 업종만 연결한다. 상호·활동 태그·DJ 바·펍크롤은 근거가 아니다.
+  if (/^(?:dance|night)club$/i.test(category)) return '클럽나이트'
   // 외부 입력이 사전에 직접 등록된 키일 때만 읽는다.
   if (Object.hasOwn(placeNames, category)) return category
   if (Object.hasOwn(subtypes, category)) return subtypes[category]

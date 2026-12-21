@@ -40,7 +40,7 @@ def trip_order(parts, penalties=None, offset=0):
     # 겹침은 이미 고른 카드에 대해서만 일차별로 미리 계산해 더하므로 아래 큐의 정렬 순서가 유지된다.
     ties = [penalties[i, day] for i, day in enumerate(ids, offset) if day] if penalties else []
     overlap = tuple(map(sum, zip(*ties)))
-    return fit_order(mean_fit(scores)), priority, overlap, ids
+    return fit_order(mean_fit(scores)), priority, overlap, tuple(not day for day in ids), ids
 
 
 def one_grid(days, penalties=None):

@@ -261,7 +261,11 @@ def prepare_request(state):
         if re.search(re.escape(tag) + r"(?:에서|으로)?만(?:을|은|\s|$)", request.text):
             required.append(tag)
     for label, pattern in (("실내", r"실내에서|indoors? only"), ("야외", r"야외에서|outdoors? only")):
-        if re.search(pattern, request.text, re.I) and label not in filters.avoided + optional and label not in required:
+        # '실내에서 … 위주로'는 희망이다. 같은 절의 '반드시'·'에서만' 및 앞서 정한 필수는 유지한다.
+        strict = any(re.search(pattern, clause, re.I) and
+                     (rules.NEED.search(clause) or label + "에서만" in clause
+                      or not re.search(r"위주|가급적|가능하면|선호", clause)) for clause in clauses)
+        if strict and label not in filters.avoided + optional and label not in required:
             required.append(label)
     for clause in clauses:
         matched_facility = False

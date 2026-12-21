@@ -82,6 +82,9 @@ def draft(hotel, state):
     info = state["stay"]
     tags = set(info["tags"])
     checks, fit = details(hotel, tags)
+    room = info.get("rooms",{}).get(hotel.id)
+    if room:
+        checks.append(f"{room}의 {'·'.join(info['room_conditions'])} 안내를 확인했어요. 해당 객실의 빈방과 요금은 따로 확인해 주세요.")
     if info["outing"].get("label") == "카페" and "커피숍" in hotel.facilities:
         checks.append("숙소 시설 안내에 커피숍이 있어요. 이용 시간과 메뉴는 별도로 확인해 주세요.")
     days = itinerary(state["dates"], tags, info["outing"], hotel)
@@ -103,11 +106,14 @@ def stay_request(turn, text, tags, mind, dates):
         return {"status":"clarify", "message":message}
     if re.search(r"알레르|알러지|allerg|휠체어|계단|단차|무장애|wheelchair|step.free", text, re.I) or tags.intersection({"식품 확인","접근 확인"}):
         return stop("접근성이나 식품 안전 조건을 이 호텔 자료로 확인할 수 없어요. 시설에 먼저 확인해 주세요.")
-    if (tags.intersection({"호텔 필수 미확인","금주 시설","입장 확인"}) or any(t.startswith("필수:") for t in tags) or set(mind["required"]) - {"실내", "휴식"}
+    conditions = dialog.scope.room_conditions(tags)
+    if (tags.intersection({"호텔 필수 미확인","금주 시설","입장 확인"}) or any(t.startswith("필수:") and t[3:] not in conditions for t in tags) or set(mind["required"]) - {"실내", "휴식"}
             or re.search(r"무료|[0-9]\s*만?\s*원|이하|미만|불가|가능한\s*곳만|되는\s*곳만|되는\s*호텔만|금주\s*장소|미성년", text)
             or mind["context"]["budget"]):
         if "필수:넷플릭스" in tags:
             return stop("넷플릭스가 필수라면 예약할 객실에서 시청할 수 있는지 호텔에 먼저 문의해 주세요. 앱 안내만으로는 해당 객실의 이용을 보장할 수 없어요.")
+        if conditions:
+            return stop(dialog.scope.room_message(conditions))
         return stop("필수 조건이나 금액을 객실별로 확인할 자료가 부족해요. 확정 일치로 소개하지 않을게요. 입실과 객실 휴식, 퇴실 순서로 계획하고 예약 전 조건을 확인해 주세요.")
     districts = [s for s in catalog.DISTRICTS if s in text and not tourism.excludes_term(text, s)]
     for extra in reversed(turn.refinements):
@@ -140,6 +146,7 @@ def stay_request(turn, text, tags, mind, dates):
                 # 사용자 문장을 저장하지 않고 사전 안의 활동 이름만 표시한다.
                 outing = {"day":n or 1, "label":name}
     return {"status":"ready", "stay":{"tags":sorted(tags), "outing":outing, "hotel_choices":turn.mood.hotels,
+            "room_conditions":conditions,
             "districts":districts
                         or ([turn.mood.district] if turn.mood.district else []),
             "excluded":[s for s in catalog.DISTRICTS if tourism.excludes_term(text, s)] + turn.mood.avoided_districts}}
@@ -182,6 +189,22 @@ async def lookup(state):
     log["eligible"] = len(allowed)
     if not allowed:
         return {"status":"empty", "message":"이 조건에 맞는 다른 서울 호텔 정보가 없어요. 지역이나 숙소 지정을 확인해 주세요.", "calls":[log]}
+    # 한 호텔 안에서도 객실 유형이 다르면 욕조와 주방 등의 근거를 서로 합칠 수 없다.
+    if attributes := info.get("room_conditions"):
+        rooms = {}
+        for hotel in allowed:
+            details_by_room = {}
+            for entry in hotel.room_evidence:
+                details_by_room.setdefault(entry.room,set()).add(entry.attribute)
+            for room, features in details_by_room.items():
+                if features.issuperset(attributes):
+                    rooms[hotel.id] = room
+                    break
+        allowed = [h for h in allowed if h.id in rooms]
+        log["room_verified"] = len(allowed)
+        if not allowed:
+            return {"status":"clarify","message":dialog.scope.room_message(attributes),"calls":[log]}
+        state = {**state,"stay":{**info,"rooms":rooms}}
     plans = [draft(h, {**state, "notes":notes}) for h in allowed]
     plans.sort(key=lambda c: scoring.fit_order(c["personalization"]["score"]))
     for i, plan in enumerate(plans[:3], 1):

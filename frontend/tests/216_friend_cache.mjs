@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -13,23 +14,25 @@ import { chromium } from 'playwright-core'
 import { build, createServer as createViteServer, normalizePath } from 'vite'
 
 const frontend = fileURLToPath(new URL('../', import.meta.url))
-const output = path.resolve(frontend, '../.verification/phase12-4/cache')
+const output = path.resolve(frontend, '../.verification/avatar-stay/cache')
 await mkdir(output, {recursive:true})
 const run = await mkdtemp(path.join(output, 'cache-'))
 // 개발 서버가 Windows에서 사용 중인 Chromium 쿠키 파일을 감시하지 않도록 별도 폴더를 둔다.
 const root = path.join(run,'fixture')
-const file = 'Yuri_1.png'
-const chatFile = 'Yuri_chat_1.png'
-const bodyFile = 'Yuri_전신.png'
+const file = 'Yuri/Yuri_1.png'
+const chatFile = 'Yuri/Yuri_chat_1.png'
+const bodyFile = 'Yuri/Yuri_전신.png'
 const hotelFile = 'PnJ_기본사진_호텔.png'
-const minFile = 'Min_1.png'
-const minChat = 'Min_chat_1.png'
+const minFile = 'Min/Min_1.png'
+const minChat = 'Min/Min_chat_1.png'
 const catalogPath = 'src/211_travel_friends.json'
 const catalog = JSON.parse(await readFile(path.join(frontend, catalogPath), 'utf8'))
 assert.equal(catalog.friends.find(f=>f.id==='yuri').chat,chatFile)
 for (const friend of catalog.friends) {
   friend.card = friend.id==='yuri' ? file : null
   friend.greeting = null
+  friend.motions = {}
+  friend.fullBodyFallback = null
   friend.chat = friend.id==='yuri' ? chatFile : null
   friend.fullBody = friend.id==='yuri' ? bodyFile : null
 }
@@ -42,7 +45,7 @@ const drafts = [
   ...oldNames.map(name=>'src/images/Avatar/'+name),
   'src/images/장소_기본_이미지/ETC/'+hotelFile, 'public/friends/old.png',
 ]
-for (const folder of [avatars,places]) await mkdir(folder,{recursive:true})
+for (const folder of [path.join(avatars,'Min'),path.join(avatars,'Yuri'),places]) await mkdir(folder,{recursive:true})
 await writeFile(path.join(root, catalogPath), JSON.stringify(catalog), {flag:'wx'})
 // 005의 실제 마이페이지에 시험용 호텔 그림 하나만 덧붙인다. 주소는 운영 앱과 같은 182가 결정한다.
 const html = await readFile(path.join(frontend,'index.html'),'utf8')
@@ -60,6 +63,8 @@ await writeFile(path.join(root,'index.html'),html.replace('</body>', `
 const config = {
   root, configFile:path.join(frontend,'vite.config.js'), configLoader:'runner', logLevel:'error',
   resolve:{alias:[
+    // 격리 폴더 바깥의 앱과 동일한 React를 사용해 빌드의 수동 청크도 해석한다.
+    ...['react-dom/client','react-dom','react/jsx-dev-runtime','react/jsx-runtime','react'].map(find=>({find,replacement:normalizePath(createRequire(import.meta.url).resolve(find))})),
     {find:'/src/005_main.jsx', replacement:normalizePath(path.join(frontend,'src/005_main.jsx'))},
     {find:'/src/182_trip_story.js', replacement:normalizePath(path.join(frontend,'src/182_trip_story.js'))},
     {find:'./211_travel_friends.json', replacement:normalizePath(path.join(root,catalogPath))},
@@ -96,7 +101,14 @@ async function bundle(images, version) {
   for (const {asset,png} of images) {
     assert.equal((await readFile(files.get(asset))).equals(png),true)
   }
-  assert.deepEqual([...files.keys()].filter(name=>/\.(png|webp)$/.test(name)).sort(),images.map(img=>img.asset).sort())
+  // 기존 세 서울 원경도 빌드에 포함된다. 이름과 원본까지 확인한 것만 허용한다.
+  const scenes = []
+  for (const tag of ['day','day-rooftop','night']) {
+    const name=[...files.keys()].find(p=>new RegExp('^/assets/Seoul-'+tag+'-[\\w-]{8}\\.webp$').test(p))
+    assert.ok(name && (await readFile(files.get(name))).equals(await readFile(path.join(frontend,'src/images/Seoul/Seoul-'+tag+'.webp'))))
+    scenes.push(name)
+  }
+  assert.deepEqual([...files.keys()].filter(name=>/\.(png|webp)$/.test(name)).sort(),[...scenes,...images.map(img=>img.asset)].sort())
   return files
 }
 
@@ -107,7 +119,7 @@ const hits = []
 const fake = {
   '/api/questionnaire':{}, '/api/me':{user:{id:1,nickname:'테스트'}},
   '/api/results':{results:[]}, '/api/me/profile':{},
-  '/api/travel/mood':{state:{},empathy:'시험 답변이에요.'},
+  '/api/travel/mood':{state:{emotions:[],purpose:{}},empathy:'시험 답변이에요.'},
 }
 const mime = {'.css':'text/css','.js':'text/javascript','.html':'text/html','.png':'image/png'}
 const server = createServer(async (req,res)=>{

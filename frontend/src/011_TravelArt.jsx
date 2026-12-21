@@ -2,6 +2,15 @@
 // 수업 외 추가: viewBox 좌표를 사용해 작은 화면에서도 선과 글자가 함께 축소된다.
 
 const lines = {
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></>,
+  weather: <path d="M7 19a5 5 0 0 1-1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z"/>,
+  stay: <><path d="M3 5v15m18 0v-8a3 3 0 0 0-3-3h-6v6M3 15h18"/><circle cx="7.5" cy="11" r="2"/></>,
+  caution: <><path d="M12 3 2 20h20Z M12 10v4m0 3v.3"/></>,
+  edit: <path d="M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1ZM14 6l4 4M13 20h8"/>,
+  days: <path d="M4 6h16v15H4ZM4 10h16M8 3v5m8-5v5M8 14h2m4 0h2m-8 3h2"/>,
+  more: <path strokeWidth="3" strokeLinecap="round" d="M5 12h.1M12 12h.1M19 12h.1"/>,
+  pause: <path strokeWidth="3" d="M9 6v12m6-12v12"/>,
+  play: <path d="M6 4v16l13-8z"/>,
   map: <><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" /></>,
   arrow: <><path d="M4 12h15m-6-6 6 6-6 6" /></>,
   back: <><path d="m14 6-6 6 6 6" /></>,
@@ -54,4 +63,52 @@ export function TravelMap() {
     </svg>
     <figcaption><span><Icon name="pin" size={16}/>서울 산책 지도</span><small>위치 개념도</small></figcaption>
   </figure>
+}
+
+// 첫 화면의 서울 풍경은 장식으로만 쓴다. 실제 회원 여행의 좌표와 구간은 248이 그린다.
+export function SeoulWalk() {
+  return <svg aria-hidden="true" viewBox="0 0 680 500" className="seoul-walk">
+    <circle cx="548" cy="135" r="82" fill="#fff8d7" opacity=".55"/>
+    <circle cx="548" cy="135" r="64" fill="#ffdfa1"/>
+    <g fill="white" opacity=".87">
+      <path d="M400 81a18 18 0 0 1 21-17 26 26 0 0 1 49 6q23-3 25 11Z"/>
+      <path d="M87 202q0-16 22-16a23 23 0 0 1 43 6q15-4 20 10Z"/>
+    </g>
+    <path d="M301 57q9-6 16 4 3-10 14-11m-257 62q7-4 13 2 3-8 13-8m-43 21q5-3 10 2 2-6 8-6"
+      fill="none" stroke="#60948a" strokeWidth="2.5" strokeLinecap="round"/>
+    <path fill="#b5dacd" d="M0 354Q142 160 242 237T470 256Q624 141 680 201V415H0Z"/>
+    <path fill="#8bc4ad" d="M0 365Q145 278 200 312T416 270Q537 124 682 274V409H0Z"/>
+    <g transform="translate(534 75)" strokeLinejoin="round">
+      <path d="M0 5V75m-4-46h8m-10 7H6" stroke="#557e78" strokeWidth="3"/>
+      <circle cy="6" r="4" fill="#f29983"/>
+      <path d="M-10 138L-4 66H4L10 138Z" fill="#ffffee" stroke="#709386" strokeWidth="2"/>
+      <path fill="#428374" d="M-12 52H12L9 76H-9Z"/><path fill="#fffbea" d="M-14 55H14V67H-14Z"/>
+      <path d="M-10 55V66M-4 55V66M3 55V66M10 55V66" stroke="#80b4a9" strokeWidth="3"/>
+      <rect x="-16" y="49" width="32" height="7" fill="#ed977f" rx="3"/>
+      <rect x="-17" y="65" width="34" height="5" fill="#f4b489" rx="2"/>
+    </g>
+    {[64,29,49,77,42,60,37,72,64,77,42,56,87,66,44,74,35,54].map((h,i)=>
+      <g key={i} transform={`translate(${66+35*i} ${339-h})`}>
+        <rect rx="4" width="33" height={h} fill={['#f9d7be','#fdf7dd','#d4e9e2','#ffefe4'][i%4]}/>
+        <path d="M9 9v7m8-7v7m8-7v7M9 22v6m8-6v6m8-6v6" stroke="#87b6ae" strokeWidth="4"/>
+      </g>)}
+    <path d="M0 328H680V500H0Z" fill="#a3dad6"/>
+    <g fill="none" stroke="#fff9e8" strokeWidth="5" strokeLinecap="round">
+      <path d="M10 327H680M10 364q44-62 88 0 44-62 88 0m265 0q44-62 88 0 44-62 88 0 44-62 88 0M538 327v40m88-40v40"/>
+      <path d="M62 389h71m24 0h14m343-5h39m47 14h70m-120 9h35" strokeWidth="3"/>
+    </g>
+    <path d="M0 360Q214 521 680 387V500H0Z" fill="#a5ce8f"/>
+    <path d="M0 410Q280 542 680 421V500H0Z" fill="#79b48c"/>
+    {[[67,474,1.1],[138,456,.7],[641,437,1.3],[576,461,.67]].map(([x,y,s],i)=>
+      <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+        <path d="M0-136c-24 0-43 53-43 86C-43-5 43-5 43-52c0-26-18-84-43-84Z" fill={['#66ac88','#a9cf83','#63a883','#fdc0aa'][i]}/>
+        <path d="M0-92V0m0-57 16-17M0-38l-14-16" fill="none" stroke="#416f54" strokeWidth="4" strokeLinecap="round"/>
+      </g>)}
+    <path fill="#548e73" d="M0 459Q90 394 128 477Q179 445 201 500H0ZM506 500Q526 449 573 480Q607 420 680 450V500Z"/>
+    {[[114,448],[137,485],[72,466],[610,477],[654,455],[568,485]].map(([x,y],i)=>
+      <g key={x} transform={`translate(${x} ${y}) rotate(${i*15})`}>
+        {[0,72,144,216,288].map(deg=><circle key={deg} cy="-6" r="4.7" transform={`rotate(${deg})`} fill={i%2?'#ffdbc9':'white'}/>)}
+        <circle r="4" fill="#ffbe62"/>
+      </g>)}
+  </svg>
 }

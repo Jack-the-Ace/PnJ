@@ -17,12 +17,51 @@ const project = fileURLToPath(new URL('../../', import.meta.url))
 const survey = JSON.parse(await readFile(path.join(project, 'backend/000_questionnaire.json'), 'utf8'))
 // [PnJ 적용] 전후 비교는 동일한 36개 답의 새 계정으로 한다. DB와 캡처는 판본마다 분리한다.
 const phase = ['before','after','limits','visual','plus','handoff'].find(key=>process.argv.includes('--final-'+key))
+const cozy = process.argv.includes('--cozy')
+const compareNav = process.argv.includes('--compare-nav')
+const routes = compareNav || cozy || process.argv.includes('--routes')
+const modes = routes || process.argv.includes('--modes')
+const multiDay = process.argv.includes('--multiday')
+const natural = process.argv.includes('--natural')
+const graduate = process.argv.includes('--graduation')
+const nickname = graduate ? '하늘' : '브라우저검증'
+const overview = process.argv.includes('--overview')
+const moodDay = process.argv.includes('--mood-day')
 const friends = process.argv.includes('--friends')
+const multi = process.argv.includes('--multi')
 const expressions = process.argv.includes('--expressions')
 const friendChat = process.argv.includes('--friend-chat')
-const output = friendChat || expressions ? path.join(project, '.verification', 'phase12-4') : friends ? path.join(project, '.verification', 'phase12', 'browser') : phase ? path.join(project, '.verification', phase==='handoff'?'phase11-final-plus2':phase==='visual'||phase==='plus'?'phase11-plus':'phase11-final', 'browser') : path.join(project, '.verification')
+// 약도 검사는 12차-11의 입력만 읽고 DB·화면·결과를 이번 회차의 새 폴더에 기록한다.
+const finish=process.argv.includes('--finish')
+// 06차에서는 같은 화면 검사를 다시 실행해도 이전 결과나 실사용 DB에 쓰지 않는다.
+const motion06=process.argv.includes('--motion06')
+const finish08=process.env.PNJ_CHECK_APP==='finish-08' || process.argv.includes('--finish08')
+const finish07=finish08 || process.env.PNJ_CHECK_APP==='finish-07' || process.argv.includes('--finish07')
+const output = finish08 ? path.join(project,'.verification','finish-08') : finish07 ? path.join(project,'.verification','finish-07')
+  : motion06 || process.env.PNJ_CHECK_APP==='finish-06' ? path.join(project,'.verification','finish-06')
+  : finish || process.env.PNJ_CHECK_APP==='finish-05' ? path.join(project,'.verification','finish-05')
+  : moodDay || process.env.PNJ_CHECK_APP==='mood-04' ? path.join(project,'.verification','mood-04','app')
+  : process.env.PNJ_CHECK_APP==='admin-03' ? path.join(project,'.verification','admin-03','regression','app')
+  : process.env.PNJ_CHECK_APP==='admin-overview' ? path.join(project,'.verification','admin-03','app')
+  : process.env.PNJ_CHECK_APP==='course-fix' ? path.join(project,'.verification','course-fix','app')
+  : process.env.PNJ_CHECK_APP==='project-closeout' ? path.join(project,'.verification','project-closeout','app')
+  : process.env.PNJ_CHECK_APP==='avatar-stay' ? path.join(project,'.verification','avatar-stay')
+  : process.env.PNJ_CHECK_APP==='seoul-rooftop-day' ? path.join(project,'.verification','seoul-rooftop-day')
+  : process.env.PNJ_CHECK_APP==='seoul-rooftop' ? path.join(project,'.verification','seoul-rooftop')
+  : process.env.PNJ_CHECK_APP==='seoul-day' ? path.join(project,'.verification','seoul-day')
+  : process.env.PNJ_CHECK_APP==='travel-chat-unified' ? path.join(project,'.verification','travel-chat-unified')
+  : process.env.PNJ_CHECK_APP==='cozy-companion-followup' ? path.join(project,'.verification','cozy-companion-followup')
+  : process.env.PNJ_CHECK_APP==='cozy-companion' ? path.join(project,'.verification','cozy-companion')
+  : process.env.PNJ_CHECK_APP==='cozy-chat' ? path.join(project,'.verification','cozy-chat')
+  : process.env.PNJ_CHECK_APP==='cozy-v2' ? path.join(project,'.verification','cozy-v2')
+  : compareNav || process.env.PNJ_CHECK_APP==='compare-nav' ? path.join(project,'.verification','cozy-nav')
+  : cozy || process.env.PNJ_CHECK_APP==='cozy' ? path.join(project,'.verification','cozy-v1')
+  : routes || process.env.PNJ_CHECK_APP==='12' ? path.join(project,'.verification','phase12-12')
+  : modes || process.env.PNJ_CHECK_APP==='11' ? path.join(project,'.verification','phase12-11') : multiDay || process.env.PNJ_CHECK_APP==='10' ? path.join(project,'.verification','phase12-10') : natural || process.env.PNJ_CHECK_APP==='1' ? path.join(project,'.verification','phase12-9') : process.env.PNJ_SHOWCASE==='1' || graduate || process.argv.includes('--release') ? path.join(project,'.verification','phase12-8') : friendChat || expressions || multi ? path.join(project, '.verification', 'phase12-5') : friends ? path.join(project, '.verification', 'phase12', 'browser') : phase ? path.join(project, '.verification', phase==='handoff'?'phase11-final-plus2':phase==='visual'||phase==='plus'?'phase11-plus':'phase11-final', 'browser') : path.join(project, '.verification')
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(path.join(output, phase ? phase + '-' : 'browser-'))
+const compare = finish ? (await import('./310_finish.mjs')).finishCheck(run)
+  : cozy ? (await import('./250_cozy_check.mjs')).cozyCheck(run) : null
 const email = `browser-${Date.now()}@example.com`
 const password = 'PnJ-e2e-review-2026'
 const desktop = { width: 1366, height: 920 }
@@ -37,12 +76,56 @@ async function startServer() {
   const port = probe.address().port
   await new Promise(resolve => probe.close(resolve))
   const origin = `http://127.0.0.1:${port}`
+  // 실제 개발 프록시도 빈 포트를 고른다. 개발자가 연 서버·DB에는 요청하지 않는다.
+  let vite
+  const measureOriginal=process.argv.includes('--profile-only') && process.argv.includes('--old-ui') && process.argv.includes('--built')
+  if (measureOriginal || (finish07 || motion06 || finish || moodDay || overview || natural || multiDay || modes) && !process.argv.includes('--built')) {
+    process.env.PNJ_API_TARGET=origin
+    const {createServer:createVite}=await import('vite')
+    // 변경 전 비교는 격리 사본이 있는 경우에만 사용한다. 운영 소스는 되돌리지 않는다.
+    const snapshot=path.join(output,process.env.PNJ_CHECK_APP==='travel-chat-unified'?'before':'original','frontend','src')
+    const plugins=process.argv.includes('--old-ui') ? [{name:'read-baseline',enforce:'pre',
+      async load(id){
+        const relative=path.relative(path.join(project,'frontend/src'),id.split('?')[0])
+        if(!relative.startsWith('..') && /\.(js|jsx|css)$/.test(relative))return readFile(path.join(snapshot,relative),'utf8')
+      }}] : []
+    if(measureOriginal){
+      // 운영 dist는 그대로 두고 변경 전 자바스크립트 번들만 검증 폴더에 따로 빌드한다.
+      const {build}=await import('vite')
+      await build({plugins,build:{outDir:path.join(run,'old-build'),emptyOutDir:false,rollupOptions:{output:{manualChunks:()=>undefined}}}})
+    }else{
+    vite=await createVite({plugins,server:{port:0, strictPort:false, host:'127.0.0.1',hmr:false,watch:null}})
+    await vite.listen()
+    }
+  }
+  const ui=vite ? 'http://127.0.0.1:'+vite.httpServer.address().port : origin
   const python = path.join(project, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Windows의 venv 실행기는 실제 Python을 자식으로 둔다. 입력을 닫으면 실제 Uvicorn이 직접 종료한다.
   // [추가 개념] Windows에서는 종료 감시 스레드가 stdin 읽기를 점유하면 NumPy DLL 초기화가 멈출 수 있다.
   // PeekNamedPipe로 부모 파이프의 연결 상태만 확인한다. Node가 종료돼도 이 테스트의 서버는 함께 닫힌다.
   const serve = [
     'import sys, threading, time, uvicorn',
+    ...((process.argv.includes('--finish07') || process.argv.includes('--course-fix') || natural || multiDay || modes) && !process.argv.includes("--live") ? [
+      'from backend import _073_travel_chat as chat',
+      'class Fixed(chat.datetime):',
+      '    @classmethod',
+      `    def now(cls,tz=None): return cls(2026,12,${modes?18:17},12,tzinfo=chat.KST).astimezone(tz)`,
+      'chat.datetime=Fixed',
+      ...(process.argv.includes('--finish08') && !process.argv.includes('--before08') ?
+        ['from backend import _314_edit_weather as wx','wx.datetime=Fixed'] : []),
+    ] : []),
+    // 07차 회귀 전용. MCP 연결 실패만 모사하고 자료·일정·저장 경로는 그대로 실행한다.
+    ...(process.argv.includes('--finish07') && process.argv.includes('--reserve07') ? [
+      'async def down(state, tool):',
+      '    return {"tool":tool,"attempts":state["attempts"]+1,"payload":{},"failure":"connection"}',
+      'chat.ranking.tourism.request_mcp=down',
+    ] : []),
+    ...(process.argv.includes('--companion-fixture') ? ['from tests._270_test_add_visit import fixture_server', 'fixture_server()'] : []),
+    ...(process.argv.includes('--day-before') ? ['from backend import _004_main as main','from pathlib import Path','import os','from fastapi.staticfiles import StaticFiles',"assert main.app.routes[-1].name=='frontend'",'main.app.routes[-1].app=StaticFiles(directory=Path(os.environ["PNJ_DB_PATH"]).parent.parent/"initial-build",html=True)'] : []),
+    ...(measureOriginal ? ['from backend import _004_main as main','from pathlib import Path',
+      'import os','from fastapi.staticfiles import StaticFiles',
+      'assert main.app.routes[-1].name=="frontend"',
+      'main.app.routes[-1].app=StaticFiles(directory=Path(os.environ["PNJ_DB_PATH"]).parent/"old-build",html=True)'] : []),
     'server = uvicorn.Server(uvicorn.Config("backend._004_main:app", host="127.0.0.1", port=int(sys.argv[1])))',
     'def stop_on_eof():',
     '    if sys.platform == "win32":',
@@ -57,9 +140,10 @@ async function startServer() {
     'server.run()',
   ].join('\n')
   const child = spawn(python, ['-c', serve, String(port)], {
-    cwd: project, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, PNJ_DB_PATH: path.join(run, 'browser-test.sqlite3'), PNJ_ORIGINS: origin,
-      PNJ_COOKIE_SECURE: 'false', PNJ_WEATHER_ENABLED: '0', HF_HUB_OFFLINE: '1',
+    // 격리된 이전 서버·빌드와 같은 회원 조건의 현재 앱을 따로 재현한다.
+    cwd: process.argv.includes('--course-before') ? path.join(output,'../original') : process.argv.includes('--stay-before') ? path.join(output,'before') : project, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, PNJ_DB_PATH: path.join(run, 'browser-test.sqlite3'), PNJ_ORIGINS: ui,
+      PNJ_COOKIE_SECURE: 'false', PNJ_WEATHER_ENABLED: (natural || modes) && process.argv.includes('--weather') ? '1' : '0', HF_HUB_OFFLINE: '1',
       TRANSFORMERS_OFFLINE: '1', LANGSMITH_TRACING: 'false', LANGCHAIN_TRACING_V2: 'false' },
   })
   let log = ''
@@ -73,13 +157,14 @@ async function startServer() {
       if (child.exitCode !== null) throw new Error(`테스트 서버 시작 실패\n${log}`)
       // 이 API의 로그인 전 응답도 서버가 준비되었음을 알려 준다.
       if (await fetch(origin + '/api/me').then(r => [200, 401].includes(r.status)).catch(() => false)) {
-        return { child, origin }
+        return { child, origin:ui, vite }
       }
       await sleep(100)
     }
     throw new Error(`테스트 서버 응답 시간 초과\n${log}`)
   } catch (error) {
     child.stdin.end()
+    await vite?.close()
     throw error
   }
 }
@@ -94,7 +179,11 @@ async function startBrowser() {
     : [{ channel: 'chrome' }, { channel: 'msedge' }]
   const errors = []
   for (const choice of choices) {
-    try { return await chromium.launch({ ...choice, headless: true }) }
+    // 야경의 픽셀 대조를 요청한 경우만 같은 소프트웨어 래스터로 전후를 그린다.
+    // 기본 실행은 기존 그래픽 환경을 그대로 검증한다.
+    const args=process.argv.includes('--roof-grid') && process.argv.includes('--roof-cpu')
+      ? ['--disable-gpu','--disable-gpu-rasterization'] : []
+    try { return await chromium.launch({ ...choice, headless: true, args }) }
     catch (error) { errors.push(error.message) }
   }
   throw new Error('Chrome/Edge를 실행할 수 없습니다. PNJ_BROWSER_PATH로 설치된 브라우저를 지정하세요.\n' + errors.join('\n'))
@@ -126,6 +215,11 @@ async function me(page) {
 async function login(page, origin) {
   await page.goto(origin + '/#login')
   const form = page.locator('form')
+  if (graduate && !notes.includes('로그인 화면 점검')) {
+    await form.getByLabel('이메일', { exact: true }).waitFor()
+    await capture(page,'login')
+    notes.push('로그인 화면 점검')
+  }
   await form.getByLabel('이메일', { exact: true }).fill(email)
   await form.getByLabel('비밀번호', { exact: true }).fill(password)
   await form.getByRole('button', { name: '로그인', exact: true }).click()
@@ -139,6 +233,9 @@ async function logout(page) {
     const response = await fetch('/api/me')
     return response.status === 401 || (response.ok && !(await response.json()).user)
   })
+  // 세션이 만료된 뒤에도 007의 로그아웃 렌더가 끝나야 다음 로그인 URL이 덮이지 않는다.
+  await page.waitForURL(url => url.hash === '#start')
+  await page.locator('a.login-link[href="#login"]').waitFor()
 }
 
 // 새 필드 값을 출력하지 않고 실제 폼과 회원 전용 API의 왕복만 비교한다.
@@ -289,7 +386,9 @@ async function verifyVoice(page, origin, initial) {
       for (const section of ['options', 'related', 'discovery']) {
         for (const option of result[section]) delete option.option_id
       }
-      assert.ok(isDeepStrictEqual(plan.course, result.options[0]))
+      // 245는 날짜 미정인 원안도 선택한 스타일을 명시한다. 214와 같은 기준으로 저장 내용 전체를 대조한다.
+      assert.ok(isDeepStrictEqual(plan.course, {...result.options[0],style:'P&J'}))
+      assert.ok(isDeepStrictEqual(await api('GET','plans/'+plan.id),plan))
       const saved = { ...plan }
       delete saved.id
       delete saved.created_at
@@ -328,7 +427,22 @@ async function checked(page, value) {
 async function complete(page, from, valueAt) {
   for (let i = from; i < survey.questions.length; i++) {
     await question(page, survey.questions[i].id).waitFor()
+    if (i===22 && from>0 && process.argv.includes('--release')) {
+      assert.equal(survey.questions[i].id,'O4-2')
+      await page.getByText('나는 새로운 일을 해 보기보다 익숙한 일을 계속하는 게 더 좋다.',{exact:true}).waitFor()
+      await capture(page,'question-23')
+    }
     await radio(page, valueAt(i)).click()
+    // 마지막 문항에서 막히기 전에 실제 선택이 반영되지 않은 바로 그 문항을 찾는다.
+    await checked(page, valueAt(i))
+    if(i===22 && process.argv.includes('--release')){
+      // 진행 중인 검사와 재검사에서 같은 ID의 응답을 다시 읽고 역채점은 아래 12축 대조로 확인한다.
+      await saved(page,i,survey.questions[i].id,valueAt(i))
+      await page.reload()
+      await question(page,survey.questions[i].id).waitFor()
+      await checked(page,valueAt(i))
+      await page.getByText(survey.questions[i].ko,{exact:true}).waitFor()
+    }
     await action(page, i === survey.questions.length - 1 ? '검사 완료' : '다음').click()
   }
   await page.locator('[data-profile="scores"]').waitFor()
@@ -413,6 +527,8 @@ async function verifyMind(page, originalMember) {
   await layout(page)
   await capture(page, '10-mobile-mind-result')
   await action(page, '홈으로').click()
+  // 해시 주소가 먼저 바뀐다. 홈 렌더링을 마친 뒤 재진입해야 이전 체크박스를 클릭하지 않는다.
+  await input.waitFor({state:'detached'})
   await page.goto(oldMind)
   assert.equal(await reuse.isChecked(), false)
   await reuse.check()
@@ -463,16 +579,25 @@ async function verifyMind(page, originalMember) {
 // 84.52% 동일 표시를 25번째 문항만 다르게 답한 합성 프로필로 재현한다.
 const varied = phase==='handoff' ? i => i===24 ? 4 : 3 : i => (i * 3) % 5 + 1
 const neutral = () => 3
-const { child, origin } = await startServer()
+const { child, origin, vite } = await startServer()
 let browser
 let page
 try {
   browser = await startBrowser()
-  const context = await browser.newContext({ viewport: desktop, locale: 'ko-KR', hasTouch: friends || friendChat || expressions || phase==='handoff' })
-  if (phase || friends || friendChat || expressions) await context.route('**/*', route => new URL(route.request().url()).origin === origin ||
+  // 293의 좁은 화면 검사는 다른 시나리오를 함께 실행하지 않아도 탭 입력을 사용한다.
+  const hasTouch = process.argv.includes('--roof-grid') || finish07 || motion06 || moodDay || overview || modes || multiDay || graduate || friends || friendChat || multi || expressions || phase==='handoff'
+  const context = await browser.newContext({ viewport: desktop, locale: 'ko-KR', hasTouch })
+  if (!process.argv.includes('--cache-check') && (finish07 || overview || modes || multiDay || natural || graduate || phase || friends || friendChat || multi || expressions || process.argv.includes('--release'))) await context.route('**/*', route => new URL(route.request().url()).origin === origin ||
     (phase==='visual' && route.request().resourceType()==='image' && new URL(route.request().url()).origin==='https://tong.visitkorea.or.kr')
     ? route.continue() : route.abort())
   page = await context.newPage()
+  if(process.argv.includes('--day-audit')) await (await import('./290_seoul_day.mjs')).auditControls(page,run)
+  if(process.argv.includes('--cache-check')){
+    // 요청 가로채기는 Chromium 캐시를 끈다. 이미지 외부망만 차단하고 첫 회차 직전에 캐시를 비운다.
+    const net=await context.newCDPSession(page)
+    await net.send('Network.enable')
+    await net.send('Network.setBlockedURLs',{urls:['https://*']})
+  }
   page.setDefaultTimeout(9000)
   const pageErrors = []
   page.on('pageerror', error => pageErrors.push(error.message))
@@ -480,6 +605,13 @@ try {
   await action(page, '나의 성향 알아보기').waitFor()
   await layout(page)
   await capture(page, '01-desktop-start')
+  if(compare){
+    await compare(page,'landing')
+    await page.goto(origin+'/#login')
+    await page.locator('form input[type=password]').first().waitFor()
+    await compare(page,'login')
+    await page.goto(origin)
+  }
   await action(page, '나의 성향 알아보기').click()
   const form = page.locator('form')
   await form.locator('#member-mbti').waitFor()
@@ -487,10 +619,11 @@ try {
   assert.equal(await form.locator('#member-mbti').inputValue(), '')
   await layout(page)
   await capture(page, '02-desktop-register')
+  await compare?.(page,'register')
   await page.setViewportSize(mobile)
   await layout(page)
   await capture(page, '02-mobile-register')
-  await form.getByLabel('닉네임', { exact: true }).fill('브라우저검증')
+  await form.getByLabel('닉네임', { exact: true }).fill(nickname)
   await form.getByLabel('이메일', { exact: true }).fill(email)
   await form.getByLabel('비밀번호', { exact: true }).fill(password)
   await form.getByLabel('비밀번호 확인', { exact: true }).fill(password)
@@ -544,6 +677,7 @@ try {
   assert.equal(await progress.getAttribute('value'), '2')
   await action(page, 'English').click()
   await page.getByText(second.en, { exact: true }).waitFor()
+  await compare?.(page,'survey-en')
   await checked(page, varied(1))
   await action(page, '한국어').click()
   await page.getByText(second.ko, { exact: true }).waitFor()
@@ -551,6 +685,7 @@ try {
   await page.setViewportSize(desktop)
   await layout(page)
   await capture(page, '04-desktop-survey')
+  await compare?.(page,'survey')
   notes.push('가입, 빈 응답, 이전/다음, 새로고침 및 한·영 전환 후 기존 응답 확인')
   await logout(page)
   await login(page, origin)
@@ -564,12 +699,73 @@ try {
   await verifyChart(page, initial.latest, varied)
   await layout(page, true)
   await capture(page, '05-desktop-profile')
+  await compare?.(page,'profile')
   await page.setViewportSize(mobile)
   await layout(page, true)
   await capture(page, '06-mobile-profile')
   notes.push('재로그인 후 초안 복원, 36개 응답 완료, 첫 결과의 12개 좌표·점수·모바일 라벨 대조')
   await action(page, '홈으로').click()
   await capture(page, '07-mobile-home')
+  await compare?.(page,'home')
+  if (moodDay) {
+    await (await import('./309_mood_day.mjs')).verifyMoodDay(page,{origin,run,action})
+    notes.push('첫 기분 카드의 배경·인물·입력과 친구 변경 확인')
+  }
+  if (finish) await compare.checkRoutes(page,origin)
+  if (process.argv.includes('--finish07')) {
+    await (await import('./313_finish_routes.mjs')).verifyRoutes(page,{origin,run,action,login,logout})
+    notes.push('세 코스, 최초 균형형 선택, 마지막 방문 변경 및 수첩 대조')
+  }
+  if (motion06) {
+    await (await import('./311_motion.mjs')).checkMotion(page,{origin,run,action})
+    notes.push('민 기분 대기·네 친구 대체·응답 및 생각과 소개의 프레임 검산')
+  }
+  if (overview) {
+    await (await import('./304_project_overview.mjs')).verifyOverview(page,{origin,run})
+    notes.push('공개 요약 직접 진입·키보드·가로·큰 글씨·계정 보호·초안과 스크롤 복귀·16:9 내보내기')
+  }
+  if (process.argv.includes('--course-fix')) {
+    await (await import('./307_density_chat.mjs')).densityChat(page,{origin,run,action,login,logout})
+    notes.push('같은 코스의 일정 밀도, 대화, 저장 경계 확인')
+  } else if (process.argv.includes('--avatar-stay')) {
+    await (await import('./298_avatar_stay.mjs')).avatarStay(page,{origin,run,action,login,logout})
+    notes.push('여행 친구별 실제 이미지 및 숙박 조건 대조')
+  } else if (process.argv.includes('--roof-grid')) {
+    await (await import('./293_rooftop.mjs')).rooftopGrid(page,{origin,run})
+    notes.push(process.argv.includes('--roof-seats')?'서울 루프톱 3크기 × 24가지 좌석 × 낮밤':'서울 루프톱 96조합과 추가 경계·영문·확대 검사')
+  } else if (process.argv.includes('--day-zoom')) {
+    await (await import('./290_seoul_day.mjs')).zoomCheck(page,{origin,run})
+  } else if (process.argv.includes('--day-scene')) {
+    await (await import('./290_seoul_day.mjs')).dayScenes(page,{origin,run,login,logout})
+  } else if (modes) {
+    const {tripModes}=await import('./243_trip_modes.mjs')
+    notes.push(await tripModes(page,{origin,run,action,login,logout,routes,compare,compareNav,baseline:process.argv.includes('--baseline')}))
+  }
+  if (multiDay) {
+    const {multiday}=await import('./240_multiday.mjs')
+    notes.push(await multiday(page,{origin,run,action,login,logout,baseline:process.argv.includes('--baseline')}))
+  }
+  if (natural) {
+    const {naturalTrip}=await import('./235_natural_trip.mjs')
+    notes.push(await naturalTrip(page,{origin,run,action,project,login,logout,baseline:process.argv.includes('--baseline')}))
+  }
+  if (process.argv.includes('--release')) {
+    const { release }=await import('./234_release.mjs')
+    notes.push(await release(page,{run,origin,action,login,logout}))
+  }
+  if (process.argv.includes('--showcase')) {
+    const {verifyShowcase}=await import('./231_showcase.mjs')
+    notes.push(await verifyShowcase(page,{origin,run,desktop,mobile}))
+  }
+  if(graduate) {
+    const { graduation }=await import('./227_graduation.mjs')
+    notes.push(await graduation(page,{run,origin,login,logout,action,
+      pilot:process.argv.includes('--pilot'),film:process.argv.includes('--film')}))
+  }
+  if (multi) {
+    const { verifyMulti } = await import('./226_multi_expression.mjs')
+    notes.push(await verifyMulti(page, { run, origin, desktop, mobile }))
+  }
   if (expressions) {
     const { verifyExpressions } = await import('./221_friend_expressions.mjs')
     notes.push(await verifyExpressions(page, { run, origin, desktop, mobile, login, logout }))
@@ -607,10 +803,10 @@ try {
   if (process.argv.includes('--voice')) notes.push(await verifyVoice(page, origin, initial))
   const otherTab = await context.newPage()
   await otherTab.goto(origin + '/#me')
-  await otherTab.getByRole('heading', { name: '브라우저검증', exact: true }).waitFor()
+  await otherTab.getByRole('heading', { name: nickname, exact: true }).waitFor()
   await logout(page)
   await action(otherTab, '로그인').waitFor()
-  assert.equal(await otherTab.getByRole('heading', { name: '브라우저검증', exact: true }).count(), 0)
+  assert.equal(await otherTab.getByRole('heading', { name: nickname, exact: true }).count(), 0)
   await otherTab.close()
   await login(page, origin)
   await page.goto(origin + '/#mind')
@@ -625,7 +821,11 @@ try {
   await question(page, first.id).waitFor()
   assert.equal(await page.locator('input[type="radio"]:checked').count(), 0)
   assert.equal((await me(page)).latest.id, initial.latest.id)
-  await complete(page, 0, neutral)
+  const resume = process.argv.includes('--survey-recovery')
+    ? await (await import('./289_survey_recovery.mjs')).surveyRecovery({
+      page, run, action, me, question, radio, checked, capture, survey, neutral,
+    }) : 0
+  await complete(page, resume, neutral)
   const repeated = (await me(page)).latest
   assert.notEqual(repeated.id, initial.latest.id)
   await verifyChart(page, repeated, neutral)
@@ -641,6 +841,14 @@ try {
   assert.deepEqual(old.scores, initial.latest.scores)
   notes.push('로그아웃 시 다른 탭의 회원 화면 닫힘, 재로그인 후 프로필, 재검사 12축 50점, 이전 검사 점수 보존')
   assert.deepEqual(pageErrors, [])
+  // 세 화면·저장 복원·검사 이력까지 성공한 최종 녹화만 보관한다.
+  if(graduate && process.argv.includes('--film') && !process.argv.includes('--pilot')) {
+    const { archiveVideo } = await import('./227_graduation.mjs')
+    const results = JSON.parse(await readFile(path.join(run,'graduation.json'),'utf8'))
+    assert.equal(results.length,3)
+    const archived = await archiveVideo(browser,path.join(run,results[0].movie.file))
+    await writeFile(path.join(run,'video.json'), JSON.stringify(archived,null,2),{flag:'wx'})
+  }
   console.log('Chromium ' + browser.version() + '\n' + notes.join('\n') + '\n캡처 및 검증용 DB: ' + run)
 } catch (error) {
   if (page) {
@@ -652,6 +860,7 @@ try {
 } finally {
   // 이 실행이 시작한 브라우저와 자식 서버만 정리한다.
   if (browser) await browser.close()
+  await vite?.close()
   if (child.exitCode === null && child.signalCode === null) {
     const closed = once(child, 'exit')
     child.stdin.end()

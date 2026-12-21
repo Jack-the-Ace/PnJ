@@ -1,4 +1,4 @@
-"""여행 조건·회원 성향 → 062 핵심 장소 → 자체 MCP 주변 장소 → 확인 가능한 당일 코스 최대 세 개.
+"""여행 조건·회원 성향 → 062 핵심 장소 → 자체 MCP 주변 장소 → 서울 당일 코스 세 안 또는 불가 사유.
 
 [수업 기반] 08/02 langgraph_conditional_edge.py 95~127행의 경로 함수·엣지 등록과
 09/01 github_mcp_client.py 38~98행의 도구 발견·스키마·호출을 054와 함께 사용한다.
@@ -156,7 +156,8 @@ async def recommend_anchors(state):
     settings["date"] = settings["date"] or ranked["filters"].day
     if "mode" not in state["request"].model_fields_set:
         modes = ranked["mind"].context.transport
-        if {"지하철", "버스"}.intersection(modes) or re.search(r"대중교통|public transport", state["request"].text, re.I):
+        # 016에서 거절·취소 여부까지 판단한 이동수단만 쓴다. 원문 재검색은 철회한 교통편도 살려 낸다.
+        if {"지하철", "버스", "대중교통"}.intersection(modes):
             settings["mode"] = "transit"
         elif "택시" in modes or re.search(r"자동차|자가용|\bby car\b", state["request"].text, re.I):
             settings["mode"] = "drive"
@@ -239,7 +240,14 @@ def pending_anchors(state):
         # 날짜별 직접·유사 슬롯을 따로 확보해야 높은 점수의 대안이 직접 활동을 미리 밀어내지 않는다.
         available = [c for c in remaining if c["match_kind"] == kind]
         accepted = sum(c["match_kind"] == kind for c in state["proposals"])
-        main.extend(available[:max(0, state.get("candidate_limit", 3) - accepted)])
+        count = max(0, state.get("candidate_limit", 3) - accepted)
+        # 실내·야외 선호는 보조 방문에서도 확인할 수 있다. 경계에 걸린 동점 후보까지
+        # 운영일을 대조해야 휴관한 보조 장소 대신 실제로 갈 수 있는 코스를 찾는다.
+        preferences = getattr(state["ranking"].get("mind"), "preferences", ())
+        if 0 < count < len(available) and {"실내", "야외"}.intersection(preferences):
+            while count < len(available) and available[count]["score"] == available[count-1]["score"]:
+                count += 1
+        main.extend(available[:count])
     # 희망 활동을 비운 경우 발견 후보도 메인 점수순에 들 수 있다. 직접·근접 풀의 일정 검사를 먼저 끝낸다.
     if main:
         return main
@@ -290,6 +298,11 @@ def compose_courses(state):
                                               "profile_reason": profile_reason, "mood_reason": mood_note,
                                               "priority": list(anchors.ranking.priority(anchor)),
                                               "semantic_status": ranking["semantic_status"]}
+                # 개인화 점수는 보존하고, 동점일 때만 실제 방문이 선호 환경을 갖춘 코스를 앞세운다.
+                for label, field in (("실내", "indoor"), ("야외", "outdoor")):
+                    if label in ranking["mind"].preferences and any(
+                            stop["place"].get(field) is True for stop in course["days"][0]["stops"]):
+                        course["personalization"]["priority"][-1] -= 1
                 # 073이 실제 요리·식음료 단서와 연결한 공개 업장 ID일 때만 요청한 항목명을 보존한다.
                 labels = state.get("earlier_turn", {}).get("food_labels")
                 if labels and anchor["place"]["id"] in state.get("public_names", {}):
@@ -390,8 +403,18 @@ async def propose(request, profile, *, candidate_limit=None, daily_segment=False
               "related": related, "discovery": discoveries,
               "retrieval": state["calls"]}
     # 073이 일차를 합칠 때에는 조합이 끝난 뒤 실제 방문일 기준으로 한 번만 붙인다.
-    if not daily_segment and options and state.get("ranking"):
-        evidence.attach({**result, "mind": state["ranking"]["mind"].model_dump()})
+    if not daily_segment and state.get("ranking"):
+        from . import _312_course_alternatives as alternatives
+        from . import _170_dialog as dialog
+        # 073에서 일차를 조합하는 동안에는 채우지 않는다. 별도 당일 코스 화면만 여기에서 마친다.
+        mind = state["ranking"]["mind"].model_dump()
+        mind["stay_tags"] = sorted(dialog.stay_tags(request.text))
+        final = {**result,"mind":mind,"dates":[state["settings"]["date"]],"district":request.district,
+                 "budget":state["settings"].get("budget_won")}
+        if not dialog.region(request.text) and not request.kind=="event":
+            alternatives.complete(final,[request.text],settings=state["settings"])
+        evidence.attach(final)
+        result.update({key:final[key] for key in (*result,"course_coverage") if key in final})
     if candidate_limit and state.get("ranking"):
         if state["ranking"].get("failure") and state["ranking"].get("earlier", {}).get("recommendations"):
             result["lookup_warning"] = "전체 관광 목록으로 넓힌 조회가 실패했어요. 처음 조회에서 확인한 후보만 표시해요."

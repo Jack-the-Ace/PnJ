@@ -1,0 +1,251 @@
+/* 역할: 가입·성향 검사·수첩·여행 친구 선택에 251의 공통 색과 여백을 적용한다.
+   [수업 기반] 01_Python/01_basic.py 69~83의 이름별 값 관리. [추가 개념] CSS 변수와 반응형 폼.
+   입력은 화면 폭과 기존 폼의 선택·진행 상태, 출력은 키보드와 터치로 이용하는 화면이다. */
+
+/* 가입과 로그인은 아이콘·제목을 한 줄에 두어 입력을 일찍 시작할 수 있게 한다. */
+.member-register { max-width: 760px; }
+.main-pad:has(> .auth-card), .survey-wrap.main-pad { padding-top: clamp(14px, 3.4vh, 34px); }
+.member-title { align-items: center; }
+.member-title:has(+ .auth-card) { margin: 0 6px 10px; }
+.member-title .back-link { margin-bottom: 0; }
+.member-title { flex-wrap: wrap; }
+.auth-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  background: linear-gradient(160deg, #edf8ee, var(--paper) 150px);
+}
+.auth-card .icon-tile, .account-info .icon-tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--mint);
+  border: 1px solid #b8dfd1;
+  color: var(--green);
+}
+.auth-card .icon-tile svg { width: 24px; height: 24px; }
+.auth-card h1 { margin: 0; font: 750 clamp(1.6rem, 3vw, 2rem)/1.32 var(--body); }
+.auth-card > :is(p, form) { grid-column: 1/-1; }
+.auth-card .subtle { margin-top: 12px; }
+.auth-card .form-switch { font-size: .94rem; margin: 16px 0 0; }
+.form-switch a {
+  display: inline-flex;
+  min-height: 46px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--green);
+  font-size: 1rem;
+  background: white;
+  border: 1px solid var(--pnj-button-border);
+  border-radius: 12px;
+  box-shadow: var(--pnj-button-rest);
+  padding: 6px 14px;
+  text-decoration: none;
+}
+:is(.auth-card, .member-editor) .field {
+  font-size: .955rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+:is(.auth-card, .member-editor) .field :is(input, select) {
+  min-width: 0;
+  color: var(--ink);
+  background-color: var(--paper);
+  border-radius: 14px;
+  border: 1px solid var(--pnj-button-border);
+}
+:is(.auth-card, .member-editor) .field input::placeholder { color: #5c7167; }
+:is(.auth-card, .member-editor) .field [aria-invalid] {
+  border-color: #a13e2d;
+  background: #fff7f4;
+}
+.member-fields small { font-size: .88rem; }
+.member-fields .member-mbti {
+  background: #f1f7f3;
+  border-radius: var(--soft);
+  padding: 14px;
+}
+.member-editor [role="status"] {
+  background: var(--mint);
+  color: var(--green);
+  padding: 10px 16px;
+  font-weight: 700;
+  border-radius: var(--soft);
+}
+
+/* 검사 응답과 언어 탭은 선택 색에 더해 각각 체크와 굵은 글씨로도 구분한다. */
+.survey-wrap { max-width: 700px; }
+.survey-card { background: linear-gradient(#f1faf6, var(--paper) 146px); }
+.survey-card .survey-meta { font-size: .93rem; flex-wrap: wrap; gap: 6px; }
+.survey-meta span, .q-index, .response-status { color: var(--muted); }
+.survey-card progress { margin-bottom: 18px; height: 10px; background: var(--sage); }
+.survey-card progress::-webkit-progress-bar { background: var(--sage); }
+.survey-card progress::-webkit-progress-value { background: var(--green); }
+.survey-card progress::-moz-progress-bar { background: var(--green); }
+.q-index, .response-status, .survey-note { font-size: .9rem; }
+.survey-card .switcher { gap: 6px; border: none; background: none; padding: 3px; }
+.survey-card .switcher button {
+  border: 1px solid var(--pnj-button-border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: var(--pnj-button-rest);
+  font-size: 1rem;
+  font-weight: 680;
+  color: var(--green);
+  min-height: 46px;
+  padding: 0 14px;
+}
+.survey-card .switcher button[aria-pressed=true] {
+  color: white; background: var(--green); border-color: var(--green);
+  box-shadow: inset 0 -3px var(--pnj-button-edge); text-decoration: underline; text-underline-offset: 4px;
+}
+.question-title { line-height: 1.45; margin-top: 14px; text-wrap: pretty; }
+.survey-card .answer {
+  border-radius: var(--soft);
+  border-color: #7b9e8f;
+  box-shadow: 0 1px 2px #2444320e;
+  background: var(--paper);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.answer .answer-num {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  font: 700 .94rem/1 var(--body);
+  background: var(--sage);
+  color: var(--green);
+}
+.survey-card .answer.selected {
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.answer.selected .answer-num { color: white; background: var(--green); }
+.survey-nav { gap: 8px; }
+.survey-nav .primary { min-width: 41%; }
+@media (hover: hover) {
+  .answers:not(:disabled) .answer:not(.selected):hover { border-color: var(--green); background: #f4fbf8; }
+}
+
+/* 010. 축 이름과 실제 점 위치는 그대로 두고 같은 초록색의 점수선을 목록에서도 읽게 한다. */
+.chart-card { background: linear-gradient(175deg, var(--paper), #f4fbf7); }
+.radar text { fill: var(--green); font-size: 13px; }
+.radar polygon:not([data-profile]), .radar line { stroke: #bfd7c8; }
+.radar polygon:first-of-type { fill: #eef7f0; }
+.radar [data-profile] { fill: #229d83; stroke: var(--green); }
+.radar circle { fill: var(--green); }
+.radar figcaption, .traits li p, .latest-result small { color: var(--muted); font-size: .91rem; }
+.traits li { display:block; padding:0; }
+.site .main-pad .traits .trait-info > summary {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:12px; align-items:center;
+  padding:10px 8px; margin:0; border:0; box-shadow:none; border-radius:12px; background:none;
+  color:var(--ink); list-style:none; line-height:1.45;
+}
+.site .main-pad .traits .trait-info[open] > summary,.site .main-pad .traits .trait-info > summary:hover {
+  background:#eff8f3; box-shadow:none;
+}
+.trait-info > summary::after { margin-inline:4px; color:#386954; }
+.traits .trait-info p { padding:8px 12px 16px; margin:0; font-size:1rem; color:#375a4c; }
+.chart-card .quiet-details p { overflow-wrap:anywhere; line-height:1.65; }
+.site .account-grid .account-info .icon-tile { background:#e5f4ec; border-color:#c4dfce; color:var(--green); }
+.trait-code {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font-size: .92rem;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green);
+}
+.traits li b {
+  color: var(--green);
+  text-align: end;
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+.traits li b small { font-size: .84rem; }
+.traits li b::after {
+  content: "";
+  display: block;
+  width: clamp(3rem, 6vw, 5.5rem);
+  height: 6px;
+  border-radius: var(--pill);
+  margin-top: 8px;
+  background: linear-gradient(to right, var(--green) var(--score), var(--sage) var(--score));
+}
+
+/* 나의 수첩은 여행을 바로 열 수 있는 동작과 계정 관리를 구분한다. */
+.account-grid > *, .result-layout > * { min-width: 0; }
+.account-info .icon-tile { background: var(--butter); border-color: #eedcb0; }
+.account-info .email { overflow-wrap: anywhere; }
+.account-info .back-link[href="#plans"] {
+  display: flex;
+  justify-content: start;
+  border-radius: var(--soft);
+  background: var(--sage);
+  padding: 13px 16px;
+  margin: 16px 0 0;
+  text-decoration: none;
+  font-size: 1rem;
+}
+.account-info .back-link svg:last-child { margin-left: auto; }
+.account-info .btn { margin-top: 16px; }
+.history .latest-result { background: #eff8f4; border-radius: var(--soft); color: var(--green); }
+.latest-result strong { font-size: 1.1rem; }
+.history-link { border-radius: 12px; padding-inline: 12px; margin-top: 10px; }
+.account-info .back-link[href="#plans"], .history :is(.latest-result, .history-link) {
+  border: 1px solid var(--pnj-button-border); box-shadow: var(--pnj-button-rest); min-height: 48px;
+}
+.history-link:hover, .latest-result:hover strong, .account-info .back-link[href="#plans"]:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 212. 미리보기의 라디오 선택과 저장된 친구 표시는 구분한다. 전신 이미지 배치는 213이 맡는다. */
+.friend-setting {
+  background: linear-gradient(115deg,#ebf7f1,#f6fcfa);
+  gap: 18px;
+  padding-inline: var(--gutter);
+}
+.friend-setting > .friend-mark { width: 4.4rem; box-shadow: 0 0 0 3px white; }
+.friend-setting > .btn { background: var(--paper); }
+.friend-dialog { background: linear-gradient(165deg, #f0faf1, var(--paper) 42%); border-color: white; }
+.friend-dialog .friend-close { background: var(--paper); border: 1px solid var(--line); }
+.friend-dialog .friend-close:hover { background: var(--sage); }
+.friend-choice { color: var(--green); background: var(--paper); border-color: #b5cdbf; }
+.friend-choice:has(input:checked) { background: var(--green); color: white; }
+.friend-choice:has(input:checked) small { color: var(--mint); }
+.friend-choice input:checked ~ .friend-check { color: var(--green); background: white; }
+.friend-choice:has(input:focus-visible), .answer:has(input:focus-visible) { outline-color: #165d50; }
+.friend-dialog .friend-preview button:disabled { color: #586a61; opacity: 1; text-decoration: none; }
+@media (max-width: 650px) {
+  .friend-setting { gap: 12px; }
+  .friend-setting > .friend-mark { width: 3.65rem; }
+  .friend-dialog .friend-buttons .btn { padding-inline: .45rem; }
+  .survey-wrap > .section-context { margin-bottom: 12px; }
+  .survey-card progress { margin-bottom: 12px; }
+  .survey-card .switcher button { font-size: .94rem; padding-inline: 10px; }
+  .survey-card .answer { gap: 10px; }
+  .survey-nav { margin-top: 16px; }
+  .site .main-pad .traits .trait-info > summary { gap:8px; padding-inline:2px; }
+  .trait-code { width: 2rem; height: 2rem; }
+}
+@media (max-width: 355px) {
+  .survey-card .switcher button { padding-inline: 8px; }
+  .survey-card .survey-nav .btn { padding-inline: 10px; gap: 5px; font-size: 1rem; }
+  .friend-dialog .friend-buttons .btn { padding-inline: .28rem; font-size: .88rem; }
+}
+@media (max-height: 785px) {
+  .survey-wrap.main-pad { padding-top: 14px; }
+  .survey-wrap > .section-context { margin-bottom: 10px; }
+  .survey-card progress, .survey-card .question-title { margin-top: 8px; margin-bottom: 6px; }
+  .survey-card .answers { margin-top: 10px; gap: 6px; }
+  .survey-card .answer { min-height: 46px; padding-block: 6px; }
+}
+

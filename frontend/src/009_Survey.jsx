@@ -37,10 +37,17 @@ export default function Survey({ draft, questionnaire, onSaved, onComplete, onCo
       if (problem.status === 409) {
         try {
           await onConflict()
-          setError('다른 화면에서 저장한 최신 응답을 불러왔어요. 내용을 확인해 주세요.')
+          // 같은 화면에서 저장 후 응답만 유실돼도 재시도 시 버전이 다를 수 있다.
+          setError('저장 상태가 달라 최신 응답을 불러왔어요. 내용을 확인해 주세요.')
         } catch (refreshError) {
           setError(refreshError.message)
         }
+      } else if (problem.status === 0 && !complete) {
+        // 문항 응답 저장과 이전·다음 위치 저장은 서로 다른 요청이다.
+        const move = position > index ? '다음' : '이전'
+        setError(position === index
+          ? '응답 저장을 확인하지 못했어요. 연결을 확인한 뒤 원하는 답을 다시 선택해 주세요.'
+          : '문항 이동을 확인하지 못했어요. 연결을 확인한 뒤 ‘' + move + '’을 다시 눌러 주세요.')
       } else {
         setError(problem.message)
       }
@@ -60,7 +67,7 @@ export default function Survey({ draft, questionnaire, onSaved, onComplete, onCo
     <section className="paper survey-card" data-question-id={question.id}>
       <div className="survey-meta"><strong>응답 진행률</strong><span aria-live="polite">{count} / {questions.length}개 · {percent}%</span></div>
       <progress aria-label="응답 진행률" value={count} max={questions.length}/>
-      <div className="question-tools"><span className="q-index">문항 <b>{String(index + 1).padStart(2, '0')}</b> / {questions.length}</span>
+      <div className="question-tools"><span className="q-index">문항 <b>{String(index + 1).padStart(2, '0')}</b></span>
         <div className="switcher" aria-label="문항 언어">
           <button aria-pressed={language === 'ko'} onClick={() => setLanguage('ko')}>한국어</button>
           <button aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
@@ -85,6 +92,7 @@ export default function Survey({ draft, questionnaire, onSaved, onComplete, onCo
           : <button className="btn primary" disabled={busy || missing.length > 0} onClick={() => save(index, draft.answers, true)}>검사 완료<Icon name="check" size={17}/></button>}
       </div>
     </section>
-    <p className="survey-note"><Icon name="book" size={16}/> 저장된 문항부터 언제든 이어갈 수 있어요.</p>
+    {/* 저장과 이어하기 안내는 시작할 때 한 번만 보여 준다. 저장 상태와 오류는 매 문항에 남긴다. */}
+    {index === 0 && <p className="survey-note"><Icon name="book" size={16}/> 답을 저장하면 나중에 이어갈 수 있어요.</p>}
   </main>
 }

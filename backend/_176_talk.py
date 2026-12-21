@@ -551,6 +551,10 @@ def conversational_context(text, data, old, active, previous, later):
     # 예산으로 해석하거나 수치를 자동 설정하지 않는다.
     if re.search("성수기|비수기",text) and not data["wishes"] and re.search("요금|금액|가격|비용|비싸",text):
         return "시기에 따라 달라지는 비용도 신경 쓰이죠. 어느 정도가 편한지는 천천히 정해도 돼요."
+    # 현재 본인의 평범한 하루를 이해 실패로 돌리지 않는다. 과거·타인·다른 조건은 기존 판정을 따른다.
+    if (not later and "제가 뜻을 정확히" in old and not data["wishes"] and not data["avoided"]
+            and re.fullmatch(r"(?:오늘(?:은|도)?\s*)?(?:그냥\s*)?(?:평범한|무난한|별일\s*없는)\s*하루(?:였어|야|예|였네|입니다)(?:요)?[.!~ ]*",own.strip())):
+        return "평소처럼 하루를 보내셨군요. 이번 여행에서 해 보고 싶은 일이 있다면 편하게 말해 주세요."
     if daily.PAST.search(own) or DROP.search(own) or data["changes"]:
         return ""
     # SNS의 짧은 반응처럼 사건이 확실할 때만 한 가지를 짚는다.

@@ -3,15 +3,114 @@
 08/02 langgraph_conditional_edge.py 94~119행. 모델 출력 대신 분기 근거를 직접 확인한다.
 """
 import re
+from typing import Literal
 
 from . import _121_refinement as edits
 from . import _016_baseline as rules
-from ._193_turn import conversation, needs_seat_check, limited_transport, constraints, changed_now, CHECKS, DETAILS
-from ._144_request_scope import OTHER_DRINK
+from . import _117_daily_context as daily
+from ._015_intent import Contract
+from ._193_turn import conversation, solo_trip, needs_seat_check, limited_transport, constraints, changed_now, mood_change, CHECKS, DETAILS
+from ._193_turn import attributed, subject_boundaries, mood_scope
+from ._144_request_scope import OTHER_DRINK, CROWDED, SPARSE, personal_words
 from . import _053_tourism_mcp as catalog
+from . import _296_stay_scope as scope
+
+
+class TripPurpose(Contract):
+    """화면과 일정에서 함께 보는 이번 여행의 맥락. 감정으로 활동을 추정하지 않는다."""
+    event: Literal["", "프로젝트", "업무", "시험", "학업"] = ""
+    tired: bool = False
+    pace: Literal["", "active", "rest", "no_rest"] = ""
+    crowd: Literal["", "avoid_sparse", "avoid_crowds"] = ""
+    cost: Literal["", "open", "save"] = ""
+    social: bool = False
+    single: bool = False
+
+
+# 완료한 일, 현재 컨디션과 하고 싶은 일은 동시에 달라질 수 있다.
+# ‘마쳤으면’, ‘끝났다고 들었다’, ‘마치지 못했다’ 등은 완료 근거에서 제외한다.
+DONE = re.compile(r"(프로젝트|업무|야근|작업|시험|과제|학기|논문)"
+                  r"(?:까지|도|을|를|가|이|는|은)?\s*(?:(?:무사히|드디어|오늘|다|막|이제|전부|이젠|방금)\s*){0,3}"
+                  r"(?:끝났|끝나서|끝냈|끝내고|마쳤|마치고|마쳐서|(?:마친|끝낸)\s*(?:뒤|후)|완료(?:했|됐|되었|해서)|마무리(?:했|됐)|종료(?:됐|되었))"
+                  r"(?=기|니까|지만|는데|어|다(?!고|는)|네|더니|고|[.!…,\s]|$)(?!기\s*(?:전|를|만)|고\s*나면|\s*(?:에)?\s*(?:만약|언젠가))")
+PACE = re.compile(
+    r"(?P<rest>쉬고|쉴래|쉬자|쉬러|쉬기|휴식)"
+    r"|(?P<active>활동적(?:인|으로)|활기차게|신나는\s*(?:여행|곳|장소|분위기|체험|활동)|신나게\s*(?:놀|즐기|보내|뛰|움직이)|(?:몸을?\s*)?움직이?고\s*싶|"
+    r"놀고\s*싶|놀래|놀자|춤(?:을|만)?\s*(?:추고|추러|출래|즐기)|댄스\s*플로어)")
+DECLINE = re.compile(r"^(?:은|는|를|을|도|만|이|가)?\s*(?:(?:하고|하고는|하고도|하기|기|고)?\s*싶(?:지|진|지는)?\s*않|"
+                     r"안\s*(?:하고|할|갈|가|해)|말고|대신|빼|싫|피하|취소|원치\s*않|원하지\s*않|(?:하)?지\s*않)")
+AVOID_AREA = re.compile(r"^(?:은|는|을|를|이|가)?\s*(?:한|조용한)?\s*(?:분위기|공간|장소|동네|곳|데|지역|거리)?"
+                        r"[은는을를이가만도 ]*(?:(?:정말|절대|좀|너무|아예|되도록)\s*)?"
+                        r"(?:피하(?!지\s*(?:않|마)|고\s*싶지\s*않)|피해|제외|싫(?!지|진)|말고|원하지\s*않|안\s*가|가지\s*않|별로)")
+COST = re.compile(r"(?P<open>(?:예산|비용|가격|돈|금액)[은는이가을를 ]*(?:(?:얼마든지?|얼마나|크게|별로|딱히|전혀|아무)\s*){0,2}"
+                  r"(?:상관\s*없|상관하지\s*않|관계\s*없|신경\s*(?:안|쓰지\s*않)|제한[이은도 ]*없|무관))"
+                  r"|(?P<save>(?:경비|돈|비용|지출|예산)[은는이가을를 ]*(?:(?:최대한|되도록|가급적|가능한|많이)\s*){0,2}"
+                  r"(?:아끼|줄이|절약|최소화|적게)|(?:저렴|알뜰|가성비)\s*(?:한|하게|좋))")
+TOGETHER = re.compile(r"(?:사람|친구|이성|여성|남성|여자|남자|일행)(?:분)?(?:들)?[과와하고랑이 ]+"
+                      r"(?:함께\s*|같이\s*|신나게\s*)*(?:춤|어울|즐기|놀|교류)|사교적인\s*분위기")
+
+
+def trip_purpose(text, prior=None):
+    """[수업 기반] 01/01_basic.py 69~83행 사전과 08/02 94~116행의 상태별 분기.
+    [PnJ 적용] 동행인·완료 사건·현재 희망을 나누고 이번 턴에서 직접 바꾼 항목만 덮는다.
+    """
+    state = prior.model_copy() if prior else TripPurpose()
+    own = personal_words(subject_boundaries(daily.QUOTE.sub(" ", text)))
+    own = (attributed(own) or (own,))[0]
+    if not own:
+        return state
+    if re.search(r"한\s*(?:곳|장소)(?:에만|에서만|만|에서\s*(?:오래|계속|쉬))|하루\s*한\s*곳",own):
+        state.single = not bool(re.search(r"한\s*(?:곳|장소)(?:만)?\s*(?:말고|대신)",own))
+    elif re.search(r"여러\s*(?:곳|장소)|한\s*곳만\s*말고",own):
+        state.single = False
+    for hit in DONE.finditer(own):
+        left = re.split(r"[.,!?\n]", own[:hit.start()])[-1]
+        if not daily.PAST.search(left) and not re.search(r"내일|다음\s*주|모레|만약|언젠가", left):
+            state.event = {"과제":"학업", "학기":"학업", "논문":"학업", "시험":"시험",
+                           "프로젝트":"프로젝트"}.get(hit[1], "업무")
+    if changed_now(own) or re.search(r"안\s*피곤|피곤(?:하)?지(?:는)?\s*않|피로(?:가|는)?\s*(?:풀|사라)", own):
+        state.tired = False
+    elif "피로" in daily.describe(mood_scope(own))["emotions"]:
+        state.tired = True
+    for clause in rules.CLAUSE_BREAK.split(own):
+        if daily.PAST.search(clause) and not re.search(r"오늘|지금|이번", clause):
+            continue
+        for hit in PACE.finditer(clause):
+            after = clause[hit.end():].lstrip()
+            if re.match(r"^(?:싶)?(?:었|았|던|대|다고|다더|다길|어\s*하)", after):
+                continue
+            verb = re.sub(r"^(?:경험|여행|활동|일정|체험|곳|건|걸|것)[은는을를 ]*", "", after)
+            denied = DECLINE.search(verb) or re.search(r"(?:안|못)\s*$", clause[:hit.start()])
+            if hit.lastgroup == "rest":
+                if not denied:
+                    state.pace = "rest"
+                elif state.pace != "active":
+                    state.pace = "no_rest"
+            elif not denied:
+                state.pace = "active"
+            elif state.pace == "active":
+                state.pace = ""
+        if re.search(r"(?:붐비는|북적이는|혼잡한).{0,7}(?:싫(?!지|진)|피해|피하(?!지\s*않)|제외|만\s*아니면)", clause):
+            state.crowd = "avoid_crowds"
+        for pattern, value in ((SPARSE, "avoid_sparse"), (CROWDED, "avoid_crowds")):
+            for hit in pattern.finditer(clause):
+                tail = clause[hit.end():]
+                if AVOID_AREA.match(tail):
+                    state.crowd = value
+                elif state.crowd == value and re.match(r"^(?:은|한)?\s*(?:곳|장소|동네)?[은는도 ]*(?:괜찮|상관\s*없|싫지\s*않)", tail):
+                    state.crowd = ""
+        for hit in COST.finditer(clause):
+            if not DECLINE.search(clause[hit.end():]):
+                state.cost = hit.lastgroup
+        if rules.MONEY.search(clause):
+            state.cost = ""
+        # 만남이나 특정 방문객은 데이터로 검증할 수 없다. 함께 즐기려는 목적만 보관한다.
+        for hit in TOGETHER.finditer(clause):
+            state.social = not re.search(r"^(?:을\s*추고|리고|고)?\s*(?:싶지\s*않|싫|안|지\s*않)", clause[hit.end():])
+    return state
 
 # [PnJ 적용] 지명은 명시된 목적지만 판정한다. 출발지·제외 지역·상호 속의 도시명은 제외한다.
-OUTSIDE = re.compile(r"계양구(?:청)?|인천(?!공항철도)|수원(?!지)|부산|대구(?!탕)|대전(?!시관)|울산|제주|경기도|고양시|일산|분당|성남|강릉|춘천|전주(?!비빔)|여수|경주|판교|가평|(?:경상|전라|충청)[남북]도|강원도|광주광역시|\b(?:incheon|busan|suwon|jeju|daegu)\b", re.I)
+OUTSIDE = re.compile(r"계양구(?:청)?|인천(?!공항철도)|수원(?!지)|부산|해운대|광안리|대구(?!탕)|대전(?!시관)|울산|제주|경기도|고양시|일산|분당|성남|강릉|춘천|전주(?!비빔)|여수|경주|판교|가평|(?:경상|전라|충청)[남북]도|강원도|광주광역시|\b(?:incheon|busan|haeundae|gwangalli|suwon|jeju|daegu)\b", re.I)
 SEOUL = re.compile(r"서울(?:시)?(?:에서|로|이라도|도|이면|은|의|만|에는|에|[ ,.?!]|$)|\bseoul\b", re.I)
 YES = re.compile(r"(?:네|넵|응|그래|그래요|좋아|좋아요|yes|ok)[.! ]*", re.I)
 # [수업 기반] 06/07 셀 2의 다의어 구분. 숙박 단서와 단지 방 안에서 하는 행동을 분리한다.
@@ -47,8 +146,8 @@ PLANS = {
     "편의점": r"편의점", "간식":r"과자|간식", "독서":r"독서|소설|책\s*읽",
 }
 OUT = re.compile(r"카페|공원|산책|관광|맛집|식당|국숫집|전시|박물관|미술관|공연|클럽|외출|쇼핑|춤|댄스|museum|sightseeing|cafe|nightclub", re.I)
-STAY_MARKS = {*CHECKS, *DETAILS, "이동수단 확인", "동반 좌석 확인", "숙박 중심", "예약 유지", "숙소 지정", "숙박 희망", "객실만", "호텔 필수 미확인", "식품 확인", "접근 확인", "입장 확인", "외출 없는 휴식", "집에서 휴식", "숙박 제외", "금주 시설", *PLANS,
-              *("필수:" + label for label in PLANS)}
+STAY_MARKS = {"혼자 여행", *CHECKS, *DETAILS, "이동수단 확인", "동반 좌석 확인", "숙박 중심", "예약 유지", "숙소 지정", "숙박 희망", "객실만", "호텔 필수 미확인", "식품 확인", "접근 확인", "입장 확인", "외출 없는 휴식", "집에서 휴식", "숙박 제외", "금주 시설", *PLANS,
+              *("필수:" + label for label in [*PLANS, *scope.ROOM_ITEMS])}
 
 
 def region(text, previous=False):
@@ -126,6 +225,11 @@ def rest_notice(words, tags, desired):
 def stay_tags(text, prior=()):
     """기분 단계와 스타일 단계 사이에는 허용된 항목명만 둔다. 호텔명이나 원문은 복사하지 않는다."""
     tags = constraints(text, prior)
+    # 인원 희망과 장소의 실제 1인 이용 가능 여부는 구분한다. 숙박·추천 점수에는 사용하지 않는다.
+    if solo_trip(text, "혼자 여행" in tags):
+        tags.add("혼자 여행")
+    else:
+        tags.discard("혼자 여행")
     # 같은 대화 안의 확인 필요 표시만 남긴다. 실제 좌석 예약이나 안전을 보장할 수 없다.
     if limited_transport(text):
         tags.add("이동수단 확인")
@@ -139,13 +243,15 @@ def stay_tags(text, prior=()):
         tags.add("외출 없는 휴식")
     if re.search(r"미성년|무장애|장애인|만\s*\d+\s*세|주차.{0,5}필수|반려동물|반려견|underage|minor\b", text, re.I):
         tags.add("입장 확인")
-    if BOOKED.search(text):
+    if BOOKED.search(text) or re.search(r"(?:숙소|호텔|숙박).{0,12}(?:정해\s*[뒀둔]|예약해\s*[뒀둔])",text):
         tags.add("예약 유지")
     if re.search(r"예약[을은 ]*취소(?:했|하고|한|됐|한|함)|cancelled (?:the |my )?booking", text, re.I):
         tags.discard("예약 유지")
     if re.search(r"휠체어|단차|계단|wheelchair|step.free", text, re.I):
         tags.add("접근 확인")
-    if re.search(r"금주\s*장소|주류\s*판매", text):
+    # 판매 장소 자체를 피하는 조건만 공통 필터에 남긴다. 개인의 비음주와 주류 판매 희망은 제외한다.
+    if re.search(r"금주\s*장소|(?:주류|술|음주)[을를이가 ]*(?:판매|파는|가능한|허용하는|마실\s*수\s*있는)"
+                 r"[^.!?\n]{0,12}?(?:금지|없는|않|안\s*[하해가갈]|피하|피해|피할|싫|제외|말고|빼)", text):
         tags.add("금주 시설")
     if NAMED.search(text):
         tags.add("숙소 지정")
@@ -170,9 +276,13 @@ def stay_tags(text, prior=()):
         tags.discard("집에서 휴식")
     # 숙박 요청만 철회한다. 기예약 숙소·접근성·알레르기 정보는 그대로 두고
     # '집에서 잘 거고 낮에만 쉬고 싶다'의 낮 활동은 관광 경로에 남긴다.
-    if home or HOME_SLEEP.search(text) or (NEG_STAY.search(text) and not hotel_choices(text)):
+    declined = NEG_STAY.search(text) or scope.DECLINE_HOTEL.search(text)
+    # '호텔 말고 모텔'은 숙박 전체를 취소한 것이 아니다. 모텔 조회는 238에서만 수행한다.
+    replacement = re.search(r"모\s*텔(?![은는이가을를 ]*(?:말고|대신|싫|제외|빼|취소|안\s*가))",
+                            text[declined.end():] if declined else text)
+    if home or HOME_SLEEP.search(text) or (declined and not replacement and not hotel_choices(text)):
         tags.add("숙박 제외")
-    elif HOTEL.search(text):
+    elif HOTEL.search(text) or replacement:
         tags.discard("숙박 제외")
     if "숙박 제외" in tags:
         tags.difference_update({"숙박 중심", "숙박 희망", "객실만", "숙소 지정"})
@@ -199,16 +309,31 @@ def stay_tags(text, prior=()):
         tags.add("숙박 중심")
     if re.search(r"잠만|only (?:to )?sleep", text, re.I):
         tags.discard("숙박 중심")
-    if tags.intersection({*PLANS, "숙박 희망", "숙박 중심", "숙소 지정"}) and re.search(r"반드시|필수|꼭|무조건|이어야|여야|가능해야|있어야|되는\s*호텔만|없는\s*(?:호텔|숙소|객실)|must|need to", text, re.I):
-        if not re.search(r"조건[은을 ]*(?:취소|철회)", text):
-            # 서로 다른 필수 항목은 독립적으로 철회한다. 다른 조건까지 풀리지 않도록 용어별로 보관한다.
-            marks = {"필수:" + label for label, pattern in PLANS.items() if re.search(pattern, text, re.I)}
-            tags.update(marks or {"호텔 필수 미확인"})
+    if tags.intersection({*PLANS, "숙박 희망", "숙박 중심", "숙소 지정"}):
+        # 식사나 외출의 '꼭'은 방의 조건이 아니다. 철회 역시 해당 속성에만 적용한다.
+        for part in scope.CUT.split(text):
+            if scope.RELAX.search(part):
+                for label, pattern in scope.ROOM_ITEMS.items():
+                    if re.search(pattern,part,re.I) or (label=="개인 수영장" and "수영장" in part):
+                        tags.discard("필수:" + label)
+        tags.update(scope.room_marks(text, PLANS, HOTEL, OUT))
     return tags
 
 
 def action(text):
     """순서가 중요하다. '그대로 진행하고 카페 추가'처럼 조건이 있는 절은 일반 요청으로 남긴다."""
+    # 장소나 활동을 추가하지 않는 실행 요청은 조건 재생에서 제외한다.
+    short = re.sub(r"[\s,.!?~…]+", "", text)
+    # 이미 알려 준 조건으로 실행을 재촉한 말은 새 조건·장소로 기록하지 않는다.
+    if re.fullmatch(r"(?:왜)?(?:여행|여행지|코스|일정)?추천(?:을)?(?:안하|안해주|안해|안했)(?:고뭐해|고뭐하|지|나요|는거야|줘|주세요)?요?"
+                    r"|(?:아까|앞서|이전|방금|기존|앞에서)(?:나눈|말한|얘기한|말했던|말씀드린)?(?:대화|내용|조건|말)?(?:를|을)?(?:기반으로|바탕으로|대로|로|으로)(?:해서)?(?:\d+박\d+일)?(?:여행지?|코스|일정)?(?:을|를)?(?:추천해|짜|찾아)(?:줘요?|주세요|줄래요?)?", short):
+        return "resume"
+    if re.fullmatch(r"(?:일단|우선)?(?:가능한|확인된)(?:장소|곳|방문지|코스)(?:만|부터)?(?:먼저)?(?:보여|찾아|추천해)(?:줘요?|주세요)",short):
+        return "resume"
+    if re.fullmatch(r"(?:다른|새로운)(?:장소|데|곳|코스)(?:으?로|으로해줘|으로바꿔줘)", short):
+        return "more"
+    if re.fullmatch(r"(?:응|네|그럼|우선|일단)?(?:여행)?(?:코스|일정|장소|후보|여행지|식당과숙소)(?:부터|를|을|만)?(?:다시)?(?:짜|보여|찾아|만들어|추천해)(?:줘요?|주세요|줄래요?)?|다시(?:찾아|조회해|검색해)(?:줘요?|주세요)", short):
+        return "resume"
     pause = conversation(text)
     if pause:
         return pause[0]
@@ -236,7 +361,9 @@ def action(text):
         return "explain"
     if re.match(r"(?:아까말했|이미말했|별로야|마음에안|맘에안|추천이마음에안|이건아니|실망|별로예요|싫어요)", short):
         return "complaint"
-    if re.fullmatch(r"(?:혹시|그럼)?다른(?:코스|거|곳|데|여행|후보|추천|일정)(?:도|는|좀|을)?(?:없|보여|추천|있|볼|알려).*", short) and not OUT.search(short):
+    # 유지할 순서나 조건을 먼저 말해도 다음 요청이 다른 후보 조회라면 직전 주요 장소를 제외한다.
+    other = re.sub(r"^(?:같은|동일한|기존|원래|이전)(?:순서|조건|동선)(?:으로|로|대로|그대로),?", "", short)
+    if re.fullmatch(r"(?:혹시|그럼)?다른(?:코스|거|곳|데|여행|후보|추천|일정)(?:도|는|좀|을)?(?:없|보여|추천|있|볼|알려).*", other) and not OUT.search(short):
         return "more"
     if re.fullmatch(r"(?:없어|없어요|아무데나괜찮아|아무데나괜찮아요)", short):
         return "go"
@@ -250,7 +377,8 @@ def action(text):
         return "keep" if re.search("유지|그대로|이대로", short) else "go"
     # 사건의 취소를 내 계획 철회와 구분한다. 새 요청·제약이 섞인 발화는 원래 경로로 보낸다.
     if ((re.search(r"취소됐|취소돼서|우울|속상|기분|설레|들떠|짜증|안심|피곤|지쳤|기뻐|걱정|불안해|기대돼|어이(?:가)?\s*없|황당|최악|i feel\b",text,re.I)
-         or changed_now(text))
+         # 미호전과 타인의 경과도 대화로 받되, 073이 본인 상태를 갱신할지는 따로 본다.
+         or mood_change(text) or re.search(r"나아졌(?:대|다고\s*해)", text) or changed_now(text))
             and not re.search(r"싶|할래|갈래|줘|주세요|해야|필수|필요|피해|빼|말고|대신|추가|제외|예약한|취소해|바꿔|추천|거야|싫|안\s*마|찾아|원해|하자|갈까|해줘|첫날|둘째|대중교통|가고|want|need|avoid|change",text,re.I)
             and not OUTSIDE.search(text) and not HOTEL.search(text)
             and (not OUT.search(text) or re.search(r"취소됐|취소돼서",text))

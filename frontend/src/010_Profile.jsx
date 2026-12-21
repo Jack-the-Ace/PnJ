@@ -55,13 +55,24 @@ export function ResultPage({ id, latest, traits }) {
   if (!result) return <main className="narrow main-pad"><p role="status">{error || '성향 기록을 불러오는 중…'}</p><a href="#me">마이페이지</a></main>
   return <main className="main-pad">
     <div className="page-title"><div><div className="section-context"><Icon name="chart" size={18}/>{isLatest ? '현재 성향 기록' : '이전 성향 기록'}</div>
-      <h1>나의 성향 프로필</h1><p className="subtle">{displayDate(result.completed_at)} (한국시간) · 설문 {result.version} · 채점 {result.scoring_version}</p></div>
+      <h1>나의 성향 프로필</h1><time className="subtle" dateTime={result.completed_at}>{displayDate(result.completed_at)} (한국시간)</time></div>
       <a className="btn primary" href="#home">홈으로<Icon name="arrow" size={17}/></a></div>
     <div className="result-layout"><section className="paper chart-card"><div className="section-context">12개 특성 · 0~100점</div>
-      <Radar traits={traits} scores={result.scores}/><p className="chart-note">평소 나에게 더 자주 나타나는 특성일수록 점이 바깥쪽에 놓여요.</p></section>
-      <section className="paper traits"><h2>특성별 점수</h2><p className="subtle">특성마다 독립적으로 계산한 값이며, 화면에는 반올림해 표시해요.</p>
-        <ul>{traits.map(trait => <li key={trait.id} data-trait={trait.id} data-score={result.scores[trait.id]}>
-          <span className="trait-code">{trait.id}</span><div><strong>{trait.ko}</strong><p>{trait.description}</p></div><b>{Math.round(result.scores[trait.id])}<small>점</small></b>
+      <Radar traits={traits} scores={result.scores}/><p className="chart-note">바깥쪽에 가까울수록 자주 나타나는 특성이에요.</p>
+      <details className="quiet-details"><summary>검사 정보</summary>
+        <p>특성별 점수는 각각 계산해 반올림해 표시해요.</p>
+        <p>설문 {result.version} · 채점 {result.scoring_version}</p>
+      </details></section>
+      <section className="paper traits"><h2>특성별 점수</h2>
+        {/* 12축과 같은 값을 사용해 작은 화면에서도 이름 옆에서 각 특성의 길이를 읽게 한다.
+            수치 반올림은 기존처럼 텍스트에만 적용한다. */}
+        <ul>{traits.map(trait => <li key={trait.id} data-trait={trait.id} data-score={result.scores[trait.id]}
+          style={{ '--score': result.scores[trait.id] + '%' }}>
+          <details className="trait-info">
+            <summary><span className="trait-code">{trait.id}</span><strong>{trait.ko}</strong>
+              <b>{Math.round(result.scores[trait.id])}<small>점</small></b></summary>
+            <p>{trait.description}</p>
+          </details>
         </li>)}</ul></section></div>
   </main>
 }
@@ -77,23 +88,23 @@ export function MyPage({ session, startSurvey, logout, busy, lang, onLanguage })
     return () => { active = false }
   }, [])
   const { user, latest, draft } = session
+  const previous = history.filter(row => row.id !== latest?.id)
   return <main className="main-pad" lang={lang}>
-    <div className="section-context"><Icon name="user" size={18}/> {en ? 'My travel journal' : '나의 여행 수첩'}</div><h1>{en ? 'My page' : '마이페이지'}</h1>
+    <h1>{en ? 'My page' : '마이페이지'}</h1>
     <FriendSetting/>
     <div className="account-grid"><section className="paper account-info"><span className="icon-tile"><Icon name="user"/></span>
       <h2>{user.nickname}</h2><p className="subtle email">{user.email}</p>
-      <p><a className="back-link" href="#plans"><Icon name="map" size={16}/>{en ? 'Saved trips' : '저장한 여행'}</a></p>
+      <p><a className="back-link" href="#plans"><Icon name="map" size={19}/>{en ? 'Saved trips' : '저장한 여행'}<Icon name="arrow" size={17}/></a></p>
       <button className="btn secondary" onClick={logout} disabled={busy}>{en ? 'Sign out' : '로그아웃'}</button></section>
       <section className="paper history"><h2>{en ? 'Travel profile history' : '성향 검사 기록'}</h2>
-        {latest && <a className="latest-result" href={'#result/' + latest.id}><span className="section-context">{en ? 'Current profile' : '현재 프로필'}</span><strong>{en ? 'View profile' : '성향 프로필 보기'} <Icon name="arrow" size={18}/></strong>
-          <small>{displayDate(latest.completed_at)} · {latest.version}</small></a>}
+        {latest && <a className="latest-result" href={'#result/' + latest.id}><strong>{en ? 'View profile' : '성향 프로필 보기'} <Icon name="arrow" size={18}/></strong>
+          <small>{displayDate(latest.completed_at)}</small></a>}
         <p className="subtle">{en ? (draft ? 'You have an unfinished survey.' : latest ? 'Your next result will update your profile.' : 'Your results will appear here.')
-          : draft ? '저장 중인 검사 초안이 있어요.' : latest ? '재검사를 완료하면 새 결과가 현재 프로필이 돼요.' : '첫 검사를 완료하면 이곳에 결과가 쌓여요.'}</p>
+          : draft ? '저장 중인 검사 초안이 있어요.' : latest ? '재검사 후 새 결과가 적용돼요.' : '첫 검사를 완료하면 이곳에 결과가 쌓여요.'}</p>
         <button className="btn primary" onClick={startSurvey} disabled={busy}>{en ? (draft ? 'Resume survey' : latest ? 'Retake survey' : 'Start survey')
           : draft ? '검사 이어가기' : latest ? '재검사 시작' : '검사 시작'}<Icon name="arrow" size={16}/></button>
-        <h3>{en ? 'Previous results' : '이전 검사'}</h3>{error && <p role="alert" className="error">{en ? 'Could not load your results.' : error}</p>}
-        {!error && history.filter(r => r.id !== latest?.id).length === 0 && <p className="subtle">{en ? 'No previous results yet.' : '이전 검사 기록이 없어요.'}</p>}
-        {history.filter(r => r.id !== latest?.id).map(r => <a className="history-link" key={r.id} href={'#result/' + r.id}><span>{displayDate(r.completed_at)} · {r.version}</span><Icon name="arrow" size={16}/></a>)}
+        {previous.length>0 && <h3>{en ? 'Previous results' : '이전 검사'}</h3>}{error && <p role="alert" className="error">{en ? 'Could not load your results.' : error}</p>}
+        {previous.map(r => <a className="history-link" key={r.id} href={'#result/' + r.id}><span>{displayDate(r.completed_at)}</span><Icon name="arrow" size={16}/></a>)}
       </section></div>
     <MemberEditor owner={user.id} lang={lang} onLanguage={onLanguage}/>
   </main>

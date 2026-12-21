@@ -6,16 +6,22 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { createHash } from 'node:crypto'
 import { placeKind, placeNames } from '../src/218_place_kind.js'
 
 const root = fileURLToPath(new URL('../',import.meta.url))
-const folder = path.resolve(root,'../.verification/phase12-2c')
+const folder = path.resolve(root, process.env.PNJ_CHECK_APP==='travel-chat-unified'?'../.verification/travel-chat-unified':
+  process.env.PNJ_CHECK_APP==='11'?'../.verification/phase12-11/assets':process.env.PNJ_CHECK_APP==='10'?'../.verification/phase12-10/assets':
+  process.env.PNJ_SHOWCASE==='1'?'../.verification/phase12-8':'../.verification/phase12-2c')
 await mkdir(folder,{recursive:true})
 const run = await mkdtemp(path.join(folder,'places-'))
 const photo = JSON.parse(await readFile(path.join(root,'src/180_place_photos.json'),'utf8')).photos['kto:1018855']
 const bytes = await readFile(path.resolve(root,'../data/cache/phase11-plus',photo.file))
 const checks = []
 const errors = []
+const stages = []
+const clubFile = 'PnJ_기본사진_클럽나이트.webp'
+const clubDigest = createHash('sha256').update(await readFile(path.join(root,'src/images/장소_기본_이미지',clubFile))).digest('hex')
 // 별도 시험 진입점은 개발 서버 메모리에만 둔다. 실제 005의 장애 화면은 아래에서 별도로 확인한다.
 const server=await createServer({root,logLevel:'error',server:{host:'127.0.0.1',port:5173,strictPort:false,hmr:false},
   plugins:[{name:'isolated-gallery',enforce:'pre',load(id){
@@ -53,7 +59,7 @@ try {
   for(const [lang,width] of [['ko',1366],['en',390],['ko',320],['en',1920]]){
     await page.setViewportSize({width,height:width===1366?920:width===1920?1080:844})
     await draw(gallery,lang)
-    await page.waitForFunction(()=>document.querySelectorAll('figure:not([data-stage="loading"])').length===15)
+    await page.waitForFunction(total=>document.querySelectorAll('figure:not([data-stage="loading"])').length===total,gallery.length)
     const results=await page.locator('figure').evaluateAll(async frames=>Promise.all(frames.map(async f=>{
       const img=f.querySelector('img')
       await img.decode()
@@ -61,8 +67,9 @@ try {
         visible:img.naturalWidth>0 && getComputedStyle(img).objectFit==='contain',credits:f.querySelectorAll('figcaption a').length}
     })))
     for(const item of results){
-      assert.ok(item.path.includes('PnJ_기본사진_'+item.category+'.png?v='))
-      const kind=item.category==='디폴트'?'PnJ':item.category
+      const club=item.category==='클럽나이트'
+      assert.ok(item.path.includes(club ? clubFile+'?v='+clubDigest.slice(0,16) : 'PnJ_기본사진_'+item.category+'.png?v='))
+      const kind=club?'클럽':item.category==='디폴트'?'PnJ':item.category
       assert.equal(item.alt,lang==='en'?placeNames[item.category]+' illustration':kind+' 대표 일러스트')
       assert.ok(item.visible && item.caption.includes(item.alt) && !item.credits)
     }
@@ -74,6 +81,13 @@ try {
     assert.equal(placeKind({category,name_ko:'호텔 펍 테마파크'}),'디폴트')
   }
   assert.equal(placeKind({category:'풀빌라펜션'}),'풀빌라')
+  const meal={category:'음식점',activities:['식사']}
+  for (const [evidence, expected] of [
+    ['식사 ← 관광공사 업종·공개 메뉴 정식 (FD010100)','일반음식점'],
+    ['관광공사 식사 분류 FD010100 · 공개 메뉴 정식','일반음식점'],
+    ['관광공사 식사 분류 FD010100','디폴트'],
+    ['관광공사 식사 분류 FD040100 · 공개 메뉴 정식','디폴트'],
+  ]) assert.equal(placeKind({...meal,activity_basis:evidence}),expected)
   assert.equal(placeKind({category:'카페',kind:'event'}),'디폴트')
   checks.push('broad-and-ambiguous')
   await page.setViewportSize({width:390,height:844})
@@ -112,6 +126,71 @@ try {
   const hotel={id:'stay-test',name_ko:'모의 숙소',category:'호텔'}
   const hotelUrl=url=>decodeURIComponent(url.pathname).endsWith('_호텔.png')
   const common=url=>decodeURIComponent(url.pathname).endsWith('_디폴트.png')
+  // 080과 180의 현행 지점·행사는 원문대로 읽는다. 분류 반례는 격리한 입력이다.
+  const nights=JSON.parse(await readFile(path.resolve(root,'../backend/080_nightlife_places.json'),'utf8')).places
+  const nb=nights.find(p=>p.id==='seoul-guide:nb2')
+  assert.deepEqual(nights.filter(p=>placeKind(p)==='클럽나이트').map(p=>p.id).sort(),
+    ['seoul-guide:nb2','seoul-guide:teller'])
+  for(const key of ['댄스클럽','나이트 클럽','dance club','Nightclub'])assert.equal(placeKind({category:key}),'클럽나이트')
+  for(const key of ['골프클럽','스포츠 클럽','동호회','클럽샌드위치','펍','바','음식점','클럽','공연장','라이브 뮤직 바']){
+    assert.notEqual(placeKind({category:key,name_ko:'나이트클럽',activities:['클럽','춤','음주']}),'클럽나이트')
+  }
+  assert.equal(placeKind({category:'댄스클럽',kind:'event'}),'디폴트')
+  checks.push('club-boundaries')
+  const isClub=url=>decodeURIComponent(url.pathname).endsWith('/'+clubFile)
+  async function observe(place,stage,scenario) {
+    await draw([place])
+    await waitFor(place.id,stage)
+    const item=await frame.evaluate(async f=>{
+      const image=f.querySelector('img:not([aria-hidden="true"])')
+      if(image) await image.decode()
+      return {id:f.dataset.id,stage:f.dataset.stage,src:image&&decodeURIComponent(image.currentSrc),
+        width:image?.naturalWidth,height:image?.naturalHeight,caption:f.innerText,links:f.querySelectorAll('figcaption a').length}
+    })
+    stages.push({scenario,...item})
+    if(stage==='icon') assert.equal(item.caption,'이미지를 표시할 수 없어요')
+    if(stage==='art'){
+      assert.equal(item.width,1920)
+      assert.equal(item.height,1080)
+      assert.match(item.caption,/클럽 대표 일러스트/)
+      assert.ok(item.src.endsWith(clubFile+'?v='+clubDigest.slice(0,16)))
+    }
+    assert.equal(item.links,stage==='photo'?1:0)
+  }
+  await fresh()
+  await observe(nb,'art','080 NB2')
+  await shot('nb2')
+  await draw([{id:'unknown'}])
+  await waitFor('unknown','default')
+  await observe(nb,'art','공통 그림 표시 후 동일 지점 재진입')
+  checks.push('club-real-catalog')
+  // 분류 경계와 로딩 순서 검사용으로만 쓰는 가상 ID와 응답. 실제 시설의 사진으로 등록하지 않는다.
+  const testClub={id:'test-only',category:'댄스클럽',name_ko:'가상 클럽',image_credit:'시험 응답',image_license:'모의',
+    image_url:'https://tong.visitkorea.or.kr/club-mock-only.jpg'}
+  let hits=0
+  await fresh()
+  await page.route(testClub.image_url,route=>{
+    hits++
+    return route.fulfill(hits===1 ? {contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'} :
+      {status:404})
+  })
+  await observe(testClub,'photo','모의 사진 URL 우선')
+  await fresh()
+  await observe(testClub,'art','모의 사진 404')
+  await fresh()
+  let failures=0
+  const corrupt=route=>{failures++;return route.fulfill({contentType:'image/webp',body:'corrupt'})}
+  await page.route(isClub,corrupt,{times:2})
+  await observe(testClub,'default','클럽 그림 해독 오류')
+  await fresh()
+  await page.route(common,corrupt,{times:1})
+  await observe(testClub,'icon','공통 그림까지 해독 오류')
+  await shot('club-safe')
+  assert.equal(failures,3)
+  assert.equal(hits,4)
+  await fresh()
+  await observe(nb,'art','오류 이후 복귀')
+  checks.push('club-photo-errors')
   const size=()=>frame.locator('.place-frame').evaluate(el=>el.offsetHeight)
   const h=await size()
   const hold=async url=>{
@@ -177,7 +256,7 @@ try {
   assert.deepEqual(errors,[])
   console.log({run,checks})
 } finally {
-  await writeFile(path.join(run,'checks.json'),JSON.stringify({version:browser?.version(),checks,errors},null,2))
+  await writeFile(path.join(run,'checks.json'),JSON.stringify({version:browser?.version(),checks,errors,clubDigest,stages},null,2))
   await browser?.close()
   await server.close()
 }

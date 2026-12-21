@@ -53,7 +53,6 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
   background: linear-gradient(90deg,#e0efea,transparent),linear-gradient(130deg,#f8f2da, var(--paper) 65%);
   mask-image: linear-gradient(to right,black 91%, transparent);
 }
-.friend-greeting .friend-sky { height: 87%; top: auto; bottom: 0; opacity: .56; }
 .friend-greeting img {
   position: absolute; width: 100%; height: 100%; left: 0; bottom: 0;
   object-fit: contain; object-position: center bottom;
@@ -91,7 +90,6 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
     mask-image: linear-gradient(black 88%, transparent);
     background: linear-gradient(135deg,#def0e8,transparent 69%);
   }
-  .friend-greeting .friend-sky { mask-image: linear-gradient(to right,black 40%,transparent); }
   .chat-welcome .friend-opener b { font-size: 1rem; }
   .chat-welcome .guide-bubble { font-size: clamp(1rem,4.5vw,1.2rem); line-height: 1.48; }
   .chat-welcome > .chat-active { grid-column: 1 / -1; }
@@ -149,11 +147,6 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
   background: linear-gradient(167deg,#d9ebe6 0%,#f8f2dc 37%,#fbe2c1 66%,#dae5c4);
   min-height: 0; width: 100%; align-self: stretch; overflow: clip;
 }
-.friend-scene::before {
-  content: ""; position: absolute; width: 13%; aspect-ratio: 1; top: 6%; left: 69%;
-  border-radius: 50%; background: #ffe2a5bb;
-}
-.friend-sky { width: 100%; height: 100%; position: absolute; inset: 0; opacity: .82; }
 .scene-label {
   position: absolute; top: 1rem; left: 1rem; background: #fffef5ed; border-radius: 999px;
   padding: .42rem .86rem; color: var(--green); font-size: .85rem; font-weight: 700; z-index: 6;
@@ -176,10 +169,6 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
 .friend-figure[data-seat="3"] { --spot: 89.5%; --size: 54%; --foot: 80%; }
 .friend-figure[data-seat="4"] { --spot: 23%; --size: 40%; --foot: 65%; width: 11%; z-index: 1; }
 .friend-figure:disabled { opacity: 1; }
-.friend-figure::before {
-  content: ""; position: absolute; bottom: -2.5%; left: 8%; width: 84%; height: 5%;
-  background: radial-gradient(ellipse,#253e3963,transparent 69%); pointer-events: none;
-}
 .friend-body, .friend-standin {
   position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none;
   transform: translateX(-50%); pointer-events: none; user-select: none;
@@ -253,7 +242,6 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
   .friend-close { top: .45rem; right: .45rem; border: 0; }
   .friend-dialog .friend-layout { gap: .68rem; margin-top: .68rem; }
   .friend-scene { height: clamp(15rem,42dvh,24rem); max-height: calc(86vw - 2rem); border-radius: 15px; }
-  .friend-scene::before { width: 17%; }
   .friend-figure { --spot: 10.5%; --foot: 80%; --size: 50%; width: 19%; }
   .friend-figure[data-seat="0"] { --spot: 40%; width: 38%; }
   .friend-figure[data-seat="2"] { --spot: 69%; --foot: 84%; --size: 54%; }
@@ -284,3 +272,69 @@ body:has(.friend-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .friend-figure { transition: none; }
 }
+
+/* 212의 용도별 원고를 원본 비율 그대로 한 장씩 보여 준다.
+   .trip-present img의 기존 display 규칙보다 hidden을 우선해 디코딩 중 이중 높이를 방지한다. */
+.trip-present > img[hidden] { display: none; }
+.chat-panel .trip-present[data-purpose=preparing] {
+  width: min(100%, clamp(126px, 20vh, 174px));
+  margin: 12px auto 0;
+  background: radial-gradient(closest-side, #e9f0d9, transparent);
+}
+.chat-panel:has([data-purpose=preparing]) .chat-wait {
+  justify-content: center; text-align: center; padding-top: 10px;
+}
+.chat-panel:has([data-purpose=preparing]) .chat-cancel { display: block; margin-inline: auto; }
+
+/* 오른손 방향의 안내는 왼쪽, 캐리어를 끌고 돌아보는 출발 안내는 기록 버튼 오른쪽에 둔다. */
+.trip-guide .plan-mode [data-purpose=guide] { display: block; width: clamp(106px, 10vw, 134px); }
+/* 민의 안내 원고는 4:3이다. 손끝까지 보이게 두고 세로 전신용 상하 여백만 줄인다. */
+.trip-guide .plan-mode [data-purpose=guide][data-layout=landscape] { width: clamp(154px, 14vw, 196px); }
+.trip-guide .plan-mode [data-purpose=guide][data-layout=landscape] img { aspect-ratio: 4 / 3; }
+.trip-guide .guide-heading-block [data-purpose=portrait] { float: right; margin-left: 12px; }
+.trip-guide [data-purpose=portrait] { width: 78px; flex: none; }
+.trip-progress:has([data-purpose=letsgo]) {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 16px; align-content: center;
+}
+.trip-progress:has([data-purpose=letsgo]) > :first-child + div { align-self: end; }
+.trip-progress [data-purpose=letsgo] {
+  grid-area: 1 / 2 / 3 / 3; width: clamp(124px, 14vw, 156px); align-self: center;
+}
+.trip-progress [data-purpose=letsgo] img { aspect-ratio: 2 / 3; }
+@media (max-width: 760px) {
+  /* 버튼 세 개를 좁히지 않고 한 줄을 다 쓰게 한다. 손끝 옆에는 선택한 스타일의 설명이 온다. */
+  .trip-guide .plan-mode:has(.trip-present) {
+    display: grid; grid-template-columns: auto minmax(0,1fr); gap: 0 10px; margin-top: 8px;
+  }
+  .trip-guide .plan-mode:has(.trip-present) .guide-views { display: contents; }
+  .trip-guide .plan-mode:has(.trip-present) .style-switch { grid-area: 1 / 1 / 2 / 3; }
+  .trip-guide .plan-mode .trip-present { grid-area: 2 / 1; }
+  .trip-guide .plan-mode [data-purpose=guide] { width: clamp(78px, 24vw, 112px); }
+  .trip-guide .plan-mode [data-purpose=guide][data-layout=landscape] { width: clamp(100px, 30vw, 144px); }
+  .trip-guide .plan-mode:has(.trip-present) .style-hint { grid-area: 2 / 2; min-width: 0; }
+  .trip-guide .plan-mode:has(.trip-present) .schedule-jump { grid-column: 1 / -1; }
+  .trip-progress:has([data-purpose=letsgo]) { gap: 8px; padding: 14px; }
+  .trip-progress [data-purpose=letsgo] { width: clamp(90px, 26vw, 128px); }
+  .trip-progress:has([data-purpose=letsgo]) > div { overflow-wrap: anywhere; }
+  .trip-progress:has([data-purpose=letsgo]) .btn { max-width: 100%; white-space: normal; }
+}
+
+/* 개인 표정과 겹치지 않는 공동 안내. 비동기 디코딩 전에도 그림 자리만큼 확보한다. */
+.trip-group {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+  gap:.65rem 1.25rem; max-width:100%; padding:.85rem 1rem;
+  background:linear-gradient(120deg,#e5f6ef,#fffdf6); color:#14594b;
+  border:1px solid #d4e7dc; border-radius:1.2rem; line-height:1.55;
+}
+.trip-group .group-picture { display:block; width:min(100%,6.75rem); aspect-ratio:2112/1600; }
+.group-picture img { width:100%; height:100%; object-fit:contain; display:block; }
+.group-picture img[hidden], .group-picture:has(img[hidden]) { display:none; }
+.trip-group .group-message { min-width:0; overflow-wrap:anywhere; text-align:center; font-weight:650; }
+.trip-group.trip-group--wide { margin:.7rem auto .75rem; }
+.trip-group--wide .group-picture { width:min(100%,clamp(10rem,27vh,15rem)); }
+.trip-group--empty { flex-direction:column; padding:2rem 1rem; }
+.trip-group--empty .group-picture { width:min(100%,11rem); }
+.notebook-title { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; }
+.trip-group--badge { padding:0; overflow:hidden; border-radius:1rem; }
+.trip-group--badge .group-picture { width:5.8rem; aspect-ratio:1.95; overflow:hidden; }
+.trip-group--badge img { width:128%; max-width:none; height:auto; margin:-4% 0 0 -14%; }

@@ -20,7 +20,9 @@ from ._054_tourism_graph import TourismRequest, run_search
 from ._062_recommendation_graph import run_recommendations
 from . import _068_course_graph as courses
 from . import _069_travel_plans as plans
+from . import _260_trip_edit as trip_edit
 from . import _073_travel_chat as chat
+from . import _224_chat_display as display
 
 DEFAULT_ORIGINS = ",".join(
     f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 8000)
@@ -195,17 +197,32 @@ async def propose_courses(data: courses.CourseRequest, request: Request):
 
 
 @app.post("/api/travel/mood")
-def chat_mood(data: chat.MoodTurn, request: Request):
+def chat_mood(data: chat.MoodTurn, request: Request, response: Response):
     """기분 입력은 서버에서 해석하고 그 요청에서 마친다. 대화 원문을 DB에 넣지 않는다."""
     with database() as db:
         owner = accounts.current_user(db, request)["id"]
         style = accounts.tone(db, owner)
-    return chat.mood_turn(data.text, tone=style)
+    answer = chat.mood_turn(data.text, tone=style)
+    state = answer["state"]
+    # 표시용 힌트는 추천에 재전송할 ChatMood와 분리한다.
+    response.headers["X-PnJ-Reply"] = display.reply_kind(data.text, state.emotions, state.talk_cues, answer["empathy"])
+    return answer
 
 
 @app.post("/api/travel/recommend")
-async def chat_recommendation(data: chat.StyleTurn, request: Request):
-    return await member_proposal(data, request, chat.recommend)
+async def chat_recommendation(data: chat.StyleTurn, request: Request, response: Response):
+    proposal = member_proposal(data, request, chat.recommend)
+    if request.headers.get("X-PnJ-Stage") != "observe":
+        return await proposal
+    result = await display.with_lookup_notice(proposal)
+    # 추가 대화에서 공감 답변과 현재 감정 갱신이 모두 확인된 경우만 사용한다.
+    if isinstance(result, dict) and result.get("dialog", {}).get("action") == "feeling":
+        state = result.get("mood_update")
+        if state:
+            text = data.question or (data.refinements[-1] if data.refinements else data.text)
+            response.headers["X-PnJ-Reply"] = display.reply_kind(
+                text, state["emotions"], state["talk_cues"], result["message"])
+    return result
 
 
 async def member_proposal(data, request, build):
@@ -223,14 +240,29 @@ async def member_proposal(data, request, build):
                 raise HTTPException(401, "회원 세션을 다시 확인해 주세요.")
             # 추가 코스도 같은 트랜잭션에서 소유자와 만료 시각을 묶어 기존 선택·안내 화면으로 보낸다.
             for name in sections:
-                result[name] = plans.offer(db, owner, result[name])
+                # 최초 순위를 제안 당시 붙인다. 이후 순위는 표시용이고 저장·수정은 항상 소유자와 ID로 구분한다.
+                ranked = [{**course, "rank":course.get("rank",i)} for i,course in enumerate(result[name],1)]
+                result[name] = plans.offer(db, owner, ranked)
     return result
 
 
+@app.post("/api/travel/edit")
+def amend_trip(data: trip_edit.Edit, request: Request):
+    with database(write=bool(data.confirm)) as db:
+        owner = accounts.settings_owner(db, request)
+        result = trip_edit.handle(db, owner, data, defer_weather=True)
+        # 여행 친구나 MBTI는 후보·토큰을 결정하지 않는다. 피로를 털어놓은 질문의 표현만 맞춘다.
+        if data.chat and isinstance(result, dict) and result.get("ask") == "rest":
+            trip_edit.rest_tone(result, accounts.tone(db, owner), data.lang)
+    # 314의 예보 통신은 읽기 트랜잭션이 끝난 뒤에 실행해 다른 회원의 일정 저장을 막지 않는다.
+    return result() if callable(result) else result
+
+
 @app.post("/api/plans")
-def choose_plan(data: plans.Selection, request: Request):
+def choose_plan(data: plans.Selection, request: Request, response: Response):
     with database(write=True) as db:
-        return plans.select(db, accounts.current_user(db, request)["id"], data)
+        # 응답 본문과 과거 저장 기록은 그대로 두고 새로 만든 요청에만 표식을 보낸다.
+        return plans.select(db, accounts.settings_owner(db, request), data, response.headers)
 
 
 @app.get("/api/plans")
@@ -247,16 +279,24 @@ def read_plan(ident: str, request: Request):
         return plans.owned(db, accounts.current_user(db, request)["id"], ident)
 
 
-@app.patch("/api/plans/{ident}/style")
-def change_style(ident: str, data: plans.StyleChoice, request: Request):
-    with database(write=True) as db:
-        return plans.set_style(db, accounts.current_user(db, request)["id"], ident, data)
+@app.post("/api/plans/{ident}/preview")
+def preview_style(ident: str, data: plans.StyleChoice, request: Request):
+    # 기존 읽기 전용 주소는 계속 지원한다. 실제 변경은 여행중 수정에서만 확정한다.
+    with database() as db:
+        return plans.preview(db, accounts.settings_owner(db, request), ident, data)
+
+
+@app.post("/api/travel/options/{ident}/density")
+def option_density(ident: str, data: plans.StyleChoice, request: Request):
+    """선택하지 않은 코스도 같은 밀도 엔진을 거치며 여행을 만들지 않는다."""
+    with database() as db:
+        return plans.option_density(db, accounts.settings_owner(db, request), ident, data)
 
 
 @app.patch("/api/plans/{ident}/progress")
 def change_progress(ident: str, data: plans.ProgressChange, request: Request):
     with database(write=True) as db:
-        return plans.advance(db, accounts.current_user(db, request)["id"], ident, data)
+        return plans.advance(db, accounts.settings_owner(db, request), ident, data)
 
 
 @app.post("/api/assessments")

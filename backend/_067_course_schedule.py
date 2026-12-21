@@ -122,12 +122,46 @@ def dated_windows(place, detail, day, arrival=None):
     return []
 
 
+def listed_closure(closed, day):
+    """복합 문구의 신정·주말 휴무만 읽는다. 자료가 없는 날의 실제 개관 여부는 별개다."""
+    new_year = (day.month, day.day) == (1, 1)
+    weekend = day.weekday() >= 5
+    if not closed or not (new_year or weekend):
+        return False
+    # [PnJ 적용] 01_basic.py 69~95행의 목록 순회와 일반 함수. 경매·판매처럼
+    # 운영 단위마다 다른 항목을 시설 전체의 휴관으로 확대하지 않는다.
+    text = re.sub(r"\s+", "", closed)
+    common = re.sub(r"^\[휴(?:관|무)일?\]", "", text).split("[", 1)[0]
+    for item in re.split(r"[/·]", common):
+        label = item.split("※", 1)[0]
+        # ‘격주 토요일’은 매주로 확대하지 않는다. 예약 시 영업 가능은 실제 예약과 다르다.
+        if weekend and re.fullmatch(r"주말|매주토요일[~,]일요일(?:,월요일)?", label):
+            return True
+        if not new_year:
+            continue
+        if re.search(r"(?:^|,)(?:매년)?(?:0?1월0?1일|신정)(?:당일)?(?:휴관|휴무)?$", label):
+            return True
+        # 관공서의 공휴일에 관한 규정 제2조 제3호. '공휴일이면 정상영업'은
+        # 휴무 항목이 아니다. 음력 설날이나 다른 해의 대체공휴일도 추산하지 않는다.
+        holiday = label.split("(", 1)[0].rsplit(",", 1)[-1]
+        if not re.fullmatch(r"(?:일요일및|일요일을제외한)?(?:법정)?공휴일(?:및임시공휴일)?(?:휴관|휴무)?", holiday):
+            continue
+        if day.weekday() == 6 and ("일요일제외" in label or "일요일을제외한" in label) and "겹칠경우휴관" not in label:
+            continue
+        if day.weekday() >= 5 and "주말도운영" in label:
+            continue
+        return True
+    return False
+
+
 def closed_reason(place, detail, day):
     if day and (day.isoformat() in detail.get("closed_dates", [])
                 or day.strftime("%m-%d") in detail.get("closed_month_days", [])):
         return f"{place.name_ko}의 공개 휴관일과 여행 날짜가 겹쳐요."
     # 정기휴관일을 열린 날로 편성하려면 그 날짜의 예외 개관 근거가 있어야 한다.
     open_exception = day is not None and day.isoformat() in detail.get("open_dates", [])
+    if day and not open_exception and listed_closure(place.closed, day):
+        return f"{place.name_ko}의 공개 휴무 안내와 여행 날짜가 겹쳐요."
     if day and day.weekday() in detail.get("closed_weekdays", []) and not open_exception:
         if detail.get("calendar_exceptions"):
             return f"{place.name_ko}의 정규 휴관일이며 그날의 예외 개관을 확인하지 못했어요."
@@ -518,6 +552,16 @@ def build_course(anchor, nearby, facts, options, mind, filters):
         return None, problems[0] if problems else "사용자의 조건을 만족하는 일정이 없어요."
 
     stop_ids = [p.id for p in order]
+    # [PnJ 적용] 245가 사용자가 정한 방문·시간·이동수단과 자동으로 붙인 보조 방문을 구분한다.
+    # 부분 수정 시에도 같은 권역·제약을 통과한 후보만 사용한다. 원문과 좌표 검색어는 저장하지 않는다.
+    trip["_edit_scope"] = {"ids":sorted(p.id for p in adjacent), "required":sorted(required),
+                           "avoided":sorted(ctx[2]), "budget":options["budget_won"],
+                           "fixed_ids":sorted(mandatory), "food_check":"식품 확인" in getattr(mind, "stay_tags", [])}
+    trip["mode"] = options.get("mode") or "walk"
+    trip["duration_minutes"] = options.get("duration_minutes")
+    for stop, place in zip(trip["stops"], order):
+        stop["required"] = bool(place.id in mandatory or linked or options.get("activity_order")
+                                or any(evidence(place, features(place), goal) is True for goal in missing))
     multi = len(order) > 1
     if other_id:
         # 명시적으로 지정한 약속은 생략하지 않는다. 미확인 조건도 해당 방문에 표시한다.

@@ -79,7 +79,7 @@ export function MemberFields({ initial, errors, en }) {
     </select>
     else if (name === 'age') control = <input {...props} inputMode="numeric" placeholder={en ? '1–120' : '1~120'}/>
     else control = <input {...props} autoComplete={name === 'country' ? 'country-name' : 'address-level1'}
-      placeholder={name === 'country' ? (en ? 'e.g. Canada' : '예) 대한민국') : (en ? 'e.g. Montréal' : '예) 경기도, Montréal')}/>
+      placeholder={name === 'country' ? (en ? 'e.g. Canada' : '예) 대한민국') : (en ? 'e.g. Montréal' : '예) 경기도')}/>
     return <div className={'field member-' + name}>
       <label htmlFor={props.id}>{label}</label>
       {control}
@@ -89,10 +89,10 @@ export function MemberFields({ initial, errors, en }) {
   }
   return <div className="member-fields">
     {field('gender', en ? 'Gender' : '성별')}
-    {field('age', en ? 'Age in years' : '만 나이', en ? 'Whole years, 1–120' : '만 1~120세, 정수')}
-    {field('country', en ? 'Country of residence' : '거주 국가', en ? 'Where you live now' : '현재 살고 있는 나라')}
+    {field('age', en ? 'Age in years' : '만 나이')}
+    {field('country', en ? 'Country of residence' : '거주 국가')}
     {field('region', en ? 'City or region' : '거주 지역', en ? 'No street address needed' : '도시나 지역까지만 입력해요')}
-    {field('mbti', 'MBTI', en ? 'MBTI is optional. You can leave it blank.' : 'MBTI는 선택 사항이에요. 비워 두셔도 돼요.')}
+    {field('mbti', en ? 'MBTI (optional)' : 'MBTI (선택)')}
   </div>
 }
 

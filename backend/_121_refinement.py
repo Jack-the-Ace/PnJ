@@ -11,12 +11,15 @@ from ._015_intent import analyze
 from ._081_experience_intent import extract_experience
 
 
-DAY_SPECIFIC = re.compile(r"첫\s*날|둘째\s*날|셋째\s*날|마지막\s*날|[1-9]\s*일\s*차|\bday\s*[1-9]\b", re.I)
-NIGHT = re.compile(r"클러빙|클럽|밤늦|밤에|야간|심야|새벽|자정|nightclub|nightlife", re.I)
+DAY_SPECIFIC = re.compile(r"첫(?:째)?\s*날|이튿\s*날|둘째\s*날|셋째\s*날|넷째\s*날|다섯째\s*날|여섯째\s*날|일곱째\s*날|마지막\s*날|[1-9]\s*일\s*차|\bday\s*[1-9]\b", re.I)
+LAST_CLAUSE = re.compile(r"(?<=[,.!?\n])\s*마지막(?:엔|에는)\s+")
+NIGHT = re.compile(r"클러빙|클럽|밤\s*늦|밤에|야간|심야|새벽|자정|nightclub|nightlife", re.I)
 LATE = re.compile(r"밤\s*늦게|늦은\s*밤|심야|자정|새벽|late (?:at night|into the night)", re.I)
 HOTEL = re.compile(r"호텔|숙박|숙소|하룻밤|\bhotel\b", re.I)
 QUIET_AREA = re.compile(r"(?:한산|한적|외진|인적이?\s*드문).{0,14}(?:피하|피해|싫|말고|제외|회피)")
-FEWER = re.compile(r"사람(?:이|들이)?\s*(?:적은|적게|별로\s*없)")
+# ‘덜’은 혼잡을 좋아한다는 단서가 아니다. 073의 조용한 환경 선호와 시간대 미확인 안내로 연결한다.
+FEWER = re.compile(r"사람(?:이|들이)?\s*(?:적은|적게|별로\s*없)|"
+                   r"(?<![가-힣])덜\s*(?:붐비는|혼잡한|북적이는|붐빌|북적일|혼잡할)(?!\s*(?:수록\s*싫|것\s*같지\s*않))")
 ENERGETIC = re.compile(r"(?:신나는|신날|활동적인|활기찬)\s*(?:곳|장소|분위기|경험|활동)|신나게\s*놀고")
 ACTIVITY = {**rules.ACTIVITIES, "산책": rules.ACTIVITIES["산책"] + "|걸을래|걸어|걷는"}
 NIGHT_ACTIVITIES = {"춤", "음주", "클럽", "자유 댄스", "야간 활동"}
@@ -32,6 +35,10 @@ class Clarification(ValueError):
     """추가 질문만 사용자에게 보낸다. 원문을 포함할 수 있는 내부 검증 오류와 구분한다."""
 
 
+class DayConflict(Clarification):
+    """일차가 달력 밖인 경우에는 숙소 확인 안내로 바꾸지 않는다."""
+
+
 def ensure_short(text):
     if len(text) > 1000:
         raise Clarification("전체 조건이 길어졌어요. 여행 스타일 수정에서 유지할 조건을 짧게 모아 주세요.")
@@ -40,19 +47,38 @@ def ensure_short(text):
 
 def day_parts(text, length):
     """변경의 범위는 여행 전체(0) 또는 특정 일차다. 날짜 표시 사이의 원래 문구를 보존한다."""
-    labels = {"첫날": 1, "둘째날": 2, "셋째날": 3, "마지막날": length}
-    markers = list(DAY_SPECIFIC.finditer(text))
-    parts = {0: text[:markers[0].start()].strip(" ,.") if markers else text}
-    for i, marker in enumerate(markers):
+    labels = {"첫날": 1, "첫째날": 1, "이튿날": 2, "둘째날": 2, "셋째날": 3, "넷째날": 4, "다섯째날": 5, "여섯째날": 6, "일곱째날": 7, "마지막날": length}
+    markers = []
+    for marker in DAY_SPECIFIC.finditer(text):
         key = re.sub(r"\s+", "", marker[0]).lower()
         index = labels[key] if key in labels else int(re.search(r"\d+", key)[0])
-        end = markers[i+1].start() if i+1 < len(markers) else len(text)
-        phrase = re.sub(r"^(?:에는요|에는|엔|은|는|에)?[\s,:]*", "", text[marker.end():end]).strip(" ,.")
-        if index > length or index in parts or not phrase:
-            raise Clarification("선택한 기간 안에서 각 일차와 하고 싶은 활동을 한 번씩 알려 주세요.")
-        if phrase.endswith("고") and rules.WANT.search(text[end:]) and not rules.WANT.search(phrase):
+        markers.append((index, marker))
+    # '마지막엔'은 하루 안의 순서일 수도 있다. 첫날부터 끝 전날까지 차례대로
+    # 열거한 뒤 구두점으로 나눈 마지막 절에서만 생략된 '날'을 복원한다.
+    if length >= 3 and [day for day, _ in markers] == list(range(1, length)):
+        start = markers[-1][1].end()
+        last = LAST_CLAUSE.search(text, start)
+        if last and text[start:last.start()].strip(" ,.") and text[last.end():].strip():
+            markers.append((length, last))
+    parts = {0: text[:markers[0][1].start()].strip(" ,.") if markers else text}
+    for i, (index, marker) in enumerate(markers):
+        end = markers[i+1][1].start() if i+1 < len(markers) else len(text)
+        phrase = re.sub(r"^(?:에는요|에는|엔|은|는|을|를|에)?[\s,:]*", "", text[marker.end():end]).strip(" ,.")
+        if index > length:
+            raise DayConflict(f"{index}일차는 선택한 {length}일 밖이에요. 기간을 늘릴까요, 그날 활동을 {length}일 안으로 옮길까요?")
+        if not phrase:
+            continue
+        # 일차를 나열할 때의 짧은 활동구만 복원한다. 부정·조건이 붙은 절은 그대로 해석한다.
+        if re.fullmatch(r"전시\s*관람", phrase):
+            phrase = "전시 보고 싶어요"
+        elif phrase.endswith("하고") and phrase[:-2].strip() in rules.ACTIVITIES and not rules.AVOID.search(text[end:]):
             phrase += " 싶어요"
-        parts[index] = phrase
+        elif re.fullmatch(r"걸을래(?:요)?", phrase):
+            phrase = "산책할래요"
+        elif phrase.endswith("고") and rules.WANT.search(text[end:]) and not rules.WANT.search(phrase):
+            phrase += " 싶어요"
+        # 일차는 순번이 아니라 같은 날의 추가 설명을 모으는 열쇠다.
+        parts[index] = join([parts.get(index, ""), phrase])
     return parts
 
 
@@ -255,6 +281,9 @@ def replay(turn, period, districts):
         if any(latest) and DAY_SPECIFIC.search(text):
             distribute(parts, latest, len(dates))
         for day, phrase in latest.items():
+            if day and phrase and (active(phrase) or CHANGE.search(phrase)) and re.fullmatch(
+                    r"(?:자유\s*(?:일정|시간)|비워\s*(?:줘|주세요|두고 싶어))[으로요 .!]*", parts.get(day,"")):
+                parts[day] = ""
             if phrase:
                 parts[day] = revise(parts.get(day, ""), phrase, mood, districts, day == 0)
     mood.requested_days = len(dates)
@@ -273,14 +302,17 @@ def accommodation(text):
             continue
         if REMOVE.search(phrase) or NO_STAY.search(phrase[hit.end():]):
             kind = None
-        elif re.search(r"추천|근처|주변|묵|숙박|머물|잡고|하룻밤|자고|잡아", phrase):
+        elif re.search(r"추천|근처|주변|묵|숙박|머물|잡고|하룻밤|\d+\s*박|자고|잡아", phrase):
             kind = "호텔" if "호텔" in phrase else kind or "숙소"
         else:
             kept.append(phrase)
             continue
         # 숙소와 같은 절에 있던 활동·금액·제약을 함께 버리지 않는다.
-        before = re.sub(r"(?:그|해당\s*장소)?\s*(?:근처|주변|인근)(?:에서|에)?\s*$", "", phrase[:hit.start()])
+        before = re.sub(r"(?:그곳|그|해당\s*장소)?\s*(?:근처|주변|인근)(?:에서|에|의)?\s*$", "", phrase[:hit.start()])
         tail = phrase[hit.end():]
+        # ‘춤추고 호텔에 묵고 싶어’의 마지막 희망 어미는 앞 동작에도 걸린다.
+        if re.search(r"(?:고|며)\s*$",before) and rules.WANT.search(tail) and not rules.WANT.search(before):
+            before += " 싶어요"
         kept.append(before)
         if rules.targets(tail) or rules.NEED.search(tail) or rules.AVOID.search(tail) or DAY_SPECIFIC.search(tail):
             kept.append(tail)

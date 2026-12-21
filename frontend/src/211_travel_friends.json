@@ -1,30 +1,91 @@
 {
+  "group": "단체사진2.webp",
+  "reactions": {
+    "welcome":   {"fallback":"bright", "upper":true},
+    "thinking":  {"fallback":"listening"},
+    "asking":    {"fallback":"listening"},
+    "empathyA":  {"fallback":"listening", "upper":true},
+    "comfort":   {"fallback":"empathyA", "upper":true},
+    "surprised": {"fallback":"listening", "upper":true},
+    "present":   {"fallback":"listening", "upper":true},
+    "bright":    {"fallback":"listening"},
+    "success":   {"fallback":"listening", "upper":true},
+    "curious":   {"fallback":"asking"},
+    "laugh":     {"fallback":"bright"},
+    "playful":   {"fallback":"present", "upper":true},
+    "cheer":     {"fallback":"bright", "upper":true},
+    "relief":    {"fallback":"listening"},
+    "sorry":     {"fallback":"listening"}
+  },
   "friends": [
     {
       "id": "yuri", "ko": "유리", "en": "Yuri", "order": 1, "active": true,
       "color": "peach", "koMark": "유리", "enMark": "Yuri",
-      "card": "Yuri_1.png", "chat": "Yuri_chat_1.png", "fullBody": "Yuri_전신.png",
+      "card": "Yuri/Yuri_1.png", "chat": "Yuri/Yuri_chat_1.png", "fullBody": "Yuri/Yuri_전신.png",
+      "present": "Yuri/Yuri_present_1.webp", "success": "Yuri/Yuri_success_1.webp", "guide": "Yuri/Yuri_guide_right_1.webp", "letsgo": "Yuri/Yuri_letsgo_1.webp",
+      "motions": {
+        "chat": ["Yuri/Yuri_chat_1_f01.webp", "Yuri/Yuri_chat_1_f02.webp", "Yuri/Yuri_chat_1_f03.webp", "Yuri/Yuri_chat_1_f04.webp"],
+        "think": ["Yuri/Yuri_think_1_f01.webp", "Yuri/Yuri_think_1_f02.webp", "Yuri/Yuri_think_1_f03.webp", "Yuri/Yuri_think_1_f04.webp"],
+        "present": ["Yuri/Yuri_present_1_f01.webp", "Yuri/Yuri_present_1_f02.webp", "Yuri/Yuri_present_1_f03.webp", "Yuri/Yuri_present_1_f04.webp"]
+      },
+      "expressions": {
+        "thinking":  {"file": "Yuri/Yuri_think_1.png", "x": 55, "eye": 32, "zoom": 1.35},
+        "asking":    {"file": "Yuri/Yuri_ask_1.png", "x": 64, "eye": 35, "zoom": 1.33},
+        "empathyA":  {"file": "Yuri/Yuri_empathy_A_1.png", "x": 50, "eye": 32, "zoom": 1.3},
+        "empathyB":  {"file": "Yuri/Yuri_empathy_B_1.png", "x": 50, "eye": 38.5, "zoom": 0.97, "y": -1, "previewOnly": true},
+        "surprised": {"file": "Yuri/Yuri_surprise_1.png", "x": 64, "eye": 35, "zoom": 1.33}
+      },
       "silhouette": "ribbon", "frame": {"center": 47.73, "head": 8.64, "knee": 72.5, "foot": 93.46, "frontScale": 1, "backScale": 1},
       "profile": {"x": 50, "y": 0, "eye": 31, "zoom": 1.32}, "matte": "#f6e7e2"
     },
     {
       "id": "min", "ko": "민", "en": "Min", "order": 2, "active": true,
       "color": "sky", "koMark": "민", "enMark": "Min",
-      "card": "Min_1.png", "chat": null, "fullBody": "Min_전신1.webp",
+      "card": "Min/Min_1.png", "greeting": "Min/Min_mood_1.webp", "chat": null,
+      "fullBody": "Min/Min_전신1.webp", "fullBodyFallback": "Min/Min_전신.png",
+      "present": "Min/Min_present_1.webp", "success": "Min/Min_success_1.webp",
+      "guide": "Min/Min_guide_2.webp", "guideLayout": "landscape", "letsgo": "Min/Min_wave_2.webp",
+      "reviewFace": "check",
+      "motions": {
+        "chat": ["Min/Min_1.png", "Min/Min_chat_1_f02.webp", "Min/Min_chat_1_f03.webp", "Min/Min_chat_1_f04.webp"],
+        "think": ["Min/Min_think_1.webp", "Min/Min_think_1_f02.webp", "Min/Min_think_1_f03.webp", "Min/Min_think_1_f04.webp"],
+        "present": ["Min/Min_present_1_open_f01.webp", "Min/Min_present_1_open_f02.webp", "Min/Min_present_1_open_f03.webp", "Min/Min_present_1.webp"],
+        "blink": ["Min/Min_blink_1.webp", "Min/Min_blink_2.webp", "Min/Min_blink_3.webp"],
+        "nod": ["Min/Min_nod_1.webp", "Min/Min_nod_2.webp", "Min/Min_nod_3.webp"],
+        "guide": ["Min/Min_guide_0.webp", "Min/Min_guide_1.webp", "Min/Min_guide_2.webp"],
+        "wave": ["Min/Min_wave_0.webp", "Min/Min_wave_1.webp", "Min/Min_wave_2.webp"]
+      },
+      "expressions": {
+        "welcome": {"file":"Min/Min_welcome_1.webp"},
+        "check": {"file":"Min/Min_check_1.webp"},
+        "compare": {"file":"Min/Min_compare_1.webp"},
+        "revise": {"file":"Min/Min_revise_1.webp"},
+        "plan": {"file":"Min/Min_plan_1.webp"},
+        "direction": {"file":"Min/Min_guide_right_1.webp"},
+        "departure": {"file":"Min/Min_letsgo_1.webp"},
+        "thinking": {"file":"Min/Min_think_1.webp"},
+        "asking": {"file":"Min/Min_ask_1.webp"},
+        "empathyA": {"file":"Min/Min_empathy_1.webp"},
+        "bright": {"file":"Min/Min_excited_1.webp"},
+        "surprised": {"file":"Min/Min_surprise_1.webp"},
+        "sorry": {"file":"Min/Min_sorry_1.webp"}
+      },
       "silhouette": "jacket", "frame": {"center": 50.99, "head": 6.15, "knee": 73.7, "foot": 94.19, "frontScale": 1, "backScale": 1},
       "profile": {"x": 50, "eye": 28, "y": 0, "zoom": 1.48}, "matte": "#d4e8f2"
     },
     {
       "id": "mia", "ko": "미아", "en": "Mia", "order": 3, "active": true,
       "color": "lavender", "koMark": "미아", "enMark": "Mia",
-      "card": "Mia_1.png", "chat": null, "fullBody": "Mia_전신1.png",
+      "card": "Mia/Mia_1.png", "chat": null, "fullBody": "Mia/Mia_전신1.png", "fullBodyFallback": "Mia/Mia_전신.png",
+      "motions": {}, "expressions": {},
       "silhouette": "dress", "frame": {"center": 49.27, "head": 1.17, "knee": 71, "foot": 99.02, "frontScale": 1, "backScale": 1},
       "profile": {"x": 51, "eye": 24, "y": 0, "zoom": 1.47}, "matte": "#b5add2"
     },
     {
       "id": "jun", "ko": "준", "en": "Jun", "order": 4, "active": true,
       "color": "forest", "koMark": "준", "enMark": "Jun",
-      "card": "Jun_1.png", "chat": null, "fullBody": "Jun_전신.webp",
+      "card": "Jun/Jun_1.png", "chat": null, "fullBody": "Jun/Jun_전신.webp",
+      "motions": {}, "expressions": {},
       "silhouette": "shirt", "frame": {"center": 50.18, "head": 5.86, "knee": 73.7, "foot": 94.19, "frontScale": 1, "backScale": 1},
       "profile": {"x": 50, "eye": 28, "y": 0, "zoom": 1.48}, "matte": "#d8e8d9"
     }

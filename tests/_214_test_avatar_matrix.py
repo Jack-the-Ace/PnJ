@@ -38,7 +38,7 @@ def trip(client):
     for key in ("options", "related", "discovery"):
         for option in result[key]:
             option.pop("option_id")
-    assert saved["course"] == result["options"][0] and saved["style"] == "P&J"
+    assert saved["course"] == {**result["options"][0], "style":"P&J"} and saved["style"] == "P&J"
     # 말투 차이가 허용되는 문장도 같은 말투에서 다섯 상태가 모두 같아야 한다.
     replies = {"ko":ko.pop("empathy"), "en":en.pop("empathy"), "welcome":result.pop("welcome"),
                "follow":follow.pop("message")}

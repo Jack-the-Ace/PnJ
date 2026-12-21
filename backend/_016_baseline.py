@@ -59,6 +59,7 @@ CONTEXT = {
         "잠실": r"잠실|\bjamsil\b", "북촌": r"북촌|\bbukchon\b",
     },
     "transport": {
+        "대중교통": r"대중\s*교통|\bpublic transport(?:ation)?\b",
         "지하철": r"지하철|\b(?:subway|metro)\b", "버스": r"버스|\bbus\b",
         "도보": r"도보|걸어서|\bon foot\b", "택시": r"택시|\btaxi\b",
         "자전거": r"자전거|\b(?:bike|bicycle)\b",

@@ -6,6 +6,8 @@ import { writeFile } from 'node:fs/promises'
 import { current, open, choose, confirm, change, hold } from './220_friend_chat.mjs'
 
 const welcome='Yuri_1.png', listen='Yuri_chat_1.png', jun='Jun_1.png'
+// 12차-5부터 같은 피로 발화의 응답 직후에는 경청에서 조용한 공감으로 바뀐다.
+const support='Yuri_empathy_A_1.png'
 const sizes={pc:{width:1366,height:920},wide:{width:1920,height:1080},mobile:{width:390,height:844},narrow:{width:320,height:740}}
 
 // [추가 개념] 미리 받은 숨은 사진과 현재 그린 사진을 구별한다. 전환 중의 빈 프레임과
@@ -127,15 +129,15 @@ export async function verifyExpressions(page,{run,origin,desktop,mobile,login,lo
   assert.ok(transition.frames>1 && !transition.blank && !transition.double,JSON.stringify(transition))
   pending.release()
   await page.locator('.chat-dates').waitFor()
-  await shot('04-answer',listen)
+  await shot('04-answer',support)
   assert.equal(calls.filter(s=>s.includes(listen)).length,1)
   checks.push('ready at first send and held response, one visible face, no second request')
   for (const [name,viewport] of Object.entries(sizes)) {
     await page.setViewportSize(viewport)
-    await shot('listening-'+name,listen)
+    await shot('empathy-'+name,support)
   }
   await page.locator('.proof-language').click()
-  await shot('listening-en',listen)
+  await shot('empathy-en',support)
   await page.locator('.proof-language').click()
   await page.setViewportSize(desktop)
   await page.locator('.chat-dates .text-button').click()
@@ -218,7 +220,7 @@ export async function verifyExpressions(page,{run,origin,desktop,mobile,login,lo
   await toChat('yuri')
   checks.push('explicit skip uses compact front, first recommendation begins listening')
 
-  const pattern='**/friends/Yuri_chat_1.png*'
+  const pattern='**/friends/Yuri/Yuri_chat_1.png*'
   async function delayPortrait(){
     const waiting=page.waitForRequest(pattern), gate=Promise.withResolvers(), done=Promise.withResolvers()
     await page.route(pattern,async route=>{
@@ -266,7 +268,7 @@ export async function verifyExpressions(page,{run,origin,desktop,mobile,login,lo
     await page.route(pattern,r=>r.fulfill({status,contentType:'image/png',body:'broken'}),{times:1})
     await page.reload()
     await image(welcome)
-    await draft.fill('하루 쉬고 싶어요.')
+    await draft.fill('조용한 시간이 필요해요.')
     await draft.press('Enter')
     await page.locator('.chat-dates').waitFor()
     await image(welcome)
@@ -277,14 +279,14 @@ export async function verifyExpressions(page,{run,origin,desktop,mobile,login,lo
   await image(listen)
   checks.push('404 and undecodable response, same friend fallback and recovery')
 
-  await page.route(/\/friends\/Jun_.*\?v=/,r=>r.fulfill({status:404}))
+  await page.route(/\/friends\/Jun\/Jun_.*\?v=/,r=>r.fulfill({status:404}))
   await open(page).click()
   await choose(page,'jun')
   await page.locator('.friend-figure[data-id="jun"][data-asset="failed"] .friend-standin').waitFor()
   await confirm(page,'jun')
   await page.waitForFunction(()=>!document.querySelector('.friend-opener img'))
   assert.equal(await open(page).locator('.friend-mark').textContent(),'준')
-  await page.unroute(/\/friends\/Jun_.*\?v=/)
+  await page.unroute(/\/friends\/Jun\/Jun_.*\?v=/)
   await page.reload()
   await image(jun)
   await change(page,'default')

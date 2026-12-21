@@ -6,8 +6,79 @@ import re
 
 from . import _117_daily_context as daily
 from . import _193_turn as spoken
+from . import _170_dialog as dialog
 from ._118_daily_reply import particle
 from ._144_request_scope import OTHER, personal_words
+
+
+def good_news(text, info):
+    """좋은 사건 자체로 감정을 단정하지 않는다. 직접 기쁘다고 한 사건만 224에도 전달한다."""
+    if (info["emotions"] != ["기쁨"] or any(info[k] for k in (
+            "others", "past_emotions", "inferred", "conditional", "user_uncertain", "wanted_moods"))
+            or daily.QUOTE.search(text) or daily.PAST.search(text)
+            or re.search(r"걱정|불안|속상|싫|취소|아니|지\s*않|안\s*(?:기뻐|행복|좋)|모르겠|만약|다면|라면|했으면|다던데|라고|다고", text)):
+        return ""
+    if not re.search(r"기뻐|기쁘|행복|기분(?:이|은|도)?\s*좋", text):
+        return ""
+    if (re.search(r"(?:합격|당첨|우승|승진|수상|선발)(?:했|해서|됐|되어|돼서)|좋은\s*소식|선물[을이 ]*(?:받|왔)", text)
+            or dialog.DONE.search(text)):
+        return "surprise" if re.search(r"뜻밖|예상\s*(?:밖|못)|생각지도\s*못|깜짝|기대도\s*안\s*했", text) else "bright"
+    return ""
+
+
+def purpose_reply(text, mode):
+    """[PnJ 적용] 170에서 일정에도 쓰는 사실을 먼저 조합하고 마지막 문장만 말투에 맞춘다."""
+    purpose = dialog.trip_purpose(text)
+    info = daily.describe(text)
+    if info["others"] or info["user_uncertain"] or info["conditional"]:
+        return ""
+    if news := good_news(text, info):
+        return ("뜻밖의 기쁜 소식이었군요! 그 기쁨을 함께 나눠 주셔서 고마워요."
+                if news == "surprise" else "기쁜 일이 생겼군요! 좋은 소식 들려주셔서 고마워요.")
+    if set(info["emotions"]) - {"피로", "스트레스", "힘듦"}:
+        return ""
+    if purpose.pace == "active":
+        end = {
+            "프로젝트": "프로젝트를 마치셨네요!", "업무": "하던 일을 마무리하셨네요!",
+            "시험": "시험을 마치셨네요!", "학업": "공부하느라 애쓰셨겠어요.",
+        }.get(purpose.event, "")
+        if end and purpose.event == "프로젝트" and re.search(r"(?:대규모|큰)\s*프로젝트", text):
+            end = "큰 " + end
+        if purpose.tired:
+            amount = "많이 " if re.search(r"(?:정말|무척|많이|너무)\s*(?:지쳤|지쳐|피곤)", text) else ""
+            start = (end + " 고생 많으셨어요. " if end else "") + amount + "지치셨지만"
+        elif end:
+            start = end + " 이번엔"
+        elif re.search(r"스트레스(?:를|가|도)?\s*(?:(?:많이|너무)\s*)?(?:받았|쌓였)", text):
+            start = "그동안 스트레스를 받으셔서"
+        elif re.search(r"힘들더라도|지치더라도|피곤하더라도", text):
+            return "조금 힘이 들더라도 직접 움직이며 즐기는 경험을 해 보고 싶으시군요."
+        elif (re.search(r"평소.{0,20}(?:조용|한적)|(?:조용|한적).{0,14}평소", text)
+              and re.search(r"(?:좋아|선호)(?:하|했)(?:지만|는데|고|어도|더라도)", text)):
+            return "평소엔 차분한 곳을 좋아하시지만, 이번엔 신나게 즐기고 싶으시군요."
+        else:
+            return ""
+        intent = ("신나게 춤추고 싶은 날이군요." if re.search(r"춤(?:을|만)?\s*(?:추고|출래)", text)
+                  and not re.search(r"춤.{0,10}(?:싫|취소|않|말고)", text) else "신나게 즐기고 싶으시군요.")
+        if "음주" in info["avoided"]:
+            intent = "술 없이 " + intent
+        # 실제 후보를 보기 전에 짧은 동선이나 시설을 보장하지 않는다.
+        return f"{start} {intent} " + (
+            "이동에 힘을 덜 쓰고 즐길 수 있는 코스를 같이 찾아봐요.",
+            "활동을 먼저 고르고, 이동 거리와 쉴 틈을 함께 살펴봐요.",
+            "이번에는 마음껏 즐기고 나서 한숨 돌릴 여유도 같이 챙겨 봐요.",
+        )[mode]
+    if purpose.tired and purpose.pace == "no_rest":
+        return "피곤하시지만 오늘은 쉬는 코스를 원하지 않으시는군요. 이동 부담은 덜 수 있게 살펴볼게요."
+    if purpose.pace == "rest" and re.search(r"(?:놀고|춤추고|활동적).{0,12}지만.{0,16}(?:쉬고|쉴래|휴식)", text):
+        return "지금은 무리하지 않고 쉬고 싶으시군요. 편하게 머물 곳부터 같이 찾아봐요."
+    if purpose.crowd and not info["wishes"]:
+        avoided = "너무 한산한 곳" if purpose.crowd == "avoid_sparse" else "사람이 너무 많은 곳"
+        return f"{avoided}은 피하고 싶으시군요. 방문할 때 얼마나 붐빌지는 따로 확인이 필요해요."
+    if purpose.cost and not info["wishes"]:
+        return ("이번에는 예산에 상한을 두지 않으시는군요." if purpose.cost == "open"
+                else "비용을 아끼고 싶으시군요. 확인된 요금과 아직 모르는 비용을 구분해 볼게요.")
+    return ""
 
 
 def current(text):
@@ -72,7 +143,27 @@ def situation(text, own):
     return ""
 
 
-def observation(text):
+def change_reply(change, mode):
+    """193에서 확인한 사실을 먼저 고정한다. 추정한 기간이나 완전히 회복했다는 말은 보태지 않는다."""
+    activity = change["activity"]
+    if change["status"] == "hope":
+        return "기분이 좀 나아지면 좋겠다는 말씀이군요."
+    if change["status"] == "worse":
+        return "나아졌다가 지금은 다시 힘드시군요."
+    if change["status"] == "unchanged":
+        return (f"{particle(activity, '을를')} 해 보셨는데도 " if activity else "") + "아직 나아지지 않으셨군요."
+    event = "스트레스를 받는 일이 있으셨군요. " if change["stress"] else ""
+    action = "원영적 사고로 생각을 바꿔 보고 " if change["reframed"] else ""
+    if activity:
+        action += activity + ("도 하면서 " if action else "한 뒤에 ")
+    elif action:
+        action = "원영적 사고로 생각을 바꿔 보니 "
+    degree = (change["degree"] + " ") if change["degree"] else ""
+    ending = ("나아졌다니 다행이에요.", "나아지셨네요.", "나아졌다니 저도 마음이 놓여요.")[mode]
+    return event + action + "기분이 " + degree + ending
+
+
+def observation(text, mode=0):
     """표현이 분명한 사건을 짧은 해요체로 구성한다. 원문을 답변에 그대로 끼워 넣지 않는다."""
     if not text.strip() or daily.QUOTE.search(text) or re.search(r"만약|가정하면|무슨\s*뜻|라던데",text):
         return ""
@@ -90,6 +181,12 @@ def observation(text):
     own = current(attributed[0] if attributed else text)
     if not own:
         return ""
+    change = spoken.mood_change(text)
+    if change and change.get("relief"):
+        lead = "일로 마음이 많이 무거우셨군요." if change["work"] else "그동안 마음이 많이 무거우셨군요."
+        return lead + " 지금은 한결 가벼워진 느낌이 드신다니 다행이에요."
+    if change:
+        return change_reply(change, mode)
     lead = situation(text,own)
     if lead:
         return lead
@@ -122,6 +219,9 @@ def observation(text):
         # 허용·거절·희망의 관계를 이미 확인한 경우만 결합한다.
         choices = []
         mine = personal_words(text,choices=choices)
+        if (any(c.label == "클럽" and c.role == "desired" for c in choices)
+                and dialog.trip_purpose(mine).pace == "rest" and not dialog.HOTEL.search(mine)):
+            return "동행은 클럽에 가고 싶어 하지만, 본인은 편히 쉬고 싶으시군요."
         if (any(c.label=="음주" and c.role=="desired" for c in choices)
                 and re.search(r"안\s*마|마시지\s*않|술\s*없이|안\s*먹",mine)
                 and re.search(r"춤.{0,6}(?:추고\s*싶|출래|추러|추자)",mine)
@@ -195,12 +295,16 @@ def render(text, base, tone="", *, follow=False):
     """공통 관찰과 다음 행동을 정한 다음에만 말투를 적용한다. 답의 목적과 검증 상태는 고정한다."""
     if not text.strip() or daily.QUOTE.search(text):
         return base
-    lead = observation(text)
+    mode = {"T":1,"F":2}.get(tone,0)
+    lead = observation(text, mode)
     mine = current((spoken.attributed(text) or (text,))[0])
     en = not re.search("[가-힣]",text)
     if not mine or spoken.constraints(text) & spoken.PENDING or spoken.needs_seat_check(text):
         return lead or base
-    mode = {"T":1,"F":2}.get(tone,0)
+    if not en and not lead and not follow and not spoken.attributed(text):
+        combined = purpose_reply(text, mode)
+        if combined:
+            return combined
     rest = bool(re.search(r"쉬고\s*싶|쉬고파|쉴래|쉬러|쉬자|쉬려|휴식하고|(?:want|like|need|plan)\s+to\s+(?:rest|relax)",mine,re.I))
     if re.search(r"싫|대신|말고|취소|않|안\s*쉬|not |don't|never|싶었|싶대|면\s",mine,re.I):
         rest = False
@@ -216,6 +320,27 @@ def render(text, base, tone="", *, follow=False):
             place = re.search(r"(카페|호텔|숙소)에서(?:만)?\s*(?:잠깐|잠시|푹|편히|조용히)?\s*쉬", mine)
             if place:
                 return place[1] + "에서 여유롭게 쉬고 싶으시군요."
+    # 피로와 휴식은 서로 모순되는 조건이 아니다. 117의 현재 본인 감정과
+    # 같은 절에서 직접 밝힌 원인만 연결한다. 동행·회피·정정은 기존 판단에 맡긴다.
+    if rest and not lead and not en and not follow and not OTHER.search(text):
+        cause = re.search(r"(회사\s*일|직장\s*일|업무|야근)(?:\s*때문에|하느라|에)\s*(?:(?:너무|많이|정말|무척)\s*)*(?:지쳤|지쳐|피곤해|피곤하네요)", mine)
+        if (cause and not daily.PAST.search(mine)
+                and not re.search(r"아니|전혀|별로|었지만|였지만|대신|다가|했는데|지금은|이제는|다더|다고|아닌|거절|불구|다며|대요|처럼|아냐|안\s*지|해 보", mine)):
+            state = daily.describe(text)
+            if (state["emotions"] == ["피로"] and state["wishes"] == ["휴식"]
+                    and not any(state[k] for k in ("others", "past_emotions", "conditional", "required", "avoided", "inferred", "changes"))):
+                work = re.sub(r"\s*일$", " 일", cause[1])
+                pace = ("혼자 " if spoken.solo_trip(text) else "") + ("조용히 " if "조용한 환경" in state["preferences"] else "")
+                return work+"에 많이 지치셨군요. "+(
+                    f"{pace}숨을 돌릴 만한 곳을 함께 찾아봐요.",
+                    f"{pace}쉴 곳을 먼저 살펴보고, 이동이 부담스럽지 않은지도 확인해 봐요.",
+                    f"이번엔 서두르지 말고 {pace}한숨 돌릴 수 있는 곳을 같이 찾아봐요.",
+                )[mode]
+        if quiet and re.search(r"피곤해서|지쳐서|지쳤으니", mine):
+            details = daily.describe(mine)
+            if (details["emotions"] == ["피로"] and details["wishes"] == ["휴식"]
+                    and "조용한 환경" in details["preferences"]):
+                return "피곤하셔서 조용히 쉬고 싶으시군요. 편하게 숨 돌릴 곳을 함께 찾아봐요."
     if lead and rest and not en:
         target = "조용히 " if quiet else ""
         prompt = (f"오늘은 {target}쉴 곳을 함께 찾아봐요.",

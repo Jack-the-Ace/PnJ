@@ -1,0 +1,142 @@
+/* [수업 기반] 01_Python/01_basic.py 69~83행의 역할별 값. [PnJ 적용] 251의 종이와 초록색을 잇는 268의 대화창.
+   [추가 개념] 고정한 입력 행과 별도로 메시지만 스크롤한다. 창 높이는 현재 키보드를 뺀 영역이다. */
+/* 한 쌍으로 배치해 친구 변경·저장·작은 화면 모두 같은 방향을 가리킨다. */
+.companion-launch {
+  display:flex; align-items:center; justify-content:flex-end; gap:14px; width:fit-content;
+  margin:0 0 10px auto; max-width:100%; line-height:1.4;
+}
+.companion-launch .trip-social {
+  --bubble:#d8f3e5;
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  flex-shrink:0; gap:6px; padding:8px 16px; min-height:44px;
+  border:1px solid #407860; border-radius:24px; background:linear-gradient(white -100%,var(--bubble) 48%);
+  box-shadow:inset 0 2px #f7fff9,0 3px #accfbf,0 7px 14px #2a5c4414;
+  color:#175139; font-weight:760; cursor:pointer;
+}
+.companion-launch .trip-social::after {
+  content:""; position:absolute; pointer-events:none; width:11px; height:11px;
+  right:-6px; top:calc(50% - 4px); transform:skew(14deg) rotate(45deg);
+  background:var(--bubble); border:solid #407860; border-width:1px 1px 0 0;
+}
+.companion-launch .trip-social:hover:not(:disabled) { --bubble:#c2ead6; color:#133f2e; }
+.companion-launch .trip-social:focus-visible { outline:3px solid var(--green); outline-offset:4px; }
+.companion-launch .trip-social:active { box-shadow:inset 0 2px 4px #20684924; }
+/* [PnJ 적용] 초상화 하나에만 현재 발화의 표정을 표시한다. 몸 전체가 들어가는 컷도 잘라내지 않는다. */
+.companion-face { display:grid; justify-items:center; gap:3px; font-weight:740; color:#29523a; font-size:1rem; }
+.companion-launch .trip-social { width:150px; height:58px; font-size:1.16rem; }
+.guide-heading-block .companion-launch { float:right; margin-left:14px; }
+.travel-chat > .companion-launch { clear:both; }
+.guide-heading-block:has(.companion-launch)::after { content:"";display:block;clear:both; }
+.companion-launch, .trip-editor .talk-portrait { --face:clamp(120px,9vw,136px); }
+:is(.companion-face,.talk-portrait) .friend-mark {
+  display:grid; place-items:center; width:var(--face); height:var(--face); flex:none;
+  border:3px solid #fff; border-radius:21%; box-shadow:0 1px 2px #35573b22,0 6px 18px #224e3621;
+  overflow:hidden; background:linear-gradient(145deg,#fff6ec,#f9e5d2);
+}
+:is(.companion-face,.talk-portrait) .friend-photo { background:transparent !important; }
+:is(.companion-face,.talk-portrait) .friend-photo img {
+  object-fit:contain; object-position:center bottom; top:0; transform:none !important;
+}
+body:has(dialog.trip-editor[open]) { overflow:hidden; }
+body:has(.trip-editor[open]) :is(.trip-shortcuts,.trip-shortcuts *,[data-jump]) { animation-play-state:paused !important; }
+dialog.trip-editor[open] {
+  width:min(clamp(880px,60vw,960px),100% - 24px);
+  height:min(840px,var(--editor-space,100dvh) * .86);
+  grid-template-columns:232px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto;
+  background:#fffef8; text-align:left; font-size:1.0625rem; line-height:1.62;
+}
+.trip-editor .talk-portrait {
+  --face:192px; grid-area:1/1/-1/2; display:flex; justify-content:center; align-items:flex-start;
+  padding-top:36px; border-right:1px solid var(--chat-line);
+  background:radial-gradient(ellipse 190% 58% at 5% 112%, #bcdec9 60%,transparent 61%),
+    radial-gradient(ellipse 134% 43% at 95% 80%, #d6edde 60%,transparent 61%),linear-gradient(165deg,#fff9eb,#e7f5e9);
+}
+.trip-editor .editor-head { border-bottom:1px solid var(--chat-line); }
+.trip-editor .editor-head h2 { font-size:1.28rem; color:#164737; }
+.trip-editor .editor-head > div:first-child { margin-right:auto; }
+.trip-editor .editor-head button { margin-left:0; flex:none; }
+.trip-editor .editor-head .talk-reset { font-size:1rem; background:transparent; }
+.trip-editor .edit-thread, .trip-editor form { grid-column:2; min-width:0; }
+.trip-editor .edit-thread { padding:22px; background:linear-gradient(160deg,#f4f9f0,#fdfbf3); overflow-anchor:none; }
+.trip-editor .edit-welcome { gap:14px; }
+.trip-editor .edit-welcome p { width:auto; margin:0; padding:16px 20px; background:#fff; box-shadow:0 4px 15px #1a523410; }
+.trip-editor .edit-welcome p::before { display:none; }
+.trip-editor .edit-welcome strong { color:#235d47; }
+.trip-editor .edit-reply p { background:white; color:#244936; border:1px solid #dceadf; border-top-left-radius:5px; }
+.trip-editor .edit-error p { color:#8b3026; border-color:#ffd8c0; }
+.trip-editor .edit-user { border-top-right-radius:5px; }
+.trip-editor .edit-reply p,.trip-editor .edit-user { max-width:88%; font-size:inherit; line-height:inherit; }
+.trip-editor .edit-extra { margin-left:0; }
+.trip-editor form { border-top:1px solid var(--chat-line); }
+.trip-editor .edit-thread:not(:has(.edit-user)) .edit-welcome:has(a) { min-height:100%; }
+@media (max-width:800px), (max-height:510px) {
+  .guide-heading-block .companion-launch { float:none; margin-left:auto; }
+  .companion-launch { --face:clamp(80px,22vw,96px); }
+  .companion-launch .trip-social { width:120px; height:50px; padding-inline:8px; font-size:1rem; }
+  dialog.trip-editor[open] {
+    --face:clamp(96px,29vw,120px);
+    grid-template-columns:var(--face) minmax(0,1fr);
+    width:100%; height:var(--editor-space,100dvh); border-radius:0; margin:auto;
+    padding-top:env(safe-area-inset-top); font-size:1rem;
+  }
+  .trip-editor .talk-portrait { --face:inherit; grid-area:1/1; padding:0; align-items:center; background:none; border:0; margin:8px 0 8px 8px; }
+  dialog.trip-editor[open] .editor-head { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:1px; border:0; padding:6px 7px 6px 16px; }
+  .trip-editor .editor-head h2 { font-size:1.05rem; }
+  .trip-editor .editor-head .talk-reset { padding:3px 7px; min-height:40px; justify-self:start; }
+  dialog.trip-editor .editor-head p { margin:1px 0; }
+  dialog.trip-editor .editor-head h2 { font-size:1.04rem; }
+  dialog.trip-editor[open] .editor-head .edit-close { grid-area:1/2; align-self:start; }
+  dialog.trip-editor[open] .editor-head .talk-reset { grid-area:2/1/3/-1; }
+  @media(max-width:360px) {
+    dialog.trip-editor[open] .editor-head { padding:4px 4px 4px 13px; }
+    .talk-title-long { display:none; }
+  }
+  .trip-editor .editor-head .edit-close { grid-area:1/2; align-self:start; }
+  .trip-editor .edit-thread,.trip-editor form { grid-column:1/-1; }
+  .trip-editor .edit-thread { padding:12px; border-top:1px solid var(--chat-line); }
+  .trip-editor .edit-reply p,.trip-editor .edit-user { max-width:95%; padding:10px 13px; }
+  dialog.trip-editor[open][data-short=true] { --face:96px; }
+  dialog.trip-editor[open][data-short=true] .editor-head p { display:block; font-size:.91rem; }
+  .trip-editor[data-short=true] .talk-portrait { margin-block:3px; }
+  .trip-editor[data-short=true] .edit-welcome p { font-size:1rem; }
+}
+
+/* 제안 본문이 길어져도 검토·확정은 스크롤 영역 바깥의 입력창과 함께 둔다. */
+.trip-editor .edit-reply p { white-space:pre-line; }
+.trip-editor .edit-hotel[data-selected=true] { border-color:#118462; box-shadow:0 0 0 2px #118462; }
+.trip-editor .edit-no-photo { color:#4d675d; background:#eef6ee; border-radius:12px; padding:10px; text-align:center; }
+.trip-editor .edit-hotel-main { margin-bottom:8px; }
+.trip-editor .apply-change {
+  display:grid; gap:10px; padding:12px 14px; margin-bottom:10px;
+  border-radius:16px; border:1px solid #9ecfb8; color:#114f3e;
+  background:linear-gradient(110deg,#e4f6ec,#f7fbef); box-shadow:0 3px 9px #1239200c;
+}
+.trip-editor .apply-change [role=status] { max-height:min(110px,var(--editor-space,100dvh) * .15); overflow:auto; }
+.trip-editor .apply-change strong { display:block; line-height:1.42; }
+.trip-editor .apply-change span { color:#356152; font-size:.95rem; }
+.trip-editor .apply-change .edit-actions { flex-wrap:nowrap; }
+.trip-editor .apply-change .edit-actions button { min-width:0; line-height:1.25; min-height:46px; padding:6px 12px; }
+.trip-editor .apply-change .edit-save { background:#07624e; box-shadow:0 3px 0 #0b4938; }
+.trip-updated {
+  color:#124f3b; background:#e3f6eb; border-left:4px solid #12835b; border-radius:12px;
+  padding:10px 14px; margin:8px 0; font-weight:700; overflow-wrap:anywhere;
+}
+.trip-updated svg { vertical-align:middle; margin-right:.4em; }
+.guide-schedule [data-changed] { outline:3px solid #138568; outline-offset:2px; }
+@media(max-width:600px) {
+  .trip-editor form:has(.apply-change) { padding:7px 9px calc(8px + env(safe-area-inset-bottom)); }
+  .trip-editor .apply-change { padding:9px; margin-bottom:7px; gap:6px; }
+  .trip-editor .apply-change .edit-actions { gap:8px; }
+}
+dialog.trip-editor[open][data-short=true] form { padding-block:5px; }
+.trip-editor[data-short=true] .apply-change { margin-bottom:5px; padding:5px 9px 7px; gap:4px; }
+.trip-editor[data-short=true] .apply-change [role=status] { max-height:2.9em; }
+.site .trip-editor[data-short=true] .edit-composer textarea { max-height:46px; }
+@media(max-width:760px) {
+  dialog.trip-editor[open][data-short=true]:has(.apply-change) .editor-head p { display:none; }
+}
+
+/* 사진 없는 후보는 빈 사진 칸을 남기지 않고 지점명과 거리부터 읽게 한다. */
+.edit-hotel-main:has(.edit-no-photo) { grid-template-columns:minmax(0,1fr); gap:6px; }
+.trip-editor .edit-no-photo { justify-self:start; padding:2px 10px; border-radius:20px; font-weight:650; }
+.trip-editor .edit-hotel .primary[aria-pressed=true] { background:#124c3e; }

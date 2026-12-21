@@ -5,6 +5,7 @@
 """
 import asyncio
 import sqlite3
+import json
 from datetime import date
 
 import pytest
@@ -158,6 +159,64 @@ def test_unknown_time_and_free_time_are_separate():
     assert day["free_minutes"] > 0 and day["buffer_minutes"] > 0
 
 
+@pytest.mark.parametrize("ident", [
+    "kto:129703", "kto:2706762", "kto:130525", "kto:1105911", "kto:1116975",
+])
+def test_new_year_closure_from_public_catalog(ident):
+    """같은 공개 자료로 일반안 핵심 방문과 보충안 후보에서 신정 휴관을 함께 거른다."""
+    place = ROWS[ident]
+    day = date(2027, 1, 1)
+    assert schedule.closed_reason(place, {}, day)
+    assert not schedule.neighbor_allowed(place, {}, ([], [], [], []), catalog.SearchFilter(),
+                                         day, False, strict=True)
+    plan, reason = example(ident, date=day.isoformat(), single_stop=True)
+    assert plan is None and "휴" in reason
+    assert not schedule.closed_reason(place, {"open_dates": [day.isoformat()]}, day)
+    assert not schedule.closed_reason(place, {}, None)
+    assert not schedule.closed_reason(place, {}, date(2027, 1, 5))
+
+
+def test_new_year_does_not_extend_an_expired_event():
+    tour = ROWS["kto:3473295"]
+    day = date(2027, 1, 1)
+    # 날짜 예외로 신정 휴무만 해제해도 이미 끝난 행사를 다시 편성할 수 없다.
+    assert schedule.listed_closure(tour.closed, day)
+    assert tour.event_end < day.isoformat()
+    assert "행사 기간" in schedule.closed_reason(tour, {"open_dates": [day.isoformat()]}, day)
+
+
+def test_new_year_weekend_exception_is_not_a_second_item():
+    # ‘단,’ 다음의 단서는 쉼표 앞 공휴일 조건과 함께 읽는다.
+    leisure = "매주 월요일~화요일 / 법정공휴일(단, 법정공휴일이 주말인 경우 주말도 운영)"
+    library = "매월 마지막 주 일요일 / 공휴일 (단, 일요일 제외) / 임시휴관일"
+    assert schedule.listed_closure(leisure, date(2027, 1, 1))
+    assert not schedule.listed_closure(leisure, date(2028, 1, 1))
+    assert schedule.listed_closure(library, date(2028, 1, 1))
+    assert not schedule.listed_closure(library, date(2034, 1, 1))
+    override = "일요일을 제외한 법정공휴일 (법정공휴일과 일요일이 겹칠 경우 휴관)"
+    assert schedule.listed_closure(override, date(2034, 1, 1))
+
+
+def test_published_weekend_item_is_not_an_assumed_booking():
+    for closed in ("주말 / 공휴일", "매주 토요일~일요일 / 법정 공휴일 ※ 단, 예약 시 영업 가능",
+                   "매주 토요일, 일요일 / 공휴일"):
+        place = ROWS[MUSEUM].model_copy(update={"closed": closed})
+        assert schedule.closed_reason(place, {}, date(2027, 1, 2))
+        assert schedule.closed_reason(place, {}, date(2027, 1, 3))
+        assert not schedule.closed_reason(place, {"open_dates": ["2027-01-02"]}, date(2027, 1, 2))
+        assert not schedule.closed_reason(place, {}, date(2027, 1, 5))
+    assert not schedule.listed_closure("매주 일요일 / 격주 토요일", date(2027, 1, 2))
+
+
+@pytest.mark.parametrize("closed", [
+    "음력 1월 1일", "11월 1일", "1월 11일", "1월 1일 특별 개관", "매주 화요일 (단, 공휴일인 경우 정상영업)",
+    "공휴일 제외", "[경매] 매주 일요일 / 1월 1일 / 설·추석 연휴[판매] 연중무휴",
+])
+def test_new_year_does_not_expand_a_different_closure(closed):
+    place = ROWS[MUSEUM].model_copy(update={"closed": closed})
+    assert not schedule.closed_reason(place, {}, date(2027, 1, 1))
+
+
 def test_published_club_hours_span_business_and_calendar_days():
     club = ROWS["seoul-guide:nb2"]
     def visit(day, clock):
@@ -238,25 +297,53 @@ def test_proposal_expiry_ownership_style_progress_and_relogin(tmp_path, monkeypa
         payload = {"option_id": offer(), "style": "P&J"}
         assert other.post("/api/plans", json=payload).status_code == 404
         assert first.post("/api/plans", json={**payload, "course": {"stop_ids": []}}).status_code == 422
+        option_url = f"/api/travel/options/{payload['option_id']}/density"
+        assert other.post(option_url, json={"style":"P"}).status_code == 404
+        assert first.post(option_url, json={"style":"P","course":sample}).status_code == 422
+        option = first.post(option_url, json={"style":"P"}).json()
+        assert option["option_id"] == payload["option_id"] and option["style"]=="P"
+        assert first.get("/api/plans").json()["plans"] == []
         plan = first.post("/api/plans", json=payload).json()
+        assert first.post(option_url, json={"style":"P"}).status_code == 404
         url = "/api/plans/" + plan["id"]
         assert first.post("/api/plans", json=payload).json() == plan
         assert other.get(url).status_code == 404 and other.get("/api/plans").json()["plans"] == []
-        assert other.patch(url+"/style", json={"style":"J"}).status_code == 404
+        assert other.patch(url+"/style", json={"style":"J"}).status_code in (404,405)
         assert other.patch(url+"/progress", json={"action":"finish","revision":0}).status_code == 404
-        for style in ("J", "P", "P&J"):
-            changed = first.patch(url+"/style", json={"style":style}).json()
-            assert changed == {**plan, "style":style}
-        assert first.patch(url+"/progress", json={"action":"next","revision":0}).json()["progress"]["visits"][MUSEUM] == "visited"
+        assert other.post(url+"/preview", json={"style":"P"}).status_code == 404
+        assert first.post(url+"/preview", json={"style":"P","course":sample}).status_code == 422
+        assert first.patch(url+"/style", json={"style":"J"}).status_code in (404,405)
+        for i, style in enumerate(("J", "P", "P&J")):
+            preview = first.post(url+"/preview", json={"style":style}).json()
+            assert preview["course"]["stop_ids"] == [MUSEUM, PALACE]
+            assert preview["course"]["fixed"] == sample["fixed"]
+            assert first.get(url).json() == plan  # 열람·미리보기만으로 저장 내용을 바꾸지 않는다.
+            assert preview["id"] == plan["id"] and preview["style"] == style
+            assert preview["version"] == 1 and preview["progress"]["revision"] == 0
+            data = {"style":style, "apply":True, "version":1, "revision":0}
+            assert first.patch(url+"/style", json=data).status_code in (404,405)
+            assert first.get(url).json() == plan
+        assert first.patch(url+"/progress", json={"action":"next","revision":1}).status_code == 409
+        changed = first.patch(url+"/progress", json={"action":"next","revision":0,"style":"P"}).json()
+        assert changed["progress"]["visits"][MUSEUM] == "visited"
         assert first.patch(url+"/progress", json={"action":"next","revision":0}).status_code == 409
         assert first.patch(url+"/progress", json={"action":"skip","revision":1}).status_code == 409
-        changed = first.patch(url+"/style", json={"style":"J"}).json()
+        assert first.patch(url+"/style", json=dict(data,version=1,revision=1)).status_code in (404,405)
         assert changed["version"] == 1 and changed["progress"]["revision"] == 1
+        assert changed["style"] == "P"
+        assert first.post(url+"/preview",json={"style":"J"}).json()["progress"] == changed["progress"]
         assert first.post("/api/logout").status_code == 204 and first.get(url).status_code == 401
         assert first.post("/api/login", json={"email":"phase9-0@example.com", "password":"course-test-only"}).status_code == 200
         assert first.get(url).json() == changed
         expired = offer()
         with db.database(write=True) as conn:
+            # 12차-10에서 저장한 원래 JSON 형식도 읽기·미리보기 과정에서 재작성하면 안 된다.
+            conn.execute("INSERT INTO travel_plans VALUES ('legacy',?,'prior',1,?,'P',?,0)",
+                         (plan["owner_id"], json.dumps(sample), json.dumps({"status":"planned","visits":dict.fromkeys(sample["stop_ids"],"pending"),"revision":0})))
             conn.execute("UPDATE travel_options SET expires_at=0 WHERE id=?", (expired,))
             assert "저장하지 않을" not in conn.execute("SELECT course_json FROM travel_options WHERE id=?", (expired,)).fetchone()[0]
+        legacy = "/api/plans/legacy"
+        assert first.get(legacy).json()["course"] == sample
+        assert first.post(legacy+"/preview", json={"style":"J"}).json()["course"]["stop_ids"] == sample["stop_ids"]
+        assert first.get(legacy).json()["course"] == sample
         assert first.post("/api/plans", json={"style":"P","option_id":expired}).status_code == 404

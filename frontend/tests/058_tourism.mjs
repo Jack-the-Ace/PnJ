@@ -1,7 +1,7 @@
 // 역할: 014의 격리 회원으로 장소·행사 조회와 개인화 추천 서버 응답을 실제 브라우저에 대조한다.
 // [수업 기반] 09 MCP 연동/01 github_mcp_client.py 81~98행의 응답 확인과 항목 순회.
 // 입력은 소량 확보한 정제 관광 자료와 실제 HTTP 응답이다. 모의 응답 없이 화면 캡처·검증 결과를 남긴다.
-import { placeKind } from '../src/218_place_kind.js'
+import { placeKind, placeLabel } from '../src/218_place_kind.js'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -31,7 +31,8 @@ async function verifyPhoto(card,original) {
     assert.equal(await frame.locator('figcaption a').count(),0)
     const type = placeKind(original)
     if (type==='일반음식점') assert.ok(original.category==='일반음식점' || original.activities?.includes('식사'))
-    assert.equal(await photo.getAttribute('alt'),(type==='디폴트'?'PnJ':type)+' 대표 일러스트')
+    // 저장 파일명과 화면의 대표 업종명은 다를 수 있다. 정확한 문구·확장자 대조는 219에서 따로 한다.
+    assert.equal(await photo.getAttribute('alt'),placeLabel(type)+' 대표 일러스트')
   }
 }
 

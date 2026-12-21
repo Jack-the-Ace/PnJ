@@ -1,0 +1,592 @@
+/* 역할: 공통 색·종이 질감과 여백을 한곳에서 정하고 기존 012·184·213의 화면 구조에 적용한다.
+   입력은 화면 크기·현재 선택과 처리 상태, 출력은 반응형 화면이다.
+   [수업 기반] 01_Python/01_basic.py 69~83의 이름별 값 관리. [추가 개념] CSS 사용자 속성, :focus-visible, 미디어 질의. */
+:root {
+  --ivory: #f8faf6;
+  --paper: #fff;
+  --green: #235440;
+  --ink: #20382f;
+  --muted: #51685c;
+  --line: #d8e6dd;
+  --sage: #e7f2e6;
+  --mint: #ddf2eb;
+  --blush: #fce7e0;
+  --sky: #e3f1fa;
+  --butter: #fff1c9;
+  --round: 26px;
+  --soft: 17px;
+  --pill: 999px;
+  --gutter: clamp(16px, 3vw, 36px);
+  --lift: 0 2px 4px #153b2905, 0 12px 30px #2147340a;
+  --press: inset 0 2px 1px #ffffff26, 0 3px 0 #163f2e, 0 6px 11px #1d4d3521;
+  /* [PnJ 적용] 서울의 낮 시안의 역할별 색과 크기. 일정·검사·바로가기도 같은 값으로 읽는다. */
+  --pnj-button-ink: #143f36;
+  --pnj-button-fill: #096350;
+  --pnj-button-edge: #063e34;
+  --pnj-button-border: #487a6c;
+  --pnj-button-mint: #def4e9;
+  --pnj-button-focus: #0764b2;
+  --pnj-button-h: 56px;
+  --pnj-button-r: 15px;
+  --pnj-button-rest: 0 1px 2px #153b2912, 0 3px 6px #1b493309;
+  --pnj-gold: #ffdf98;
+  --pnj-gold-border: #855814;
+  --pnj-gold-ink: #50340a;
+  --body: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-family: var(--body);
+  color: var(--ink);
+  background: var(--ivory);
+}
+
+/* 지도·차트 안의 축척이나 좌표 기준 요소에는 공통 터치 여백을 더하지 않는다. */
+.site {
+  background: radial-gradient(ellipse 65% 520px at 85% 0, #e1f3ea99, transparent),
+              radial-gradient(ellipse 40% 600px at 0 270px, #fff2de40, transparent);
+}
+.masthead { background: #ffffffed; border-color: var(--line); }
+.masthead-inner { min-height: 72px; }
+.brand { min-height: 44px; white-space: nowrap; }
+.brand-mark { border-radius: 50%; width: 39px; height: 39px; box-shadow: 0 2px 6px #173f3224; }
+.masthead nav { gap: 10px; flex-wrap: wrap; justify-content: end; }
+.section-context { font-size: .91rem; color: var(--green); letter-spacing: .01em; }
+.main-pad { padding-block: clamp(20px,3vw,44px) 56px; }
+h1, h2, h3 { text-wrap: pretty; letter-spacing: -.045em; line-height: 1.4; }
+h1, .travel-chat .chat-heading h1 {
+  font: 750 clamp(1.65rem,3.2vw,2.55rem)/1.35 var(--body);
+  letter-spacing: -.055em;
+}
+:where(button, input, select, textarea, summary) { border-radius: var(--soft); }
+:where(button, a, input, select, textarea, summary) { scroll-margin-block: 20px; }
+:where(button, a, input, select, textarea, summary):focus-visible,
+.site :is(.btn,.text-button,.back-link,summary,textarea):focus-visible {
+  outline: 3px solid #165d50; outline-offset: 3px;
+}
+.site .paper { border-radius: var(--round); box-shadow: var(--lift); }
+.site .btn {
+  min-height: 46px; padding: 11px 20px; font-size: 1rem; border-radius: var(--pill);
+  line-height: 1.45; text-align: center; letter-spacing: -.02em;
+}
+.site .btn.primary {
+  background: linear-gradient(#30674f,var(--green)); color: white; box-shadow: var(--press);
+}
+.site .btn.secondary { background: white; color: var(--green); border-color: #91b5a0; }
+.site .btn.primary:hover:not(:disabled) { background: #194631; }
+.site .btn.secondary:hover:not(:disabled) { background: var(--sage); }
+.site .btn.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px #152b2336; }
+.site .btn:disabled { background: #e8eeea; color: #526759; border-color: #d9e5db; opacity: 1; box-shadow: none; }
+.site .text-button, .site .back-link { color: var(--green); min-height: 44px; min-width: 44px; }
+.site :is(.error,.notice) { color: #8b3026; background: #fff0e8; border-radius: var(--soft); padding: 13px 16px; line-height: 1.6; }
+.site :is(.error,.notice):empty { display: none; }
+.site .notice button { border-radius: 50%; min-width: 44px; min-height: 44px; }
+.site :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  border-radius: var(--soft); min-height: 46px; font-size: 1rem; background-color: white; color: var(--ink);
+}
+.site :is(input,select,textarea):focus { outline: 3px solid var(--pnj-button-focus); outline-offset: 2px; border-color: var(--green); }
+.site ::placeholder { color: #64746e; opacity: 1; }
+.icon-tile { border-radius: 50%; min-width: 46px; height: 46px; background: var(--sage); color: var(--green); }
+.site[hidden] { display:none; }
+.site .footer { flex-wrap:wrap; }
+.footer .overview-link {
+  display:inline-flex; align-items:center; gap:8px; margin-left:auto; min-height:46px; padding:8px 16px;
+  border:1px solid #83a898; background:#fff; color:var(--pnj-button-ink); border-radius:var(--pnj-button-r);
+  font-size:1rem; font-weight:700; box-shadow:var(--pnj-button-rest); text-decoration:none;
+}
+.footer .overview-link:is(:hover,:focus-visible) { background:#dff1db; outline:2px solid #25654e; }
+@media(max-width:1280px) {
+  .site:has(.trip-shortcuts) .footer { padding-bottom:calc(var(--trip-bar,100px) + 24px); }
+}
+.footer { gap: 12px; padding-block: 23px; font-size: .875rem; color: var(--muted); }
+@media(max-width:700px) {
+  .masthead-inner { min-height: 64px; gap: 8px; }
+  .masthead .brand { gap: 7px; font-size: 27px; }
+  .brand-mark { width: 33px; height: 33px; }
+  .masthead nav { gap: 6px; }
+  .wrap { width: calc(100% - clamp(24px,7.5vw,40px)); }
+  .site .paper { --round: 21px; }
+  .site .btn { padding-inline: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 저장 중 비활성 ↔ 활성 전환에서 배경만 늦게 바뀌면 흰 글자가 회색 위에 남는다. */
+  .site .btn { transition: box-shadow .16s, transform .16s; }
+}
+
+/* 수첩 표지의 풍경과 첫 질문은 한 장면이다. 글이 길어지면 그림만 아래에 맞춘다. */
+.landing-hero {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  margin-top: clamp(16px,2.3vw,34px); padding: clamp(30px,4.3vw,60px) 6%;
+  border-radius: calc(var(--round) + 9px); border: 1px solid #ccdfd2;
+  box-shadow: var(--lift);
+  background: linear-gradient(104deg,#f3f9e8 4%,#e6f6ea 43%,#d7f1ee 70%,#daf0fc);
+}
+.hero-copy { position: relative; width: 50%; z-index: 1; }
+.hero-copy .section-context { gap: 7px; }
+.landing-hero .hero-copy h1 {
+  font: 800 clamp(2.5rem,4.55vw,4.3rem)/1.2 var(--body);
+  letter-spacing: -.073em; margin: 16px 0 20px;
+}
+.hero-copy h1 em { color: #287458; position: relative; white-space: nowrap; }
+.hero-copy h1 em::before {
+  content: ''; position: absolute; inset: 70% 0 4% 2%; z-index: -1;
+  background: #bce8ce; border-radius: 62% 36% 52% 45%; transform: rotate(-2deg);
+}
+.hero-copy p { font-size: clamp(1rem,1.5vw,1.125rem); color: #415c4e; line-height: 1.72; }
+.hero-copy strong { color: var(--green); }
+.hero-actions { margin-top: 26px; gap: 10px 22px; }
+.cover-scene { position: absolute; bottom: 0; right: 0; width: 59%; aspect-ratio: 680/500; max-height: 100%; }
+.seoul-walk { position: absolute; width: 100%; bottom: 0; right: 0; mask-image: linear-gradient(to right,transparent,#000 18%); }
+.cover-scene .trip-present { position: absolute; bottom: -4%; left: 20%; width: 63%; }
+.cover-scene .trip-present img { filter: drop-shadow(0 8px 14px #374f4518); }
+.cover-hello {
+  position: absolute; display: flex; align-items: center; gap: 6px; top: 12%; right: 60%;
+  background: white; border-radius: 22px 22px 5px 22px; color: var(--green);
+  padding: .88em 1.2em; font-size: clamp(.88rem,1.38vw,1.1rem); font-weight: 700;
+  white-space: nowrap; letter-spacing: -.04em; box-shadow: 0 4px 0 #7fab9526,0 8px 18px #56805c14;
+}
+.cover-hello svg { color: #548746; }
+.guide { border: none; padding-top: clamp(26px,3.2vw,45px); }
+.guide-heading { color: var(--green); margin-bottom: 17px; }
+.guide-heading h2 { font-size: clamp(1.18rem,2vw,1.45rem); }
+.guide-grid { background: none; border: 0; gap: 16px; }
+.guide-grid article, .guide-grid article + article {
+  padding: clamp(17px,1.8vw,27px); gap: 16px; border: 1px solid var(--line);
+  background: #fff; border-radius: var(--round); box-shadow: var(--lift);
+}
+.guide-grid h3 { font-size: 1.13rem; }
+.guide-grid p { font-size: .95rem; line-height: 1.65; }
+.guide-grid .icon-tile { color: #315948; background: var(--mint); }
+.guide-grid .gold { color: #8b4b35; background: var(--blush); }
+.guide-grid .mint { color: #335e7a; background: var(--sky); }
+.guide-grid .desktop-br { display: none; }
+.guide .source-note { font-size: 1rem; line-height: 1.65; margin: 18px 6px; }
+
+.travel-home h1 { margin-top: 8px; }
+.travel-home .home-grid { margin-top: 26px; grid-template-columns: minmax(0, .85fr) minmax(0,1.65fr); }
+.travel-home .home-grid > section {
+  padding: var(--gutter); border-radius: var(--round); position: relative; isolation: isolate;
+}
+.travel-home .home-chat { background: linear-gradient(115deg,#f4fbf6,#dff3eb); border-color: #beded1; }
+.home-chat .map-mount {
+  position: absolute; z-index: -1; width: 43%; right: 3%; top: 50%;
+  transform: translateY(-50%) rotate(4deg); pointer-events: none;
+}
+.home-chat .map-sheet { border-radius: 19px; background: #fff; padding: 10px; }
+.home-chat .cover-map { border-radius: 12px; }
+.home-chat .map-heading span + span { display: none; }
+.travel-home .home-chat :is(h2,p,.action-row) { max-width: 52%; }
+.travel-home .home-grid h2 { font-size: clamp(1.34rem,2.1vw,1.8rem); }
+@media(max-width:1050px) {
+  .home-chat .map-mount { display: none; }
+  .travel-home .home-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .travel-home .home-chat :is(h2,p,.action-row) { max-width: none; }
+}
+@media(max-width:860px) {
+  .landing-hero { padding-inline: 4%; }
+  .hero-actions { gap: 12px 14px; }
+  .cover-hello { top: 2%; }
+}
+@media(max-width:740px) {
+  .landing-hero { flex-direction: column; text-align: center; padding: 24px 0 0; gap: 0; border-radius: var(--round);
+    background: linear-gradient(#f3faeb,#e7f7eb 50%,#cdebec); }
+  .hero-copy { width: 100%; padding-inline: 10px; }
+  .hero-copy :is(.hero-actions,.section-context) { justify-content: center; }
+  .landing-hero .hero-copy h1 { margin: 12px 0; font-size: clamp(2rem,9vw,2.6rem); }
+  .hero-copy .hero-actions { margin-top: 16px; }
+  .hero-copy p { font-size: .96rem; margin-inline: auto; }
+  .cover-scene { position: relative; width: min(100%,460px); margin-top: 10px; }
+  .cover-hello { display: none; }
+  .seoul-walk { mask-image: none; }
+  .travel-home .home-grid, .guide-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .travel-home .home-grid .home-chat { grid-row: 1; }
+  .guide-grid article { display: flex; }
+}
+
+/* 대화 입력과 상대 표정은 기존 그리드에서 유지한다. 진행 순서는 색과 번호·완료 표시를 함께 쓴다. */
+.travel-chat .chat-heading { align-items: center; margin: 8px 0 24px; }
+.travel-chat .chat-steps { gap: 6px; flex-wrap: wrap; font-size: .93rem; letter-spacing: -.02em; }
+.chat-steps li, .chat-steps li[aria-current] { padding: 6px; gap: 6px; font-weight: 650; }
+.chat-steps li + li::before { content: none; }
+.chat-steps li span {
+  display: grid; place-items: center; background: white; width: 24px; height: 24px;
+  border-radius: 50%; font: 700 .86rem/1 var(--body); color: var(--green); border: 1px solid #c4d9cb;
+}
+.chat-steps li[aria-current] { background: none; color: var(--green); font-weight: 800; }
+.chat-steps li[aria-current] span { background: var(--green); color: white; border-color: var(--green); }
+.chat-steps .is-done span { background: var(--mint); }
+.travel-chat .chat-panel { min-width: 0; background: linear-gradient(150deg,#f7fcf8,white 50%); }
+.travel-chat .chat-panel.chat-welcome { background: #fff; }
+/* [PnJ 적용] 첫 기분 카드에서만 장식용 풍경을 읽는다. 인물은 기존 img, 지연·오류 때는 원래 바탕색을 쓴다. */
+.chat-welcome .friend-opener .friend-greeting {
+  background: linear-gradient(to right, transparent 91%, var(--mood-edge, transparent)),
+    url('./images/Seoul/Seoul-mood-day.webp') center / cover no-repeat,
+    linear-gradient(#dff5f2,#f9f7df);
+  border-radius: var(--round) 0 0 var(--round);
+}
+/* 세로로 긴 태블릿 카드에서도 왼쪽의 남산타워가 잘리지 않도록 배경만 조정한다. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .chat-welcome .friend-opener .friend-greeting { background-position: 15% center; }
+}
+.friend-opener > span:last-child {
+  background: var(--sage); padding: 6px 10px; border-radius: var(--pill);
+  font-size: .88rem; line-height: 1.5; color: var(--green); text-decoration: none;
+}
+.friend-opener:hover > span:last-child { text-decoration: underline; }
+.travel-chat .chat-welcome .guide-bubble { margin: 8px 0 0; letter-spacing: -.04em; }
+.chat-compose textarea {
+  padding: 16px 18px; border-color: #9db9ac; box-shadow: inset 0 2px 6px #19483309;
+}
+.site .chat-compose textarea { background: #f8fbf8; }
+.site .chat-compose textarea:focus { background: white; }
+.chat-compose-actions .text-button { font-size: .95rem; text-underline-offset: 4px; }
+.travel-chat .chat-compose-actions .primary { min-width: 110px; }
+.chat-panel:not(.chat-welcome) .guide-bubble {
+  padding: 14px 19px; border-radius: 8px 21px 21px; background: var(--mint);
+  color: #173f34; font-size: 1.04rem;
+}
+.chat-reply { align-items: center; max-width: min(96%, 680px); gap: 8px; }
+.chat-reply p { min-width: 0; background: #fff1dc; color: #4e402d; border-radius: 21px 8px 21px 21px; }
+.chat-return .chat-history summary, .chat-results summary, .chat-refine summary {
+  min-height: 44px; cursor: pointer; line-height: 1.6; font-size: .94rem;
+}
+.chat-dates .chat-date-fields label { color: var(--green); font-size: .96rem; }
+.chat-date-fields input { border-color: var(--pnj-button-border); }
+.chat-dates .chat-period { color: var(--green); font-size: 1rem; font-weight: 650; }
+.chat-dates small.subtle { display: inline-block; margin-top: 10px; line-height: 1.6; }
+@media(max-width:700px) {
+  .travel-chat .chat-heading { margin: 7px 0 16px; gap: 12px; }
+  .travel-chat .chat-steps { gap: 1px; font-size: .84rem; }
+  .chat-steps li, .chat-steps li[aria-current] { padding: 5px 7px 5px 5px; gap: 4px; }
+  .chat-steps li span { width: 20px; height: 20px; font-size: .78rem; }
+  .chat-panel:not(.chat-welcome) { padding: 16px; }
+  .chat-welcome .friend-opener .friend-greeting {
+    /* 모바일의 아래쪽 마스크와 별개로 풍경 오른쪽만 흰 입력 영역에 연결한다. */
+    --mood-edge: #fff;
+    border-bottom-left-radius: 0;
+  }
+  .chat-panel:not(.chat-welcome) .guide-bubble, .chat-reply p { padding: 12px 14px; font-size: 1rem; }
+  .chat-date-fields { gap: 10px; }
+  .chat-date-fields input { padding-inline: 7px; }
+  .chat-reply { display: grid; justify-items: end; }
+  .chat-return .chat-history summary { padding-top: 12px; }
+}
+@media(max-width:385px) {
+  .chat-steps li:not([aria-current],.is-done) span { display: none; }
+  .chat-date-fields { grid-template-columns: minmax(0,1fr); }
+}
+
+/* 추천 수가 모자라면 빈 열을 만들지 않고 실제 코스 아래에서 조건 변경을 돕는다. */
+.chat-results .chat-result-heading {
+  background: linear-gradient(110deg,var(--mint),#f5faf6);
+  padding-inline: var(--gutter); border-radius: var(--round); border: 1px solid var(--line); min-height: 0;
+}
+.chat-results .trip-headline { padding-block: 22px; }
+.trip-headline h2 { margin: 3px 0 7px; font-size: clamp(1.45rem,2.4vw,2rem); }
+.trip-headline .subtle, .trip-help .chat-save-hint { font-size: 1rem; line-height: 1.65; }
+.chat-results .trip-help { margin: 6px 0 14px; align-items: center; }
+.chat-results .chat-course-grid { gap: 20px; }
+.chat-course-grid:empty { display: none; }
+.chat-results .chat-shortage {
+  grid-column: 1/-1; border: 1px dashed #abc5b6; background: #f5faf2; border-radius: var(--soft); padding: 17px 22px;
+}
+.chat-shortage p { font-size: .96rem; margin-bottom: 0; }
+.chat-card-image .place-frame, .saved-preview .place-frame { border-radius: var(--soft); }
+.chat-card-image .place-view figcaption, .saved-preview .place-view figcaption { font-size: .82rem; color: var(--muted); line-height: 1.6; min-height: 0; }
+.chat-route li + li { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.chat-route li .route-date { color: #466556; font-size: .88rem; font-weight: 700; }
+.chat-route small { font-size: .9rem; margin-block: 3px; }
+.course-actions .course-schedule summary, .site .course-actions .btn {
+  padding: 10px 6px; border-radius: var(--pill); font-size: .93rem; line-height: 1.5; min-height: 46px;
+}
+.course-actions .course-schedule summary { background: var(--sage); }
+.chat-results .visit-caution, .trip-page .visit-caution { color: #80431d; font-size: .93rem; line-height: 1.6; }
+.chat-results .chat-notes { font-size: .95rem; margin-block: 16px 10px; }
+@media(min-width:901px) {
+  .chat-course-grid[data-count="2"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .chat-course-grid[data-count="1"] { grid-template-columns: minmax(0,1fr); }
+  .chat-course-grid[data-count="1"] .chat-course {
+    display: grid; grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);
+    grid-template-rows: auto 1fr; align-items: start;
+  }
+  .chat-course-grid[data-count="2"] .place-frame { aspect-ratio: 2.1; }
+}
+@media(max-width:800px) {
+  .chat-results .chat-result-heading { padding: 14px 16px; }
+  .trip-headline .subtle, .trip-help .chat-save-hint { font-size: .96rem; }
+  .chat-results .trip-headline { padding: 0; }
+}
+
+/* 저장 전 비교와 실제 일정은 서버의 선택 상태를 사용한다. 아래 약도는 248의 좌표와 조작 영역을 유지한다. */
+.trip-guide .guide-heading-block { padding-bottom: 17px; }
+.guide-heading-block h1 { margin: 8px 0; font-family: var(--body); font-weight: 750; }
+.guide-heading-block .trip-stop-line { color: #2a5140; font-weight: 600; line-height: 1.72; }
+.trip-guide .trip-brow, .trip-saved .trip-brow {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; font-size: .94rem;
+}
+.trip-page .saved-mark, .trip-page .guide-day span, .trip-saved .trip-brow b {
+  background: transparent; color: var(--green); margin: 0; padding: 4px 0;
+}
+.trip-page .guide-day span { padding-left: 10px; border-left: 4px solid var(--green); border-radius: 0; }
+/* 저장 안내 옆에 떠 있는 초상화 아래로 펼침 행이 가려지지 않도록 독립 영역에 배치한다. */
+.guide-heading-block .trip-why { display: flow-root; }
+.trip-guide .plan-mode { margin: 15px 0 18px; }
+.plan-mode .guide-views { margin: 0; }
+.trip-guide .style-switch {
+  background: #e4eee5; border-radius: var(--pill); margin: 4px 0;
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  box-shadow: inset 0 2px 3px #3b765318, 0 1px 0 white;
+}
+.style-switch button, .mode-days button {
+  border-radius: var(--pnj-button-r); min-width: 44px; min-height: 46px; font-size: 1rem;
+  color: var(--pnj-button-ink); line-height: 1.5; background: white;
+  border: 1px solid var(--pnj-button-border); box-shadow: var(--pnj-button-rest);
+}
+.style-switch button { gap: 6px; padding: 10px 5px; min-height: 50px; }
+.style-switch button strong { font-family: var(--body); font-weight: 800; font-size: 1.07rem; }
+.style-switch [aria-pressed=true], .mode-days button[aria-pressed=true] {
+  color: white; background: var(--green); border-color: var(--green);
+  box-shadow: inset 0 2px 0 #ffffff15, 0 2px 0 #163d2d;
+}
+.style-switch button:disabled { opacity: 1; cursor: default; }
+.style-switch button:disabled:not([aria-pressed=true]) { color: var(--muted); background: #e8eeea; box-shadow: none; }
+.style-hint span { font-size: .93rem; color: var(--muted); }
+.mode-summary {
+  background: var(--paper); box-shadow: var(--lift); border: 1px solid var(--line);
+  margin-bottom: 20px; border-radius: var(--round); padding: 18px var(--gutter) 12px;
+}
+.mode-days { margin-bottom: 12px; gap: 8px; }
+.mode-days button {
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  padding: 8px 18px;
+}
+.mode-days button[aria-pressed] { min-width: 6rem; }
+.mode-days .mode-scroll { border-color: var(--pnj-button-border); padding-inline: 12px; text-underline-offset: 3px; }
+.mode-days .mode-scroll:hover { background: var(--sage); }
+.mode-summary > .mode-stats {
+  background: linear-gradient(110deg, #e8f5ea,#e4f4ef); border-radius: var(--soft);
+  padding: 17px 0; gap: 0;
+}
+.mode-summary > .mode-stats > div { padding: 0 clamp(12px,2.1vw,28px); }
+.mode-summary > .mode-stats > div + div { border-left: 1px solid #c4ddce; }
+.mode-summary > .mode-stats dt {
+  color: #34604e; font-size: .95rem; font-weight: 650; display: flex; gap: 7px; align-items: center;
+}
+.mode-summary > .mode-stats dd { font-size: clamp(1.25rem,2vw,1.6rem); font-weight: 750; line-height: 1.4; }
+.mode-stats dd { letter-spacing: -.02em; }
+.mode-summary summary, .request-proof summary, .mode-options summary { min-height: 44px; }
+.mode-summary .trip-notes { margin-top: 2px; }
+.mode-summary p.mode-path { font-size: .99rem; margin-block: 10px; line-height: 1.7; }
+.trip-guide > .trip-notes, .chat-results .chat-notes {
+  padding: 13px 20px 13px 36px; background: #fff5df; border-radius: var(--soft);
+  color: #694722; font-size: .95rem; line-height: 1.65; margin-bottom: 18px;
+}
+.guide-day { margin-bottom: 14px; }
+.guide-columns .request-proof {
+  background: #eef6eb; border-color: #d5e5d4; border-radius: var(--soft);
+}
+.request-proof li { padding-block: 12px; font-size: .94rem; }
+.request-proof li b { font-size: .86rem; }
+.request-proof li p { font-size: .92rem; line-height: 1.65; }
+.request-proof li:is([data-status=check],[data-status=conflict]) b {
+  display: inline-block; padding: 2px 7px; background: #fff1d1; color: #83420e; border-radius: 10px;
+}
+.guide-schedule .mode-map { background: var(--paper); border: 1px solid var(--line); border-radius: var(--round); box-shadow: var(--lift); margin-bottom: 23px; }
+.guide-schedule .mode-map summary { padding-left: 4px; color: var(--green); }
+.guide-schedule .paper { box-shadow: none; border-radius: var(--soft); }
+.day-visit .day-why { font-size: 1rem; line-height: 1.65; }
+.guide-schedule .day-note[data-status=free] { background: var(--mint); border-radius: var(--soft); }
+.trip-page .trip-list { gap: 20px; }
+.saved-preview .trip-saved { border-radius: var(--soft); }
+.saved-preview .trip-saved h2 { color: var(--green); margin-block: 9px 6px; }
+.saved-preview .trip-saved p { color: var(--muted); line-height: 1.7; }
+.saved-copy { display: grid; grid-template-columns: minmax(0,1fr) auto; width: 100%; column-gap: 10px; }
+.saved-dates { display: inline-flex; flex-wrap: wrap; gap: 3px 10px; }
+.saved-copy :is(p,h2) { grid-column: 1 / -1; }
+.saved-copy .saved-open { grid-column: 2; grid-row: 1; margin: 0; align-self: start; }
+.saved-open {
+  min-height: 46px; padding: 8px 17px; border-radius: var(--pnj-button-r); background: var(--pnj-button-mint);
+  color: var(--pnj-button-ink); border: 1px solid var(--pnj-button-border); box-shadow: var(--pnj-button-rest);
+}
+.trip-saved:hover .saved-open, .trip-saved:focus-visible .saved-open { color: white; background: var(--green); text-decoration: none; }
+.chat-results .chat-result-heading[data-empty=true] { background: #fff3da; border-color: #efdeb6; }
+.chat-panel:has(.chat-return) .chat-history[open] summary { margin-bottom: 14px; }
+@media(max-width:760px) {
+  .trip-guide .guide-nav { gap: 5px 12px; }
+  .trip-guide .guide-nav .proof-language { padding-inline: 10px; }
+  .trip-guide .style-switch { margin: 0; width: 100%; }
+  .style-switch button { display: grid; justify-items: center; gap: 3px; padding: 8px 3px; line-height: 1.2; }
+  .style-switch button svg { display: none; }
+  .style-switch button[aria-pressed=true] strong::before { content: '✓ '; font-size: .85em; }
+  .style-switch span { font-size: .86rem; }
+  .style-hint { padding-block: 8px; }
+  .trip-guide .plan-mode { gap: 8px; }
+  .mode-summary { padding: 14px 13px 8px; }
+  .mode-summary > .mode-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 0; padding-block: 14px; }
+  .mode-summary > .mode-stats > div:nth-child(3) { border-left: 0; }
+  .mode-summary > .mode-stats dt { gap: 4px; font-size: .88rem; }
+  .mode-days { gap: 5px; }
+  .mode-days button[aria-pressed] { min-width: min(5.5rem,30%); padding-inline: 6px; font-size: .9rem; }
+  .saved-copy .saved-open { font-size: .9rem; padding-inline: 12px; }
+  .saved-copy .trip-brow { display: contents; font-size: .88rem; }
+  .saved-copy .trip-brow b { justify-self: start; align-self: center; }
+  .saved-dates { grid-column: 1/-1; margin-top: 7px; }
+  .saved-copy .saved-open { justify-self: end; max-width: 9em; }
+  .mode-days .mode-scroll { margin: 3px 0; padding: 6px 10px; font-size: .95rem; }
+  .trip-guide .trip-brow { font-size: .88rem; }
+  .guide-columns { gap: 18px; }
+  .saved-preview .trip-saved { padding-block: 14px 6px; }
+}
+@media(max-width:380px) {
+  .mode-days button { padding-inline: 10px; }
+  .mode-summary > .mode-stats > div { padding-inline: 8px; }
+  .mode-summary > .mode-stats dt svg { display: none; }
+}
+
+/* 007~074의 이동·확정 동작. 전신·대화 입력·약도·고정 메뉴는 각각의 좌표와 여백을 유지한다. */
+.site :is(.btn.secondary, .back-link, .text-button, .chat-edit, .masthead nav a, .notice button):not(:where(dialog *, .friend-setting *, .chat-compose *)) {
+  min-width: 44px; min-height: 46px; max-width: 100%; padding: 8px 15px;
+  border: 1px solid var(--pnj-button-border); border-radius: 12px;
+  background: white; color: var(--pnj-button-ink); box-shadow: var(--pnj-button-rest);
+  font: 700 1rem/1.42 var(--body); letter-spacing: -.025em; text-align: center;
+  text-decoration: none; white-space: normal; gap: 7px;
+}
+.site .btn.primary:not(:where(dialog *, .chat-compose *)) {
+  min-height: var(--pnj-button-h); max-width: 100%; border-radius: var(--pnj-button-r);
+  padding: 10px 21px; font-size: 1.15rem; font-weight: 750; line-height: 1.4;
+  background: var(--pnj-button-fill);
+  border-color: #065341; color: white;
+  box-shadow: inset 0 1px #ffffff38, 0 2px var(--pnj-button-edge), 0 5px 10px #05433412;
+}
+.site .btn.primary:not(:where(dialog *, .chat-compose *)):hover:not(:disabled) { background: #054d3c; }
+.site .masthead nav a[aria-current] {
+  background: var(--pnj-button-mint); border-color:#629683; text-decoration:none;
+}
+.site .notice button[aria-label] { flex: none; min-height: 44px; padding: 0; border-radius: 50%; font-size: 1.4rem; }
+.site :is(.btn,.text-button,.back-link,.chat-edit,.masthead nav a,.notice button):not(:where(dialog *, .friend-setting *, .chat-compose *)):hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px currentColor, 0 3px 8px #18443418;
+}
+.site :is(.chat-dates .text-button, .trip-progress .action-row .secondary, .stay-confirm .secondary, .mind-actions .text-button) {
+  background: var(--pnj-button-mint); border-color: #356958;
+}
+.site :is(.chat-reply .chat-edit, .chat-results .text-button) {
+  background: var(--pnj-button-mint); border-color: var(--pnj-button-border); color: var(--pnj-button-ink);
+  box-shadow: var(--pnj-button-rest); flex-shrink: 0;
+}
+.site :is(.chat-turns .chat-edit, .mind-memory .text-button) {
+  color: #8a281e; background: #fff0ea; border-color: #9f483a; box-shadow: 0 2px #e4b5ac;
+}
+.site :is(.btn, .text-button, .chat-edit):disabled:not(:where(dialog *, .friend-setting *, .chat-compose *)) {
+  color: #465c51; background: #e0e9e3; border-color: #64796d;
+  opacity: 1; cursor: not-allowed; box-shadow: none;
+}
+.site :is(.btn,.text-button,.back-link,.chat-edit,.masthead nav a,.notice button,
+  .mode-days button,.style-switch button,.switcher button,.trip-shortcuts button,.info-choices button,
+  .compare-tabs button,.second-night,.info-close,.mode-map button,summary):not(:where(dialog *, .friend-setting *, .chat-compose *)):active:not(:disabled) {
+  box-shadow: inset 0 2px 4px #152b2350;
+}
+.site :is(.btn,.text-button,.back-link,.chat-edit,.masthead a,.notice button,.mode-days button,
+  .style-switch button,.switcher button,.compare-tabs button,.mode-map :is(button,a),summary,a[href]):not(:where(dialog *, .friend-setting *, .chat-compose *)):focus-visible {
+  outline: 3px solid var(--pnj-button-focus); outline-offset: 2px;
+}
+.site .main-pad details:not(:where(dialog *, .trip-hint *, .mode-map)) > summary {
+  cursor: pointer; min-height: 46px; margin-block: 6px; padding: 10px 12px;
+  line-height: 1.5; font-size: 1rem; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere;
+  border: 1px solid var(--pnj-button-border); border-radius: 12px;
+  color: var(--pnj-button-ink); background: #f7fcf9; box-shadow: var(--pnj-button-rest);
+}
+.site .main-pad details:not(:where(dialog *, .trip-hint *)) > summary::marker {
+  color: var(--pnj-button-fill);
+}
+.site .main-pad details[open]:not(:where(dialog *, .trip-hint *, .mode-map)) > summary {
+  background: var(--pnj-button-mint); box-shadow: inset 3px 0 var(--pnj-button-fill);
+}
+.trip-guide .style-switch { border-radius: 19px; gap: 6px; }
+.site .trip-guide .mode-map > summary {
+  min-height: 46px; margin-block: 6px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--pnj-button-border);
+  background: #f7fcf9; box-shadow: var(--pnj-button-rest);
+}
+/* 약도 옆 재생 제어와 접기 행의 클릭 영역을 분리한다. 그림 안 마커의 좌표는 바꾸지 않는다. */
+.trip-guide .mode-map[open]:has(> button) > summary { margin-right: 108px; }
+.trip-guide .mode-map > button {
+  top: 6px; min-height: 46px; min-width: 98px; border-radius: 12px; font-size: .95rem;
+  color: var(--pnj-button-ink); border-color: var(--pnj-button-border); box-shadow: var(--pnj-button-rest);
+}
+.mode-map .route-stop-list button {
+  width: 44px; height: 44px; font-size: .95rem;
+  border: 1px solid #214735; box-shadow: inset 0 0 0 3px white;
+}
+.mode-map .route-stop-list button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--pnj-gold); outline: 2px solid #8a391d; }
+.mode-map .route-stop-list li:last-child:not(:first-child) button, .mode-map .route-stop-list li.is-active button { background: #9c3c1b; }
+@container (max-width: 440px) {
+  .trip-guide .mode-map[open]:has(> button) > summary { margin-right: 0; }
+  .trip-guide .mode-map > button { position: static; margin: 4px 0 12px; }
+}
+.site :is(.place-links,.facility,.tourism-source,.compare-open,.info-detail,.mode-map,.weather-decision,.day-note,.trip-leg,
+  .place-view figcaption,.trip-facts,.request-proof,.day-visit h3,.trip-attribution,.visit-facts) a[href]:not(.place-frame,:where(dialog *)) {
+  display: inline-flex; min-height: 44px; min-width: min(44px, 100%); max-width: 100%; align-items: center;
+  text-decoration: underline; text-underline-offset: 3px; color: #20513d;
+}
+/* 이전 관광·마음 화면의 장소 제목도 지점별 외부 링크다. 지도 마커는 좌표를 유지한다. */
+.site .paper a.place-search {display:inline-block;min-height:44px;min-width:min(44px,100%);max-width:100%;align-content:center;overflow-wrap:anywhere;}
+.site .place-view figcaption a[href]:not(.place-frame) { display: block; padding-block: 10px; font-size: .875rem; }
+.site a.place-frame { outline: 1px solid var(--pnj-button-border); outline-offset: 1px; }
+.site :is(.mind-reuse, .tourism-search, .trip-form) label:has(input[type=checkbox]) {
+  display: flex; align-items: center; gap: 9px; min-height: 46px; cursor: pointer;
+}
+.site :is(.mind-reuse, .tourism-search, .trip-form) input[type=checkbox] { width: 21px; height: 21px; accent-color: var(--green); }
+.trip-progress > div, .chat-results .trip-controls { min-width: 0; max-width: 100%; }
+.stay-confirm .trip-controls, .chat-result-heading > .trip-controls, .trip-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.stay-confirm .trip-controls { margin-top: 10px; }
+.trip-confirm p { flex-basis: 100%; }
+.chat-dates .chat-compose-actions { margin-top: 16px; gap: 12px; }
+.site .chat-dates .chat-compose-actions .text-button { min-height: 50px; }
+@media(max-width:760px) {
+  :root { --pnj-button-h: 54px; }
+  .site .btn.primary:not(:where(dialog *, .chat-compose *)) { font-size: 1.0625rem; padding-inline: 15px; }
+  .site .masthead nav a { padding-inline: 9px; gap: 4px; font-size: .94rem; }
+  .trip-guide .guide-nav { row-gap: 10px; }
+}
+@media(max-width:420px) {
+  .site .chat-dates .chat-compose-actions :is(.btn.primary,.text-button) { flex: 1 1 auto; padding-inline: 8px; }
+  .site .chat-dates .chat-compose-actions .text-button { min-height: var(--pnj-button-h); }
+  .site .hero-actions { gap: 12px; }
+  .site .hero-actions .text-button { padding-inline: 10px; }
+}
+
+/* 공통 이동과 보조 설명은 얇은 윤곽으로, 전송·선택은 진한 면으로 구분한다. */
+.site .masthead nav a:not([aria-current]) { border-color:#aec9bd; }
+.site .masthead nav a:not([aria-current]):hover { background:#edf8f1; }
+.site :is(.guide-grid,.home-grid,.account-grid,.tourism-page,.rec-page,.mind-form,.page-title) p {
+  text-wrap:pretty; word-break:keep-all; overflow-wrap:anywhere;
+}
+.site .main-pad :is(.tourism-search,.mind-form) :is(input,select,textarea),
+.site .chat-compose textarea { border-color:#7c9f90; background:#fbfdfc; }
+.site .main-pad :is(.tourism-search,.mind-form,.chat-compose) :is(input,select,textarea):focus {
+  border-color:var(--green); background:white;
+}
+.site .mind-guide { border-color:#89bfa9; background:#e8f5ed; border-radius:var(--soft); }
+.site .mind-guide .icon-tile { background:white; color:var(--green); }
+.site .saved-trips .page-title { row-gap:14px; }
+.site .guide .quiet-details, .site .chart-card .quiet-details { color:var(--muted); margin:14px 0 0; }
+.site :is(.guide,.chart-card) .quiet-details > summary {
+  display:flex; gap:9px; align-items:center; width:fit-content; min-height:44px; cursor:pointer;
+  margin:0; padding:6px 4px; border:0; background:transparent; box-shadow:none; color:var(--green);
+  font-size:1rem; font-weight:650;
+}
+.quiet-details > summary::-webkit-details-marker,.trait-info > summary::-webkit-details-marker { display:none; }
+.site .quiet-details > summary { list-style:none; }
+.site .quiet-details > summary::after,.trait-info > summary::after {
+  content:""; display:inline-block; width:.46em; height:.46em; flex:none;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg);
+}
+.site .quiet-details[open] > summary::after,.trait-info[open] > summary::after {
+  transform:translateY(2px) rotate(225deg);
+}
+.site .trip-why.quiet-details > summary { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+@media (max-width:700px) {
+  .site .masthead-inner { flex-wrap:wrap; padding-block:8px; }
+  .site .masthead nav { margin-left:auto; max-width:100%; }
+  .site .masthead nav a { padding-inline:11px; }
+  .site .guide-grid article { align-items:center; }
+}

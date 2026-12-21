@@ -53,7 +53,7 @@ function Interpretation({ result, headingRef }) {
   </section>
 }
 
-export default function Mind({ previous, onRemember }) {
+export default function Mind({ previous, onRemember, openPlan }) {
   const [text, setText] = useState('')
   const [reuse, setReuse] = useState(false)
   const [result, setResult] = useState(null)
@@ -133,14 +133,14 @@ export default function Mind({ previous, onRemember }) {
     <div className="mind-compose">
       <aside className="mind-guide">
         <span className="icon-tile gold"><Icon name="leaf" size={22}/></span>
-        <h2><FriendName/></h2><p>지금 어떤 하루를 보내고 있나요? 기분은 잠시 비워 두고, 하고 싶은 일만 이야기해도 좋아요.</p>
+        <h2><FriendName/></h2><p>하고 싶은 일만 들려주셔도 좋아요.</p>
       </aside>
       <form className="paper mind-form" onSubmit={event => { event.preventDefault(); analyze(false) }}>
         <label htmlFor="mind-text">지금의 마음과 여행 희망</label>
         <textarea id="mind-text" autoComplete="off" maxLength={1000} rows={4} value={text} disabled={busy}
           onChange={event => setText(event.target.value)} placeholder="예를 들어, 지쳤지만 춤추고 싶어. 술은 마시고 싶지 않아."
           aria-describedby="mind-privacy"/>
-        <div className="mind-help"><p id="mind-privacy">원문은 분석 후 저장하지 않아요. 평소 성향 프로필은 그대로예요.</p>
+        <div className="mind-help"><p id="mind-privacy">원문은 저장하지 않아요. 평소 성향도 유지돼요.</p>
           <span>{text.length}/1000</span></div>
         {previous && <div className="mind-reuse">
           <label><input type="checkbox" checked={reuse} disabled={busy} onChange={event => setReuse(event.target.checked)}/>직전 해석 함께 쓰기</label>
@@ -159,6 +159,6 @@ export default function Mind({ previous, onRemember }) {
     </div>
     {result && <Interpretation result={result} headingRef={heading}/>}
     <RecommendationResults result={recommendations}/>
-    {courses && <CourseOptions result={courses}/>}
+    {courses && <CourseOptions result={courses} openPlan={openPlan}/>}
   </main>
 }

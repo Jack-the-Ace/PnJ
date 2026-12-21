@@ -1,0 +1,397 @@
+/* 역할: 212의 선택 무대와 074·261의 조작부. 기존 인물 좌표와 일정 계산은 건드리지 않는다.
+   [PnJ 적용] 서울 낮 제공 시안의 지평선을 실제 무대 비율에 맞춘다.
+   [추가 개념] cqw로 넓은 무대의 풍경 크롭을 조절하고 바닥은 자체 높이로 투영한다. */
+/* 서울은 멀리, 석재 테라스는 가까이. 212의 신발 기준선과 자리는 바꾸지 않는다. */
+.friend-dialog .friend-scene {
+  --deck:34%; --sky-time:360ms;
+  container-type:inline-size; border:1px solid #adcfc5; border-radius:22px;
+  background:#e0eef1; transition:border-color var(--sky-time);
+}
+.friend-scene :is(.roof-view,.friend-ground,.day-sky,.night-sky,.shoe-plane) {
+  position:absolute; pointer-events:none; user-select:none;
+}
+.roof-view {inset:0 0 var(--deck);overflow:hidden;background:linear-gradient(#bfe1eb,#fffdf1);}
+/* 낮 원경은 야경 아래에 고정한다. 낮을 다시 선택해도 사진을 다시 받지 않는다. */
+.friend-scene .day-sky {inset:0;overflow:hidden;}
+.friend-scene .day-sky img {
+  position:absolute;display:block;width:100%;height:100%;max-width:none;max-height:none;
+  object-fit:cover;pointer-events:none;
+}
+.friend-scene .day-sky::after {content:"";position:absolute;inset:0;pointer-events:none;}
+.friend-scene[data-day-art="seoul-morning"] .day-sky {
+  background:linear-gradient(180deg,#65b4ed,#bde5f9 54%,#faecd8 75%,#84a7b9);
+}
+/* 원본 타워(1531.5 / 1962)를 무대의 79.4%에 맞춘다.
+   세로 화면에서 cover가 양옆을 잘라도 사진과 상자의 기준점은 같다. */
+.friend-scene[data-day-art="seoul-morning"] .day-sky img {
+  top:0;left:79.4%;width:101.75%;transform:translateX(-78.0581%);
+  object-position:78.0581% 100%;
+}
+.friend-scene[data-day-art="seoul-morning"] .day-sky::after {
+  background:linear-gradient(180deg,#2445750b,transparent 45%,#fff1dc05 70%,#738fa627);
+}
+/* 짧은 가로 화면에서 안테나가 스위치 바로 아래까지 오면 원경만 아래로 내린다.
+   17.35cqw는 원본 아래에서 안테나 꼭대기까지의 높이를 무대 너비로 환산한 값이다. */
+.friend-scene[data-day-art="seoul-morning"] .day-sky img {
+  height:max(100%,calc(17.35cqw + var(--sky-clearance,73px)));
+}
+@media (min-width:651px) and (max-height:680px) {
+  .friend-scene[data-day-art="seoul-morning"] .day-sky {--sky-clearance:60px;}
+  @container (min-width:680px) {
+    .friend-scene[data-day-art="seoul-morning"]:lang(ko) .day-sky img {height:100%;}
+  }
+}
+/* 둥근 모서리의 반투명 픽셀에 낮 하늘이 비치지 않도록 야경 전환이 끝날 때만
+   낮 그림을 가린다. 기존 수채화 상단의 종이색과 음영만 남겨 이전 파일 요청을 피한다. */
+.friend-scene[data-day-art="seoul-morning"][data-roof="night"] .day-sky {
+  visibility:hidden; transition:visibility 0s var(--sky-time);
+}
+.friend-scene[data-day-art="seoul-morning"] .roof-view::before {
+  content:"";position:absolute;width:100%;
+  height:max(147.5%,47.24cqw);bottom:min(-47.5%,-15.22cqw);
+  background:linear-gradient(#b8e5f19c,#e5f5f62c 37%,#fffae71a 75%),#fefefe;
+}
+/* 기존 수채화가 필요할 때만 원래의 세로 확대와 옅은 덮개를 복구한다. */
+.friend-scene[data-day-art="legacy"] .day-sky {
+  top:auto;height:max(147.5%,47.24cqw);bottom:min(-47.5%,-15.22cqw);
+}
+.friend-scene[data-day-art="legacy"] .day-sky img {object-position:98% top;}
+.friend-scene[data-day-art="legacy"] .day-sky::after {
+  background:linear-gradient(#b8e5f19c,#e5f5f62c 37%,#fffae71a 75%);
+}
+.night-sky {
+  inset:0; overflow:hidden; opacity:0; transition:opacity var(--sky-time) ease-in-out;
+  background:linear-gradient(180deg,#10172f,#292b50 54%,#535374 82%,#2f3e60);
+}
+/* 원본 x 93.12%의 타워를 무대 79.4%에 놓고 y 74% 아래의 파란 문양을 자른다.
+   넓고 낮은 가로 화면에서도 사진을 늘리지 않고 양 끝을 하늘색으로 연결한다. */
+.night-sky img {
+  position:absolute; display:block; width:auto; height:137%; max-width:none;
+  top:100%; left:79.4%; transform:translate(-93.12%,-74%);
+  filter:saturate(.49) brightness(.93) contrast(.98);
+  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 95.5%,transparent);
+}
+.night-sky img:not([src]) {visibility:hidden;}
+.night-sky::before,.night-sky::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+}
+.night-sky::before {
+  background:
+    radial-gradient(ellipse 72% 58% at 26% 104%,#ffba8f99,#e38e721f 68%,transparent),
+    radial-gradient(ellipse 33% 41% at 79% 90%,#d0b7e226,transparent),
+    linear-gradient(#101434d6,#2a23455c 53%,#b7847621 82%,#1d2b4b1a);
+}
+.night-sky::after {
+  background:
+    radial-gradient(ellipse 26% 17% at 19% 100%,#ffbf853d,transparent),
+    radial-gradient(ellipse 13% 15% at 62% 101%,#ffcf9150,transparent);
+  z-index:3;
+}
+.roof-city {position:absolute;width:100%;height:100%;inset:0;z-index:2;}
+.friend-ground {
+  bottom:0;width:100%;height:var(--deck);background:
+    radial-gradient(ellipse 51% 113% at 42% 18%,#fffdf1,transparent),
+    linear-gradient(115deg,#d8dfcf,#f1ecdf 54%,#cbd7cc);
+  box-shadow:0 -1px #7e8a80;
+}
+.friend-ground::before,.friend-ground::after {content:"";position:absolute;inset:0;}
+.friend-ground::before {
+  background:
+    radial-gradient(ellipse 22% 53% at 11% 49%,#ffdfab55,transparent),
+    radial-gradient(ellipse 29% 75% at 40% 75%,#efba9370,transparent),
+    radial-gradient(ellipse 22% 52% at 69% 52%,#ffdfae57,transparent),
+    radial-gradient(ellipse 17% 48% at 90% 41%,#ffd3975c,transparent),
+    linear-gradient(128deg,#30334b,#55576a 47%,#454959 69%,#252b45);
+  opacity:0;transition:opacity var(--sky-time) ease-in-out;
+}
+/* 면을 흐리지 않는 상판 마감. 두 모드에서 같은 소실점과 줄눈을 사용한다. */
+.friend-ground svg {position:absolute;width:100%;height:100%;stroke:#75836738;stroke-width:1;filter:drop-shadow(0 1px #fff9);}
+.friend-ground::after {background:linear-gradient(#fffef2 1px,#84917e66 1px 2px,transparent 2px);}
+/* 오전의 반사광을 바탕에만 놓고 밤의 불투명 석재와 골드 라인은 그대로 덮는다.
+   시안에서 별도로 그렸던 줄눈은 기존 공통 SVG의 소실점을 공유한다. */
+/* 같은 이유로 밤 바닥이 다 덮인 뒤 낮 반사광만 해제한다. */
+.friend-scene[data-day-art="seoul-morning"][data-roof="night"] .friend-ground {
+  transition:background-image 0s var(--sky-time) allow-discrete;
+}
+.friend-scene[data-roof="day"][data-day-art="seoul-morning"] .friend-ground {
+  background:
+    radial-gradient(ellipse 37% 85% at 15% 34%,#fff1cf88,transparent 98%),
+    radial-gradient(ellipse 34% 93% at 44% 68%,#fff5df7a,transparent 98%),
+    radial-gradient(ellipse 22% 78% at 69% 52%,#ffefcf63,transparent 98%),
+    radial-gradient(ellipse 25% 75% at 91% 40%,#fff1d565,transparent 98%),
+    linear-gradient(122deg,#ccd2d0,#e5ddce 32%,#dcd8ce 54%,#c0cccf 83%,#9eafbf);
+  box-shadow:0 -1px #706c63;
+}
+.friend-scene[data-roof="day"][data-day-art="seoul-morning"] .friend-ground::after {
+  background:
+    linear-gradient(#fff6d8 1px,#bc905b 1px 2px,#765d4438 2px 3px,transparent 3px),
+    linear-gradient(#ffdd9c48,transparent 15% 70%,#42547221);
+  box-shadow:0 -1px 6px #fff4d22e;
+}
+.friend-dialog .friend-scene[data-roof="night"] {border-color:#2b3654;}
+[data-roof="night"] .night-sky {opacity:1;}
+[data-roof="night"] .friend-ground::before {opacity:1;}
+[data-roof="night"] .friend-ground {box-shadow:0 -1px #292739;}
+[data-roof="night"] .friend-ground::after {
+  background:linear-gradient(#ffe7b6 1px,#d1a26f 1px 2px,#ffbf773b 2px,transparent 14%,transparent 76%,#151e362b);
+  box-shadow:0 -1px 8px #ffd29657;
+}
+[data-roof="night"] .friend-ground svg {stroke:#10193059;filter:drop-shadow(0 1px #f5d2a72e);}
+[data-roof="night"] .shoe-plane {filter:brightness(.42) saturate(.44);}
+.friend-dialog [data-roof="night"] :is(.figure-name,.scene-label) {
+  color:#fff5dc;background:#192338f5;border-color:#dcbf91;box-shadow:0 2px #212638,0 4px 10px #14152430;
+}
+.friend-dialog [data-roof="night"] .friend-figure:is(:hover,:focus-visible) .figure-name {
+  color:#14233b;background:#ffebbf;
+}
+[data-roof="night"] .scene-default {background:#10244324;color:white;}
+.friend-dialog #friend-hint {display:grid;}
+#friend-hint > span {grid-area:1/1;}
+.roof-error .roof-status {color:#843b11;font-weight:700;}
+.roof-error .roof-status + span {visibility:hidden;}
+/* 드래그할 필요 없이 주야 두 상태 모두 직접 누를 수 있게 둔다. */
+.roof-switch {
+  position:absolute;top:14px;right:14px;z-index:7;display:flex;gap:3px;
+  padding:4px; border-radius:18px; border:1px solid #849d93;
+  background:#fcfffbf2;box-shadow:0 3px 10px #162d3821;
+}
+.roof-switch button {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-width:72px;min-height:44px;padding:6px 12px;margin:0;
+  font:inherit;font-size:1.08rem;font-weight:750;line-height:1.15;
+  border:1px solid transparent;border-radius:13px;cursor:pointer;
+  color:#2d4a44;background:transparent;white-space:nowrap;
+}
+.roof-switch button:hover {background:#dfefe8;}
+[data-roof="night"] .roof-switch {background:#162139f5;border-color:#9c9ead;}
+[data-roof="night"] .roof-switch button {color:#fff8ec;}
+[data-roof="night"] .roof-switch button:hover {background:#354461;}
+.roof-switch button[aria-pressed="true"] {
+  background:linear-gradient(#ffedbf,#ffdc94);border-color:#bc873c;box-shadow:0 2px 3px #734a1829;
+  color:#3f2b0e;font-weight:800;
+}
+[data-roof="night"] .roof-switch button[aria-pressed="true"] {
+  color:#192641;background:linear-gradient(#ffefca,#ffdea4);border-color:#ffebbf;
+}
+.roof-switch button:active {transform:translateY(1px);}
+.roof-switch button:focus-visible {outline:3px solid #065d9f;outline-offset:1px;}
+[data-roof="night"] .roof-switch button:focus-visible {outline-color:#fff;}
+.roof-switch button[aria-busy=true] {cursor:progress;text-decoration:underline dotted;text-underline-offset:4px;}
+.roof-switch svg {flex:none;pointer-events:none;}
+@container (max-width:560px) {
+  .roof-switch {top:6px;right:6px;padding:2px;gap:2px;border-radius:14px;}
+  .roof-switch button {min-width:48px;padding:4px 6px;gap:4px;font-size:1rem;border-radius:10px;}
+  .roof-switch svg {width:17px;height:17px;}
+  .roof-switch:lang(en) button {flex-direction:column;gap:1px;padding:2px 4px;font-size:.88rem;}
+}
+@container (max-width:315px) {
+  .roof-switch button {min-width:44px;padding-inline:3px;gap:2px;}
+  .roof-switch:lang(en) button {padding-inline:2px;}
+}
+@media (max-height:680px) and (min-width:651px) {
+  .roof-switch {top:5px;right:7px;padding:2px;gap:2px;}
+  .roof-switch button {min-width:60px;padding-inline:6px;font-size:1rem;gap:4px;}
+  .roof-switch svg {width:18px;height:18px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .friend-dialog .friend-scene {--sky-time:0ms;}
+}
+.friend-scene .friend-figure[data-seat="2"] { --foot:83.5%; }
+/* 이 정사각형의 100%는 투명 여백을 뺀 키다. 각 신발의 밑창 중앙과 폭을 키에 대한 %로 기록한다. */
+.shoe-plane {
+  height:100%; aspect-ratio:1; top:0; left:50%; transform:translateX(-50%);
+  transition:opacity 200ms ease-out; --left:45%; --right:55%; --sole:10%;
+}
+.friend-figure[data-seat="0"] .shoe-plane { opacity:0; }
+.shoe-plane::before {
+  content:""; position:absolute; left:32%; top:96.9%; width:48%; height:6.4%;
+  transform:skewY(-3deg); background:radial-gradient(ellipse,#51583e52, #7b795f26 46%, transparent 70%);
+}
+.shoe-shadow {
+  position:absolute; top:100%; left:var(--left); width:var(--sole); height:3.5%;
+  transform:translate(-50%,-48%); background:radial-gradient(ellipse,#2e3b27ad, #41463259 43%,transparent 72%);
+}
+.shoe-shadow + .shoe-shadow {left:var(--right)}
+.friend-figure[data-asset="ready"][data-id="yuri"] .shoe-plane { --left:48.4%; --right:54.5%; --sole:11%; }
+.friend-figure[data-id="yuri"] .shoe-shadow + .shoe-shadow { opacity:.27; }
+.friend-figure[data-asset="ready"][data-id="min"] .shoe-plane { --left:39.6%; --right:58%; --sole:12.5%; }
+.friend-figure[data-asset="ready"][data-id="jun"] .shoe-plane { --left:37%; --right:56.4%; --sole:14%; }
+.friend-figure[data-asset="ready"][data-id="mia"] .shoe-plane { --left:47.5%; --right:53%; --sole:12%; }
+.friend-figure[data-id="mia"] .shoe-shadow + .shoe-shadow { top:98%; opacity:.45; }
+.friend-dialog[open] {background:linear-gradient(160deg,#f0faf5,#fff 67%);padding:20px 28px 24px; border:0;}
+.friend-dialog .friend-kicker {color:#105742;font-size:1.03rem;}
+.friend-dialog #friend-title {font-size:clamp(1.52rem,2.5vw,2.04rem);line-height:1.3;margin:.3rem 3rem .38rem 0;}
+.friend-dialog #friend-hint {font-size:1.05rem;color:#486458;margin:0;}
+.friend-dialog .friend-layout {margin-top:17px; gap:20px;}
+.friend-dialog .friend-choice {background:white; border:1.5px solid #558474; border-radius:18px;gap:12px;box-shadow:0 3px #bfd7cc;}
+.friend-dialog .friend-choice:hover {background:#e2f6ec;}
+.friend-dialog .friend-choice .friend-mark {width:clamp(54px,5.5vw,76px); border-radius:18px;}
+.friend-dialog .friend-choice strong {font-size:1.28rem; color:#184c3a;}
+.friend-choice strong small {font:500 .94rem/1.6 system-ui,sans-serif;color:#456358;}
+.friend-dialog .friend-choice:has(input:checked) {background:#09503e linear-gradient(150deg,#106851,#09503e);border-color:#074433;box-shadow:0 4px #073d32;}
+.friend-choice input:checked ~ strong,.friend-choice input:checked ~ strong small {color:white;}
+.friend-choice input:checked ~ .friend-mark {outline:2px solid #fffa;}
+.friend-dialog .friend-choice input:checked ~ .friend-check {background:#ffe29b;color:#103d2e;}
+.friend-dialog .friend-choice:has(input:focus-visible) {outline:3px solid #065d9f;outline-offset:3px;}
+.friend-dialog .scene-label {display:block;background:#fffffff2;color:#104b39;font-size:1.02rem;border:1px solid #bddccd;box-shadow:0 3px 9px #11392510;}
+.friend-dialog .figure-name {
+  color:#114f3d; font-size:1.08rem; min-width:66px; background:#fffefa;
+  border-radius:13px; border:1.5px solid #397561; box-shadow:0 3px #93b5a7,0 4px 10px #204c3926;
+}
+.friend-dialog .friend-footer {padding-top:16px;margin-top:17px;gap:14px;}
+.friend-preview div strong {font-size:1.21rem;}
+@media(min-width:921px){
+  .friend-dialog .friend-layout {grid-template-columns:clamp(185px,17vw,220px) minmax(0,1fr);flex-basis:360px;}
+  .friend-dialog .friend-grid {gap:12px;}
+  .friend-dialog .friend-choice {padding:6px clamp(8px,1vw,14px);}
+  .friend-dialog[open] {height:min(calc(100dvh - 32px), min(86vw,895px));}
+}
+/* [PnJ 적용] 실제 동작을 하는 부분만 높인다. 이름과 교체는 하나의 버튼이다. */
+.site .friend-opener b {font-size:1.14rem;line-height:1.45;word-break:keep-all;}
+.site .chat-welcome .friend-opener b {font-size:1.38rem;}
+.site .friend-opener > span:last-child,.site .friend-setting > button.btn,
+.site .chat-compose .chat-compose-actions .text-button,.site .chat-compose .btn.primary,
+.friend-dialog .friend-buttons button.btn,.friend-dialog .friend-preview button.text-button,
+.friend-dialog .friend-close,.trip-editor .editor-head :is(.edit-close,.talk-reset),
+.trip-editor .edit-actions button,.trip-editor .edit-choices button,.trip-editor .edit-composer .edit-send {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; max-width:100%;
+  min-height:48px; padding:9px 16px; border:1.5px solid #467466; border-radius:15px;
+  background:#fff; color:#143f36; font-size:1.04rem; font-weight:740; line-height:1.36;
+  text-decoration:none; box-shadow:0 3px #b3cfc5,0 6px 11px #1b493312; cursor:pointer;
+}
+.site .friend-opener > span:last-child,.site .friend-setting > button.btn.secondary {
+  /* 친구를 여는 조작만 강조한다. 초상화·무대·명찰에는 색상 필터를 걸지 않는다. */
+  color:white; background:linear-gradient(155deg,#13745f,var(--pnj-button-fill));
+  border-color:#075341; box-shadow:inset 0 1px #ffffff38,0 2px #064738,0 4px 9px #0b58451f;
+  border-radius:var(--pnj-button-r);
+}
+.site .friend-opener:hover > span:last-child,.site .friend-setting > button.btn.secondary:hover:not(:disabled) {
+  background:#075541;
+}
+.site .friend-setting > button.btn.secondary:disabled,.site .friend-opener:disabled > span:last-child {
+  background:#e5eee9; color:#465c51; border-color:#769687; box-shadow:none;
+}
+.site .chat-welcome .friend-opener > span:last-child {padding-inline:18px;font-size:1.1rem;min-height:52px;}
+.site .chat-panel:not(.chat-welcome) .friend-opener > span:last-child {font-size:1rem;padding-inline:6px;gap:4px;}
+.site .chat-compose .text-button,.friend-dialog .friend-preview button.text-button,
+.trip-editor .edit-choices .edit-choice {background:#def4e9;}
+.site .chat-compose .chat-compose-actions :is(.text-button,.btn.primary),.friend-dialog .friend-buttons button.btn,
+.trip-editor .edit-actions :is(.edit-cancel,.edit-save) {min-height:56px;font-size:1.15rem;padding-inline:20px;min-width:106px;}
+.site .chat-compose .chat-compose-actions .btn.primary,.friend-dialog .friend-buttons button.btn.primary,
+.trip-editor .edit-actions .edit-save.primary,.trip-editor .edit-composer .edit-send.primary {
+  background:#096350;color:white;border-color:#064637;box-shadow:0 3px #043c31,0 6px 11px #093d3321;
+}
+.site .chat-compose .chat-compose-actions .btn.primary {min-width:148px;}
+.friend-dialog .friend-buttons button.btn.primary {font-size:1.21rem;}
+.friend-dialog button.friend-close {font:400 28px/1 system-ui;width:48px;height:48px;padding:0;}
+.trip-editor .editor-head button.edit-close,.trip-editor .edit-composer button.edit-send {width:48px;height:48px;padding:0;flex:none;}
+
+.friend-dialog .friend-buttons button.btn:disabled,.site .chat-compose-actions button.btn.primary:disabled,
+.trip-editor .edit-composer button.edit-send.primary:disabled,.friend-dialog .friend-preview button.text-button:disabled {
+  background:#e1e9e4; color:#40534a; border-color:#778c80; box-shadow:none; cursor:default;opacity:1;
+}
+.site :is(.friend-opener,.friend-setting,.friend-buttons,.friend-preview,.chat-compose-actions,.edit-actions,.edit-choices,.editor-head,.edit-composer) button:not(:disabled):hover,
+.site .friend-opener:hover > span:last-child {filter:brightness(.96);}
+.site :is(.friend-buttons,.friend-preview,.chat-compose-actions,.edit-actions,.edit-choices,.editor-head,.edit-composer) button:not(:disabled):active,
+.site .friend-opener:active > span:last-child {box-shadow:none;translate:0 2px;}
+.site :is(.friend-buttons,.friend-preview,.chat-compose-actions,.trip-editor) :is(button,summary):focus-visible,
+.site .friend-opener:focus-visible > span:last-child,.friend-dialog button.friend-close:focus-visible {
+  outline:3px solid #065d9f;outline-offset:3px;
+}
+/* 대화창 안 약도의 두 번째 펼침도 경계와 열림 상태가 보이도록 한다. */
+.trip-editor .mode-map .segment-details > summary {
+  font-size:1rem; min-height:46px; padding:11px 12px; color:#143f36; background:#f7fcf9;
+  border:1px solid #487a6c; border-radius:12px; box-shadow:0 2px #bed6cd;
+}
+.trip-editor .mode-map .segment-details[open] > summary {background:#def4e9;box-shadow:inset 3px 0 #235440;}
+.trip-editor .edit-metrics {border:0;margin-block:14px;}
+.trip-editor .edit-metrics > summary {
+  display:block; list-style:none; position:relative; border:1.5px solid #548376; background:#fff;
+  padding:10px 34px 10px 13px; border-radius:14px; box-shadow:0 2px #bed6cd; color:#154c3c;
+}
+.trip-editor .edit-metrics > summary::-webkit-details-marker {display:none;}
+.trip-editor .edit-metrics > summary::after {
+  content:""; width:10px; height:10px; border:solid currentColor; border-width:0 2.5px 2.5px 0;
+  position:absolute; right:15px; top:17px; transform:rotate(45deg);
+}
+.trip-editor .edit-metrics[open]>summary::after {transform:translateY(5px) rotate(225deg);}
+.trip-editor .edit-metrics > summary:hover {background:#f2fcf5;}
+.trip-editor .added-visit div:first-child {display:flex; flex-wrap:wrap; align-items:baseline; gap:.15em .4em;word-break:keep-all;}
+.trip-editor .added-visit b {background:none; padding:0; color:#075a42; font-size:1.12em;}
+.trip-editor .edit-actions {gap:12px;}
+.trip-editor .edit-actions .edit-save {flex-grow:2;}
+ .trip-editor .edit-choices {margin-top:3px;}
+@media(min-width:801px) and (min-height:511px){
+  .trip-editor .edit-diff:has(.edit-actions) {padding-block:10px;}
+  .trip-editor .edit-diff .added-visit {margin-block:6px;}
+  .trip-editor .edit-metrics {margin-block:9px;}
+  .trip-editor .edit-metrics > summary span {display:inline-block; margin-right:1em;}
+  .trip-editor .edit-metrics > summary span:first-child {margin-left:1em;}
+}
+@media(max-width:920px) {
+  .friend-dialog .friend-scene {height:clamp(232px,43dvh,450px);max-height:79vw;}
+  .friend-dialog .friend-layout {gap:12px;}
+  .friend-dialog .friend-choice {gap:6px;}
+  .friend-dialog .friend-choice strong {font-size:1.06rem;}
+}
+@media(max-width:800px), (max-height:510px) {
+  .trip-editor .editor-head button.edit-close {width:44px;height:44px;min-height:44px;}
+  .trip-editor .editor-head button.talk-reset {min-height:44px;font-size:1rem;padding:3px 10px;}
+  .trip-editor .edit-actions :is(.edit-save,.edit-cancel) {font-size:1.02rem; min-height:52px; min-width:0; padding-inline:10px;}
+  .trip-editor .edit-choices button {font-size:1rem;}
+}
+@media(max-width:650px){
+  .friend-dialog[open] {padding:12px 13px 17px;}
+  .friend-dialog button.friend-close {min-height:44px; height:44px; width:44px; top:10px; right:11px;}
+  .friend-dialog .friend-kicker {min-height:38px;}
+  .friend-dialog #friend-title {font-size:1.36rem;margin:8px 0 5px;}
+  .friend-dialog #friend-hint {font-size:.95rem;line-height:1.4;}
+  .friend-dialog .friend-layout {margin-top:12px;}
+  .friend-dialog .friend-scene {border-radius:16px;}
+  .friend-dialog .friend-choice {padding:8px 2px;border-radius:13px;gap:4px;}
+  .friend-dialog .friend-choice .friend-mark {width:min(55px,85%);border-radius:12px;}
+  .friend-dialog .scene-label {padding:4px 7px;font-size:.8rem;border-radius:10px;}
+  .friend-dialog .scene-label span {display:none;}
+  .friend-scene .friend-figure[data-seat="2"] { --foot:81%; }
+  .friend-dialog .figure-name {font-size:.88rem;min-width:45px;border-radius:10px;padding:4px 6px;}
+  .friend-dialog .friend-footer {gap:12px;margin-top:14px;padding-top:11px;}
+  .friend-dialog .friend-preview button.text-button {font-size:.94rem;padding-inline:9px;min-height:44px;margin:0;}
+  .friend-dialog .friend-buttons {display:grid;grid-template-columns:minmax(68px,1fr) minmax(0,2.25fr);}
+  .friend-dialog .friend-buttons button.btn:is(.primary,.secondary),
+  .site .chat-compose .chat-compose-actions :is(.text-button,.btn.primary) {
+    font-size:1.02rem; min-width:0; min-height:53px; padding:9px 7px;gap:4px;
+  }
+  .site .chat-compose .chat-compose-actions :is(.text-button,.btn.primary) {flex:1 1 auto;}
+  .site .chat-welcome .friend-opener b {font-size:1.18rem;}
+  .site .chat-welcome .friend-opener > span:last-child {min-height:46px;font-size:1rem;padding-inline:10px;}
+  .site .friend-opener b {font-size:1.05rem;}
+}
+@media(max-width:355px){
+  .travel-chat[data-comparing=true] > .companion-launch {grid-column:1/-1;}
+  .friend-dialog .friend-buttons .btn.primary svg {display:none;}
+   .friend-dialog .friend-preview strong {font-size:1rem;}
+  .friend-dialog .friend-footer {margin-top:10px; padding-top:9px;}
+}
+@media(prefers-reduced-motion:reduce){.shoe-plane {transition:none}}
+
+/* 짧은 화면은 무대의 높이 대신 위아래 간격을 줄이고, 필요할 때만 창 안에서 스크롤한다. */
+.friend-dialog:has(.error) .friend-footer {margin-top:0;padding-top:8px;}
+.friend-dialog:has(.error) .error {margin:8px 0;}
+@media(min-width:651px) and (max-width:920px) and (max-height:680px){
+  .friend-dialog[open] {padding-block:12px 16px;}
+  .friend-dialog .friend-layout {margin-top:10px;}
+  .friend-dialog .friend-footer {margin-top:10px;padding-top:8px;}
+  .friend-dialog .friend-close {top:12px;}
+}
+@media(min-width:651px) and (max-width:920px) and (max-height:510px){
+  .friend-dialog .figure-name {padding-block:3px;font-size:1rem;top:calc(100% + 2px);}
+  .friend-scene .friend-figure[data-seat="2"] {--foot:81%;}
+}
+@media(max-width:650px) and (max-height:480px){
+  .friend-dialog .friend-kicker {min-height:30px;}
+  .friend-dialog .friend-layout {margin-top:8px;}
+  .friend-dialog .friend-scene {height:222px;}
+}
+.trip-editor .edit-metrics .mode-map :is(summary,a[href]),.trip-editor .edit-hotel a {min-height:44px;}
+.trip-editor .edit-metrics .mode-map a[href] {display:inline-flex;align-items:center;min-width:min(44px,100%);}
+.trip-editor .edit-metrics .mode-map summary {padding-block:12px;}

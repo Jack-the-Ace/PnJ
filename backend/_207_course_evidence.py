@@ -6,6 +6,7 @@
 from . import _061_personalization as scoring
 from . import _181_amenities as amenities
 from ._053_tourism_mcp import Hotel, Place
+from ._241_daily_itinerary import day_context
 
 
 # 번역은 이미 판정한 조건을 양쪽 화면에서 같은 뜻으로 보여주기 위해서만 쓴다.
@@ -22,7 +23,7 @@ EN = {
     "호텔":"Hotel", "넷플릭스":"Netflix", "티빙":"TVING", "디즈니+":"Disney+", "왓챠":"Watcha",
     "배달 수령":"Delivery pickup", "객실 취식":"In-room dining", "포장":"Takeout", "치킨":"Fried chicken",
     "간식":"Snacks", "혼술":"Drinking alone", "편의점":"Convenience store", "관광":"Sightseeing",
-    "개인 계정":"Personal account", "버스":"Bus", "지하철":"Subway", "자전거":"Bicycle",
+    "개인 계정":"Personal account", "버스":"Bus", "대중교통":"Public transit", "지하철":"Subway", "자전거":"Bicycle",
     "도보":"Walking", "택시":"Taxi", "한강":"Han River", "서울":"Seoul",
     "체험":"Hands-on activity", "사교":"Socializing", "역사":"History", "전통문화":"Traditional culture",
     "자연":"Nature", "시장":"Market", "야경":"Night views", "스포츠":"Sports", "캠핑":"Camping",
@@ -106,6 +107,13 @@ def condition(day, places, role, label, person=None):
     if not strict and not person and label in {"식사", "카페", "휴식", "산책", "쇼핑", "독서"}:
         return row("scheduled", title, english, f"{index}일차에 {name} 방문을 넣었어요.",
                    f"Day {index} includes a visit to {en}.", place=p, day=index)
+    if role == "preferences" and label in {"실내", "야외"} and len(passed) < len(values):
+        # 곁들인 방문 한 곳의 실내 근거를 코스 전체 또는 휴식 장소의 근거로 확대하지 않는다.
+        detail = f"{len(values)}곳 중 {name}에서만 {label} 조건을 확인했어요."
+        if len(passed) > 1:
+            detail = f"{name} 등 {len(values)}곳 중 {len(passed)}곳에서만 {label} 조건을 확인했어요."
+        return row("confirmed", title, english, detail,
+                   f"Verified at {len(passed)} of {len(values)} stops, including {en}.", place=p, day=index)
     if label == "전시" and not avoid and p.indoor is True and len(passed) == 1:
         return row("confirmed", title, english, f"{name}에 실내 전시 안내가 있어요.",
                    f"{en} lists indoor exhibitions.", place=p, day=index, priority=strict)
@@ -151,31 +159,115 @@ def explain_combination(course, core=()):
     course["checks"] = [c for c in course["checks"] if c != activity_note]
 
 
+def slot_rows(day, places):
+    """241이 실제 배정한 방문·미편성 사유만 읽는다. 제안한 휴식은 사용자가 요청한 자유일이 아니다."""
+    index = day.get("day_index", 1)
+    slots = day["slots"]
+    missing = [slot for slot in slots if slot["status"] == "missing"]
+    if not places and not missing:
+        yield row("check", "방문 미정", "No confirmed visit",
+                  "이날은 조건에 맞춰 확정할 수 있는 방문지가 없어요. 시간대나 범위를 조정해 볼까요?",
+                  "No visit could be verified for this day. Could we adjust the time or area?",
+                  day=index, priority=True)
+    for slot in missing:
+        yield row("check", "미편성 · " + slot["label"], "Unscheduled stop", slot["reason"],
+                  "No suitable stop could be scheduled. Check the timing or widen the search area.",
+                  day=index, priority=True)
+    if day.get("date") and day["date"][5:] in {"12-24", "12-25"} and places:
+        yield row("check", "연말 특별 운영", "Holiday schedule",
+                  "크리스마스이브와 성탄절의 특별 운영·혼잡도·입장 제한은 별도 확인이 필요해요.",
+                  "Check Christmas Eve and Christmas Day opening hours, crowds and admission limits.", day=index)
+    unchecked = {s["id"] for s in slots if s["status"] == "visit" and not s.get("hours_checked")}
+    if unchecked:
+        yield row("check", "방문 시각", "Visiting hours",
+                  f"{len(unchecked)}곳은 운영 시간을 대조하지 못했어요. 표시된 시각은 제안이에요.",
+                  f"Hours are unverified at {len(unchecked)} stops. The times shown are suggestions.", day=index)
+    lodging = day.get("lodging_request") or {}
+    # 예약 희망과 후보 방문은 다르다. 실제 일정에도 들어간 같은 숙소 ID만 연결한다.
+    hotel = next((p for p, _ in places if p.id == lodging.get("place_id")
+                  and any(s.get("id") == p.id and s["status"] == "visit" for s in slots)), None)
+    if hotel and lodging.get("status") == "candidate":
+        km = lodging.get("km")
+        distance = f" 기준 방문지와 직선 약 {km:g}km예요." if km is not None else ""
+        distance_en = f" About {km:g} km from the reference stop in a straight line." if km is not None else ""
+        late = lodging.get("arrival_type")=="late_first"
+        label, label_en = ("자정 이후 첫 입실","First check-in after midnight") if late else (
+            ("외출 전 체크인","Check-in before going out") if lodging.get("arrival_type")=="return" else ("체크인","Check-in"))
+        entry, entry_en = ("심야 첫 입실","late initial check-in") if late else (
+            ("심야 재입실","late re-entry") if lodging.get("arrival_type")=="return" else ("입퇴실 시각","arrival and departure times"))
+        yield row("scheduled", "근처 숙박 후보", "Suggested nearby stay",
+                  f"{hotel.name_ko} · {label}을 제안해요.{distance}",
+                  f"{label_en} at {hotel.name_en or hotel.name_ko}.{distance_en}",
+                  place=hotel, day=index, priority=True)
+        yield row("check", "숙박·이동", "Booking and transport",
+                  f"예약된 숙소가 아니에요. 빈방·요금·{entry} 및 실제 교통편을 확인해 주세요.",
+                  f"Not booked. Check vacancies, price, {entry_en} and transport.",
+                  place=hotel, day=index, priority=True)
+    elif lodging:
+        yield row("check", "근처 숙박", "Nearby stay", "숙소와 빈방, 실제 이동 시간은 확인되지 않았어요.",
+                  "Lodging, vacancies and travel time are unverified.", day=index, priority=True)
+    for slot in slots:
+        if slot.get("unverified"):
+            yield row("check",slot["unverified"],slot.get("label_en","Activity check"),slot["reason"],slot["reason_en"],
+                      day=index,priority=True)
+        if slot["status"]=="check" and slot["label"]=="둘째 밤 숙소":
+            yield row("check",slot["label"],"Second night's stay",slot["reason"],
+                      "Check the second night's accommodation and checkout time.",day=index,priority=True)
+        if slot["status"] == "check" and slot["label"] == "나머지 숙박":
+            yield row("check", slot["label"], "Other nights", slot["reason"],
+                      "Only one night is proposed. Do you have a place to stay for the other nights?", priority=True)
+
+
 def tourism_rows(course, result):
     """날짜별로 마지막까지 남긴 조건만 읽는다. 여러 날의 첫 활동을 다른 날로 복제하지 않는다."""
     overall = result.get("mind", {})
     decisions = {item["day_index"]: item for item in result.get("day_decisions", [])}
     scores = course.get("personalization", {})
     active = iter(scores.get("daily") or [scores])
+    purpose = course.get("purpose",{})
+    if purpose.get("crowd")=="avoid_sparse":
+        yield row("check","한산한 동네 피하기","Avoid deserted areas",
+                  "시간대별 인파는 미확인이에요. 방문 전에 유동 인구를 확인해 주세요.",
+                  "Check the area at your planned time. Live footfall is unknown.")
+    if purpose.get("social"):
+        yield row("check","어울리는 분위기","Social atmosphere",
+                  "방문객이나 만남은 확인할 수 없어요.","Visitors and encounters cannot be guaranteed.")
     for day in course.get("days", []):
         index = day.get("day_index", 1)
-        if day.get("free_day"):
+        detailed = "slots" in day
+        if day.get("free_day") and (not detailed or day.get("allocation") == "requested"):
             yield row("scheduled", "자유 시간", "Free time", f"{index}일차는 자유 일정이에요.",
                       f"Day {index} is free.", day=index)
             continue
         places = visits(day)
-        fit = next(active, {})
+        # 241에서 식사·체험만 추가한 날이 다른 날의 핵심 추천 점수와 조건을 소비하면 안 된다.
+        anchors = [s for s in day.get("stops", []) if s.get("role") == "anchor"]
+        primary = not detailed or bool(anchors)
+        fit = next(active, {}) if primary else {}
         decision = decisions.get(index, {})
         mind = decision.get("state", overall)
         checked = fit.get("rules", {})
         labels = {k:list(checked.get(k, mind.get(k, []))) for k in ("required", "avoided", "preferences")}
         labels["desired"] = list(fit.get("positive_coverage", {}).get("requested", mind.get("desired", [])))
         labels["desired"].extend(decision.get("core", []))
+        if detailed:
+            yield from slot_rows(day, places)
+            if not places:
+                continue
+            # 241과 같은 구분을 쓴다. 계단·금주 장소 등은 모든 방문, 춤 등은 핵심 방문에서 검증한다.
+            _, required, avoided, _ = day_context(result, index)
+            labels["required"] = list(dict.fromkeys((labels["required"] if primary else []) + sorted(required)))
+            labels["avoided"] = list(dict.fromkeys(labels["avoided"] + sorted(avoided)))
+            if not primary:
+                labels["desired"] = []
+                labels["preferences"] = [v for v in labels["preferences"] if v in VARIABLE]
         if "보행 최소" in overall.get("stay_tags", []) and "도보 이동" not in labels["preferences"]:
             labels["preferences"].append("보행 최소")
         # 공통 접근 조건도 실제 대상은 보존한다. 동행인의 희망으로 본인 활동을 추가하지 않는다.
         companions = overall.get("companions", [])
         for item in companions:
+            if not primary and item["role"] in {"desired", "preferences"}:
+                continue
             yield condition(day, places, item["role"], item["label"], item["person"])
         for (place, _), stop in zip(places, day.get("stops", [])):
             if stop.get("role") == "anchor":
@@ -192,13 +284,23 @@ def tourism_rows(course, result):
             for label in dict.fromkeys(labels[role]):
                 if (role, label) in seen or (role == "desired" and label in labels["required"] + labels["avoided"]):
                     continue
-                entry = condition(day, places, role, label)
+                if detailed and role == "required" and label not in required:
+                    core = {**day, "stops":anchors}
+                    entry = condition(core, visits(core), role, label)
+                else:
+                    entry = condition(day, places, role, label)
+                if detailed and role=="preferences" and label=="체험" and entry["status"]=="check":
+                    # 이번 여행의 활동성은 핵심 방문 외 다른 날짜의 체험으로도 충족할 수 있다.
+                    for other in course["days"]:
+                        if other is not day and any("체험" in s["place"]["activities"] for s in other["stops"]):
+                            entry = condition(other,visits(other),role,label)
+                            break
                 if role == "desired" and label == "휴식" and "카페" in labels["desired"]:
                     after.append(entry)
                 else:
                     yield entry
         yield from after
-        if day.get("lodging_request"):
+        if not detailed and day.get("lodging_request"):
             yield row("check", "근처 숙박", "Nearby stay", "숙소와 빈방, 실제 이동 시간은 확인되지 않았어요.",
                       "Lodging, vacancies and travel time are unverified.", day=index, priority=True)
         context = mind.get("context", {})
@@ -212,6 +314,9 @@ def tourism_rows(course, result):
             else:
                 yield row("check", location, EN.get(location,location), "정확한 위치는 지도에서 확인해 주세요.",
                           "Check the exact location on the map.", day=index)
+        if "혼자 여행" in overall.get("stay_tags", []) and index == 1:
+            yield row("check", "혼자 여행", "Solo trip", "혼자 방문할 때의 이용 조건은 장소별로 확인해 주세요.",
+                      "Check each venue’s policy for solo visitors.", day=index)
         for mode in context.get("transport", []):
             # 대중교통 추정만으로 버스·지하철의 구체적 노선을 확인했다고 말할 수 없다.
             if mode == "도보" and day.get("legs") and all(leg["mode"] == "walk" for leg in day["legs"]):
@@ -304,12 +409,55 @@ def visit_match(course, ids, role):
     return next(((day, p) for day, p in ordered if p.id in ids), None)
 
 
+def sequence_rows(course, result):
+    """실제로 방문 ID가 있는 단계만 일정으로 표시한다. 호텔 시설은 해당 숙소의 자료만 읽는다."""
+    day = course["days"][0]
+    places = {p.id:p for p, _ in visits(day)}
+    english = {"walk":"Walk", "meal":"Meal", "store":"Convenience store", "drink":"Drinks", "hotel":"Hotel check-in"}
+    for other in course["days"][1:]:
+        if other.get("allocation")=="incomplete" and not other.get("stay") and not other.get("stops"):
+            yield row("check","일정 미정","Open day","이 날의 방문 순서는 아직 정해지지 않았어요. 원하는 활동을 알려 주세요.",
+                      "No stop has been scheduled for this day. Tell us what to add.",day=other["day_index"],priority=True)
+    for step in day["route_steps"]:
+        label = step["label"]
+        label_en = step.get("label_en") or english.get(step["kind"], label)
+        place = places.get(step["place_id"])
+        if place:
+            yield row("scheduled", label, label_en, place.name_ko, place.name_en or place.name_ko,
+                      place=place, day=day["day_index"])
+        else:
+            yield row("check", label, label_en, step["reason"], "No matching venue verified.",
+                      day=day["day_index"], priority=True)
+    if tv := course.get("room_tv"):
+        place = places.get(tv["place_id"])
+        verified = place and tv["status"] == "verified"
+        yield row("confirmed" if verified else "check", "객실 TV", "In-room TV",
+                  "숙소의 객실 TV 안내가 있어요. 예약할 객실도 확인해 주세요." if verified else "해당 객실에 TV가 있는지 숙소에 확인해 주세요.",
+                  "TV listed. Check your room before booking." if verified else "Ask about TV in your room.",
+                  place=place, day=day["day_index"], priority=not verified)
+    if course["hotel_fit"]:
+        hotel = next(s for s in day["stops"] if s["place"]["id"] == day["stay"]["id"])
+        # 숙박 전용 근거 생성기의 첫 장소는 호텔이다. 실제 방문 순서는 변경하지 않는다.
+        hotel_course = {"days":[{**day, "stops":[hotel]}], "personalization":course["hotel_fit"]}
+        for item in hotel_rows(hotel_course, result):
+            if item["label"] not in {"호텔", "객실 휴식"}:
+                yield item
+
+
 def attach(result):
     """073·068 새 제안용. 근거와 확인사항만 붙이고 순위·기존 점수·방문 순서는 건드리지 않는다."""
     for group in ("options", "related", "discovery"):
         for course in result.get(group, []):
             rows = hotel_rows if course.get("kind") == "stay" else tourism_rows
+            if course.get("kind") == "sequence":
+                rows = sequence_rows
             entries = list(rows(course, result))
+            if meal := course.get("meal_request"):
+                matched = meal.get("place_id") in course["stop_ids"] and meal.get("status")=="candidate"
+                entries.append(row("scheduled" if matched else "check","요청한 식사","Requested meal",meal["reason"],
+                                   "The venue lists the requested menu. Check availability."
+                                   if matched else "The requested menu could not be verified on this route.",
+                                   priority=not matched))
             # ‘야경을 보고 서점에도’처럼 대화에서 알아들은 요청이 있더라도,
             # 검증한 ID가 실제 방문 순서에 없으면 장소 링크·날짜·출처를 붙이지 않는다.
             for label,(ids,role,note) in result.get("visit_checks",{}).items():

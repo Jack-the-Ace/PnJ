@@ -89,7 +89,6 @@ export default function Tourism({ previous, useMind }) {
   return <main className="main-pad tourism-page">
     <a className="back-link" href="#home"><Icon name="back" size={16}/>나의 여행 수첩</a>
     <h1>서울 관광 후보 찾기</h1>
-    <p className="subtle">서울의 장소와 행사를 찾아보고, 마음에 드는 후보의 이용 정보를 확인하세요.</p>
     <form onSubmit={search} className="paper tourism-search">
       <label className="field" htmlFor="tourism-query">장소 이름 또는 하고 싶은 활동
         <input id="tourism-query" maxLength={1000} autoComplete="off" value={text} disabled={busy}

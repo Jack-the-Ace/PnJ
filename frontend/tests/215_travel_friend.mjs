@@ -55,15 +55,15 @@ async function tryAssets(page,project,origin,metrics) {
   const root = path.join(project,'frontend')
   const catalog = JSON.parse(await readFile(path.join(root,'src/211_travel_friends.json'),'utf8'))
   for (const f of catalog.friends) f.card = f.chat = f.greeting = f.fullBody = null
-  catalog.friends[0].card = 'sample.png'
+  catalog.friends[0].card = 'Yuri/sample.png'
   // 마이페이지·인사는 정면을 기본으로, 대화는 전용 사진을 먼저 쓴다.
-  catalog.friends[1].card = catalog.friends[1].chat = 'missing.webp'
-  catalog.friends[0].greeting = catalog.friends[0].chat = 'missing.webp'
+  catalog.friends[1].card = catalog.friends[1].chat = 'Min/missing.webp'
+  catalog.friends[0].greeting = catalog.friends[0].chat = 'Yuri/missing.webp'
   catalog.friends.push({...catalog.friends[2],id:'trial',order:5,ko:'시험',en:'Test'})
   const built = await build({root,configFile:false,publicDir:false,logLevel:'silent',esbuild:{jsx:'automatic'},
     // 실서비스 Vite가 만든 승인 목록 대신 시험용 두 주소만 메모리 빌드에 전달한다.
     define:{'import.meta.env.PNJ_FRIEND_URLS':JSON.stringify({
-      'sample.png':'/friends/sample.png','missing.webp':'/friends/missing.webp',
+      'Yuri/sample.png':'/friends/Yuri/sample.png','Min/missing.webp':'/friends/Min/missing.webp','Yuri/missing.webp':'/friends/Yuri/missing.webp',
     })},
     plugins:[{name:'fixture',enforce:'pre',load(id){
       if(id.endsWith('211_travel_friends.json')) return JSON.stringify(catalog)
@@ -82,11 +82,11 @@ async function tryAssets(page,project,origin,metrics) {
         if (req.method()==='PATCH') id=req.postDataJSON().avatar_id
         return route.fulfill({json:{avatar_id:id}})
       }
-      if (file==='/friends/missing.webp') {
+      if (file==='/friends/Min/missing.webp'||file==='/friends/Yuri/missing.webp') {
         failed++
         return route.fulfill({status:404,body:''})
       }
-      if (file==='/friends/sample.png') return route.fulfill({
+      if (file==='/friends/Yuri/sample.png') return route.fulfill({
         path:path.join(root,'node_modules/playwright-core/lib/server/chromium/appIcon.png')})
       const asset = files.get(file==='/'?'/index.html':file)
       if (!asset) return route.continue()
@@ -150,12 +150,13 @@ export async function verifyFriends(page,{project,run,desktop,mobile,login,logou
   const unexpected = []
   // 배포 자산의 내용과 실제 화면이 요청한 버전이 일치해야 한다.
   metrics.versions={}
-  const sources = new Set(listed.flatMap(f=>[f.card,f.greeting,f.chat,f.fullBody]).filter(Boolean))
+  const expressions = listed.flatMap(f=>Object.values(f.expressions ?? {})).filter(x=>!x.previewOnly).map(x=>x.file)
+  const sources = new Set([...listed.flatMap(f=>[f.card,f.greeting,f.chat,f.present,f.success,f.guide,f.letsgo,f.fullBody,f.fullBodyFallback,...Object.values(f.motions??{}).flat()]).filter(Boolean), ...expressions])
   for (const requested of sources) {
     // 211의 등록명은 유지하고 같은 이름의 PNG·WebP 중 Vite가 실제 선택한 판본을 대조한다.
-    assert.match(requested,/^[a-zA-Z가-힣0-9_-]+\.(png|webp)$/)
+    assert.match(requested,/^(Yuri|Min|Mia|Jun)\/[a-zA-Z가-힣0-9_-]+\.(png|webp)$/)
     const alternate=requested.replace(/\.[^.]+$/,requested.endsWith('.png')?'.webp':'.png')
-    const exact=listed.some(f=>f.chat===requested || f.greeting===requested)
+    const exact=expressions.includes(requested) || listed.some(f=>f.chat===requested || f.greeting===requested || [f.present,f.success,f.guide,f.letsgo].includes(requested))
     for (const name of exact?[requested]:[requested,alternate]) {
       const bytes=await readFile(path.join(project,'frontend/src/images/Avatar',name)).catch(error=>{
         if (error.code!=='ENOENT') throw error
@@ -181,7 +182,7 @@ export async function verifyFriends(page,{project,run,desktop,mobile,login,logou
   page.on('request',track)
   const capture = async (name,selector,cols)=>{
     const element = page.locator(selector)
-    await element.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())))
+    await element.locator('img[src]').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())))
     const result = await element.evaluate(el=>{
       const rects = [...el.querySelectorAll('.friend-choice')].map(x=>x.getBoundingClientRect())
       return {width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,
@@ -199,6 +200,8 @@ export async function verifyFriends(page,{project,run,desktop,mobile,login,logou
     await current(page,id).waitFor()
     metrics.restored.push(id)
   }
+  // 007 비회원 표지의 대표 사진 요청과 회원 미선택 상태의 요청을 분리한다.
+  await page.evaluate(()=>performance.clearResourceTimings())
   await page.goto(origin+'/#me')
   await current(page,'default').waitFor()
   metrics.initialPictures=await page.evaluate(()=>performance.getEntriesByType('resource')
@@ -325,10 +328,12 @@ export async function verifyFriends(page,{project,run,desktop,mobile,login,logou
   assert.equal(await page.locator('.chat-avatar[data-friend="min"]').count(),2)
   assert.equal(metrics.requests,1)
   await bilingual('refine','.chat-refine')
-  await Promise.all([
+  // 224는 조회 시작을 헤더로 먼저 보낸다. 본문이 끝난 뒤에 입력창 복귀를 확인한다.
+  const [response]=await Promise.all([
     page.waitForResponse(res=>res.url().endsWith('/travel/recommend') && res.ok(),{timeout:180000}),
     editor.press('Enter'),
   ])
+  assert.equal(await response.finished(),null)
   await editor.waitFor()
   assert.equal(metrics.requests,2)
   assert.deepEqual(unexpected,[])
@@ -339,7 +344,7 @@ export async function verifyFriends(page,{project,run,desktop,mobile,login,logou
       const image = new Image()
       image.src=src
       return image.decode().then(()=>image.naturalWidth>0).catch(()=>false)
-    },file+'?v='+metrics.versions[file]))
+    },file+'?v='+metrics.versions[file]),file)
   }
   page.off('request',track)
   await page.goto(origin+'/#me')
