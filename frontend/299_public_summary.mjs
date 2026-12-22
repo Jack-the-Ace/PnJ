@@ -37,6 +37,7 @@ const rules = [
   ['backend', /^(000_questionnaire|066_course_facts|077_gwanak_places|079_seoul_places|080_nightlife_places|084_tourism_update|169_seoul_hotels|175_daily_words)\.json$/, 'data','설문 · 공개 장소 · 표현 자료','Survey, places and language resources','server'],
   ['backend', /^_004_main\.py$/, 'backend','요청 접수와 응답','API requests and responses','server'],
   ['backend', /^_(06[1278]|090|241|245|260|263|266)_\w+\.py$/, 'backend','추천 · 시간표 · 변경','Ranking, schedules and edits','server'],
+  ['backend', /^_(278|319|320)_\w+\.py$/, 'backend','일상대화와 놀이','Everyday conversation and games','server'],
   ['backend', /^_(267|283)_\w+\.py$/, 'research','이전 대화 실험 보존','Archived dialogue experiments','server'],
   ['backend', /^_\d{3}_\w+\.py$/, 'backend','대화 해석과 조건 확인','Dialogue and constraint checks','server'],
   ['research', /^_\d{3}_test_\w+\.py$/, 'tests','연구 재현 검사','Research tests','lab'],

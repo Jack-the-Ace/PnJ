@@ -537,7 +537,7 @@ export default function TravelChat({ openPlan, created, lang='ko', onLanguage, p
   const results=step === 'result' && result && <TravelResults key={result.options.map(c=>c.option_id).join(':')} dates={dates} go={moveTo} lang={lang} result={result} busy={busy} choose={choose} inspect={inspect} changeStep={changeStep} error={error} headingRef={resultHeading}
       presenting={!busy && !refineError && !error && !conversation.at(-1)?.retained}/>
   return <main className="main-pad travel-chat" data-stage={step} data-activity={activity} data-comparing={!!comparing}>
-    {step==='result' && <TripShortcuts en={en} days={[...new Set(result.options.flatMap(c=>c.days.map(d=>d.day_index)))].sort((a,b)=>a-b)}
+    {step==='result' && <TripShortcuts onDaily={()=>setAmend({daily:true})} en={en} days={[...new Set(result.options.flatMap(c=>c.days.map(d=>d.day_index)))].sort((a,b)=>a-b)}
       onEdit={moveTo} onAmend={openTalk}
       busy={!!busy}/>}
     <a className="back-link" href="#home"><Icon name="back" size={16}/>{en?'My notebook':'나의 수첩'}</a>
@@ -545,7 +545,7 @@ export default function TravelChat({ openPlan, created, lang='ko', onLanguage, p
     {step==='result' && <CompanionButton scope={'options:'+result.thread} en={en}
       expression={['asking','sorry','empathyA'].includes(expression) ? expression :
         !busy && result.status==='ok' && result.options.length>1 ? 'compare' : busy ? 'profile' : 'check'}
-      options={result.options} open={amend} onOpen={()=>openTalk()} close={()=>setAmend(null)} disabled={!!busy}
+      options={result.options} open={amend} onOpen={copy=>setAmend({day:undefined,copy})} close={()=>setAmend(null)} disabled={!!busy}
       commit={({option},index,change)=>{
         setDetail({group:'options',slot:index,course:option,origin:option.option_id,change})
         // 바뀐 임시안만 교체한다. 이전 결과와의 차이는 더 이상 유효하지 않다.

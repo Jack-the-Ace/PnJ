@@ -1,5 +1,22 @@
 # PnJ · 서울 여행 수첩
 
+## [2차 04 · 연구 결과와 서비스 적용](MD모음_PHASE/PHASE_SECOND.md)
+
+기존 실행은 `.\start.ps1`이다. 320의 분류·정정 처리만 개선했고 추천과 일상대화의 모델은 유지했다. 웹앱은 04차 학습 폴더나 GPU 연구 환경 없이도 실행할 수 있다. 로컬 생성은 기존 Ollama의 `qwen3.5:4b`를 쓴다. 이번 4B 어댑터와 추천용 분류 계수는 격리 시험 전용이다.
+
+[검증 결과](.verification/second-04/결과보고서.md) · [새 PC에서 재현](.verification/second-04/재현.md) · [보존할 파일](.verification/second-04/백업파일.csv). 복습은 320·356 → 352 → 347·348·354 → 355·362·363 → 351·353·358 순으로 권한다.
+
+## 2차 개발 · 일상대화
+
+03차는 같은 탭 안의 유효 사건을 최대 32개까지 사용한다. Ollama 요청은 4,096토큰, 응답은 최대 96토큰이다. 설정을 이전 범위로 돌리려면 시작 전 PowerShell에서 각각 `$env:PNJ_DAILY_ACTS='legacy'`, `$env:PNJ_DAILY_WINDOW='8'`, `$env:PNJ_DAILY_CONTEXT='1536'`을 지정한다. 새 분류기 파일이 없으면 318로 돌아간다. 1.7B·4B 학습 어댑터는 연구 전용이다. [실험 재현과 다른 PC로 옮기는 법](.verification/second-03/재현.md)을 참조한다.
+
+프로젝트 루트 PowerShell에서 기존 `.\start.ps1`로 실행한다. 로그인하고 추천 결과 또는 저장한 여행을 열면 **여행중 수정 → 일상대화** 순으로 버튼이 보인다. 여행과 개인 설정은 이 대화에서 바뀌지 않는다. 여행 편집 요청을 작성했다면 별도 버튼으로 복사하고, 편집창에서 직접 전송하고 변경을 확인한다. 대화창을 닫아도 같은 탭에서 이어진다. 새 대화로 지울 수 있다. 새로고침과 로그아웃 때는 초기화한다.
+
+- 기본 경로는 프로젝트의 Python 가상환경과 319·320이다. 설치된 패키지 외에 앱을 실행하기 위한 별도의 훈련 도구는 없다. 기본 329의 `data/models/daily/acts-03.json`, 대체 318의 `data/models/daily/acts.json`과 기존 278의 `data/models/companion_followup/topic.json`은 로컬 선택 자료다. Git에 포함되지 않는 파일은 PC 이동 시 따로 확인한다.
+- 이 PC의 Ollama 0.40.25가 127.0.0.1 포트 11434에서 실행 중이고 `qwen3.5:4b`의 등록 지문이 d8b0f5e9760c로 시작하면 일반 대화에 한해 이용한다. 로컬에 이미 있는 모델만 사용한다. 호출이 느리거나 실패하면 짧은 답과 다시 시도가 나온다. GPU, 모델, 엔진이 없으면 규칙과 가용 분류기로 진행한다. 모델이나 원본 대화는 공개 파일 목록과 프런트 빌드에 넣지 않는다.
+- 실행 전에 PowerShell에서 `$env:PNJ_DAILY_MODEL='off'`로 로컬 생성을, `$env:PNJ_DAILY_ACTS='off'`로 새 분류기를 끌 수 있다. 기존 주제 분류기는 `$env:PNJ_TOPIC_MODEL='off'`로 끈다. 환경변수를 바꾼 뒤 내 서버를 다시 시작한다. 다른 앱과 사용 중인 서버는 유지한다.
+- [조사·모델·재현 절차](MD모음_PHASE/PHASE_SECOND.md)
+
 ## [프로젝트 마무리 09](MD모음_PHASE/PHASE12.md#프로젝트-마무리-09)
 
 PnJ는 08차 기능과 디자인으로 개발을 마감했다. 실행 방법은 기존 `./start.ps1` 그대로다. 09차에는 별도 사본에서 `PNJ_DB_PATH`를 전용 경로로 지정하고 `./start.ps1 -BackendPort 8191 -FrontendPort 5191 -NoBrowser`로 두 번 기동했다. 해당 사본에서만 `./stop.ps1`로 종료했다. [검증 범위](IMPLEMENTATION_STATUS.md)와 [.verification/finish-09의 검토표](.verification/finish-09/파일별검토.csv)를 참조한다.

@@ -138,8 +138,9 @@ def test_d12_ambiguous_reference(db,stay):
     assert all("token" not in v for v in (a,b,c))
 
 
-def test_closed_public_endpoint(client):
+def test_old_companion_closed_and_daily_separate(client):
     enroll(client)
+    assert client.post("/api/daily",json={"text":"호텔 바꿔","local":False}).json()["draft"]
     assert client.post("/api/companion",json={"text":"게임"}).status_code in (404,405)
     assert client.post("/api/travel/edit",headers={"X-PnJ-Account":"0"},
                        json=request("웃어봐",chat=True).model_dump()).status_code==401

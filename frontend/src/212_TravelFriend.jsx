@@ -31,6 +31,8 @@ export function TripGroup({variant, children}) {
 // [추가 개념] App의 회원 ID를 key로 쓴다. 계정 교체 때 이전 요청을 취소하고,
 // 화면 안에서는 서버가 확인한 선택만 공유한다. 탭 간에는 변경 사실만 보낸다.
 export function FriendProvider({ owner, lang, children }) {
+  // 계정별 Provider가 사라질 때 함께 폐기한다. 디스크나 요약 저장소에는 복사하지 않는다.
+  const [daily]=useState(()=>new Map())
   const [friend, setFriend] = useState(common)
   const [status, setStatus] = useState('loading')
   const channel = useRef(null)
@@ -86,7 +88,7 @@ export function FriendProvider({ owner, lang, children }) {
     }
   }, [request])
 
-  return <Friend.Provider value={{friend, owner, en:lang==='en', status, request}}>{children}</Friend.Provider>
+  return <Friend.Provider value={{daily, friend, owner, en:lang==='en', status, request}}>{children}</Friend.Provider>
 }
 
 // 211에서 승인한 파일만 사용한다. 시험처럼 빌드 지문이 없을 때도 ID와 이미지 등록은 독립적이다.
@@ -203,8 +205,8 @@ export function EditPortrait({ expression='listening', upper=false, action, even
 
 // 계정·여행·친구가 바뀌면 268의 메모리도 새로 만든다. 외형 ID를 서버 요청에 싣지 않는다.
 export function SocialSession({ children }) {
-  const {owner, friend, status} = useContext(Friend)
-  return children(owner, friend.id, status)
+  const {owner, friend, status, daily} = useContext(Friend)
+  return children(owner, friend.id, status, daily)
 }
 
 // [수업 기반] 01_basic.py 69~83행. 같은 친구 안에서 사용처별로 허용된 사진만 찾는다.

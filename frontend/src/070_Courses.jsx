@@ -666,14 +666,14 @@ export function TripGuide({ id, lang, onLanguage, onReturn, created, offer, init
   const unavailable=busy || !!pending || !!saving || progress.status==='finished'
   const openTalk=(day=activeDay)=>setAmend({day})
   return <main className="main-pad trip-page trip-guide">
-    <TripShortcuts en={en} days={course.days.map(day=>day.day_index)}
+    <TripShortcuts onDaily={()=>setAmend({daily:true})} en={en} days={course.days.map(day=>day.day_index)}
       activeDay={course.days[dayIndex]?.day_index} busy={unavailable} onAmend={()=>openTalk()}
       onDay={day=>selectDay(course.days.findIndex(d=>d.day_index===day))}/>
      {navigation}
     <header data-jump="courses" tabIndex={-1} className="guide-heading-block">
       <CompanionButton scope={offer?'candidate:'+id:'plan:'+plan.id} en={en}
         plan={offer?undefined:plan} options={offer?[course]:undefined} open={amend}
-        disabled={unavailable} onOpen={()=>openTalk()} close={()=>setAmend(null)} success={celebrate&&!error&&!saveError&&!amend}
+        disabled={unavailable} onOpen={copy=>setAmend({day:activeDay,copy})} close={()=>setAmend(null)} success={celebrate&&!error&&!saveError&&!amend}
         expression={error || saveError ? 'sorry' : conflicting ? 'check' : 'profile'}
         refresh={updated=>{setPlan(updated);setCelebrate(false);setError('');setConfirm('')}}
         commit={({plan:updated,option},index,change)=>{

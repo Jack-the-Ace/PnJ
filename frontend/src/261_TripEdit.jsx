@@ -299,6 +299,14 @@ export function TripEdit({open,plan,options=[],en,close,commit,owner,refresh}){
   const turn=useRef(0)
   const [entries,setEntries]=useState([])
   const [text,setText]=useState('')
+  // 일상대화에서 직접 넘긴 문장은 초안이다. 기존 글과 제안은 사용자가 결정할 때까지 보존한다.
+  const [copied,setCopied]=useState(null)
+  const [extra,setExtra]=useState('')
+  if(open?.copy && copied!==open){
+    setCopied(open)
+    if(!text)setText(open.copy)
+    else if(text!==open.copy)setExtra(open.copy)
+  }
   const [pending,setPending]=useState('')
   const [thinking,setThinking]=useState(null)
   // 짧은 조회에서 생각 정지 컷을 따로 받지 않는다. 대기 표시와 답변은 지연시키지 않는다.
@@ -732,6 +740,11 @@ export function TripEdit({open,plan,options=[],en,close,commit,owner,refresh}){
     {canEdit && <form onSubmit={e=>{e.preventDefault();talk()}}>
       {activeReply?.save && expired!==activeReply.expires && (!pending || pending.confirm) &&
         <ApplyChange entry={activeReply} en={en} cancel={cancel} busy={!!pending}/>}
+      {extra && <div className="edit-choices"><span>{extra}</span>
+        <button type="button" disabled={text.length+extra.length+(text?1:0)>600}
+          onClick={()=>{setText([text,extra].filter(Boolean).join(' '));setExtra('')}}>
+          {en?'Append to draft':'초안에 덧붙이기'}</button>
+        <button type="button" onClick={()=>setExtra('')}>{en?'Dismiss':'닫기'}</button></div>}
       <div className="edit-composer">
         <textarea rows="1" maxLength={600} aria-label={prompt}
           placeholder={entries.length ? prompt : en?'Try “Add a café.”':'예) 카페를 추가해 줘.'} value={text} ref={input}

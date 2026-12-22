@@ -1,6 +1,6 @@
 # 파일 생성 순서
 
-다음 번호는 **316**이다. [프로젝트 마무리 09](MD모음_PHASE/PHASE12.md#프로젝트-마무리-09)을 확인한다. 000부터 315까지 프로젝트 전체에서 한 번씩 썼다. 09차에 프로그램 파일 추가·삭제·재번호는 없으며 개발을 마감했다. 새 파일을 만들 때 이 표를 이어 쓰고, 삭제한 파일은 해당 번호의 이력을 남긴다. 화면을 따라 읽는 순서는 README에 있다.
+다음 번호는 **373**이다. [2차 개발](MD모음_PHASE/PHASE_SECOND.md)에서 316~372를 추가했다. 000~315의 이력은 그대로 둔다. 표의 번호는 생성 순서이며 화면별 복습은 README를 따른다.
 
 | 번호 | 실제 경로 | 역할과 입출력 | 수업에서 연결한 내용 | 새로 추가한 개념 |
 |---|---|---|---|---|
@@ -320,6 +320,65 @@
 | 313 | `frontend/tests/313_finish_routes.mjs` | 014 격리 앱 → 선택·재시도·방문 교체·약도·공통 사진 기록 | 01_Python/01_basic.py 69~83행, 08/02 langgraph_conditional_edge.py 94~112행 | 최초 탭 관찰, 응답 유실과 캐시 측정 분리 |
 | 314 | `backend/_314_edit_weather.py` | 여행 질문과 현재 코스 → 날짜별 예보 또는 생성 당시 반영 근거 | 01_Python/01_basic.py 69~83행, 02_module.py 12~23행, 08/02 langgraph_conditional_edge.py 94~112행 | 방문지·발표 회차별 조회, 시간대와 자료 공백 구분 |
 | 315 | `frontend/tests/315_trip_changes.mjs` | 014·313의 격리 앱 → 숙박일·후보·확정·복귀·재접속 검산 | 01_Python/01_basic.py 69~83행, 08/02 langgraph_conditional_edge.py 94~112행 | 응답 순서·유실, 실제 지도 구간과 저장본 대조 |
+| 316 | `research/_316_inventory.py` | 자료 루트 → 상대경로 지문·압축 목록 | 01/01_basic.py 69~83행 | 보호 대상과 목록 분리 |
+| 317 | `research/_317_empathy_lora.py` | 091 정제본 → 경청 QLoRA | 07/05 fine tuning_lora 셀 10 | 원본 동결과 재로딩 |
+| 318 | `research/_318_daily_train.py` | 합성 발화 → 대화 행위 계수 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 문자 특징과 IDF |
+| 319 | `backend/_319_pastimes.py` | 한영 놀이 카드 → 문제와 해설 | 01/01_basic.py 69~83행 | 언어별 목록 |
+| 320 | `backend/_320_daily.py` | 한 턴과 단기 상태 → 응답·선택지 | 07/01 ollama_openllm.py 16~28행 | 로컬 모델과 분리된 놀이 |
+| 321 | `frontend/src/321_DailyChat.jsx` | 대화·초안 → 별도 친구 창 | 01/01_basic.py 69~83행 | 탭 메모리·요청 취소 |
+| 322 | `frontend/src/322_daily.css` | 여행 바로가기와 채팅 배치 | 251·255·272 기존 디자인 | 좁은 화면과 화면 키보드 |
+| 323 | `frontend/tests/323_daily.mjs` | 014·313 → 대화·초안·회원 전환 | 01/01_basic.py 69~83행 | 격리 브라우저 |
+| 324 | `tests/_324_test_daily.py` | 013 임시 회원과 합성 입력 → 분리 검증 | 01/01_basic.py 69~83행 | 누락·실패·복구 |
+| 325 | `research/325_rapport_eval.json` | 신규 평가 발화·의도·모니터 분리 | 01/01_basic.py 69~83행 | 질문 36·행위 100·개발 8 |
+| 326 | `research/_326_rapport_data.py` | 091 정제 대화 → 분할 지문 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 유사 문장 제외·화자 창 |
+| 327 | `research/_327_rapport_lora.py` | 단문 훈련·검증·재개 | 07/05 fine tuning_lora 셀 10 | 응답 위치만 투영, 검증 기준 |
+| 328 | `research/_328_qwen35_files.py` | 공식 파일 목록 → 지문 대조 | 041 지문 대조·01/01_basic.py 69~83행 | 리비전 고정, 새 파일만 |
+| 329 | `research/_329_rapport_acts.py` | 자체 402발화 → 320의 행위 계수 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 신규 시험과 기존 회귀 분리 |
+| 330 | `research/_330_rapport_eval.py` | 325 재생·표면 지표 | 07/01 ollama_openllm.py 16~28행 | 초기 응답과 일반 지연 구분 |
+| 331 | `research/_331_rapport_paths.py` | 격리 회원 및 합성 발화 → 채택·거절 경로 | 01/01_basic.py 69~83행 | 과거 경로 재생과 실측 분리 |
+| 332 | `research/_332_rapport_4b.py` | 공식 텍스트 가중치 → 별도 시험 | 07/05 fine tuning_lora 셀 10 | 두 주의층만 조정 |
+| 333 | `research/_333_long_eval.py` | 평가용 다중 대화 생성 | 01/01_basic.py 69~83행 | 1턴은 사용자와 답변 한 쌍 |
+| 334 | `research/_334_long_data.py` | 091 원천 대조·실제 대화 통계 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 연속 화자·종결 조건 |
+| 335 | `research/_335_context_probe.py` | 길이별 역전파 실측 | 07/05 fine tuning_lora 셀 10 | 패딩 0, 동일한 최대 부하 비교 |
+| 336 | `research/_336_multisession.py` | 세 세션 → 연결 수치 분류 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 원문 보관 없이 참여자 분리 |
+| 337 | `research/_337_long_lora.py` | 327 결과와 장문 → 연속 학습 | 07/05 fine tuning_lora 셀 10 | 검증 손실 두 종류·복습 |
+| 338 | `research/_338_rapport_compare.py` | 동일 대화 → 재로딩·생성 비교 | 07/01 ollama_openllm.py 16~28행 | 엔진별 문맥 계측 |
+| 339 | `research/_339_rapport_overlap.py` | 학습·시험 데이터 → 중복 검증 | 06/03 영화 리뷰 감성 분류 셀 6·13 | 정규화 문장과 3그램 유사도 |
+| 340 | `research/_340_session_checks.py` | 기억 개수별 서비스 점검 | 01/01_basic.py 69~83행 | 별도 12개 합성 대화 |
+| 341 | `tests/_341_test_rapport.py` | 일상대화·모델 교체 회귀 | 01/01_basic.py 69~83행 | 원본 보존 및 누락 시 복구 |
+| 342 | `research/_342_rapport_report.py` | 학습·검증 지표 → CSV·SVG | 06/03 영화 리뷰 감성 분류 셀 6·13 | 누적 투입량과 손실 |
+| 343 | `research/_343_rapport_archive.py` | 학습 결과 → 보존 파일·지문 | 041 지문 대조·01/01_basic.py 69~83행 | 상대경로 기반 복원 |
+| 344 | `research/_344_rapport_online.py` | 격리 회원 → 연속 API와 메모리 | 07/01 ollama_openllm.py 16~28행 | 실제 이전 응답 사용 |
+| 345 | `research/_345_rapport_metrics.py` | 합성 대화 결과 → 판독표 | 01/01_basic.py 69~83행 | 판독 항목과 자동 검사 분리 |
+| 346 | `research/346_dialogue_holdout.json` | 합성 자유대화 24건 | 01/01_basic.py 69~83행 | 학습 전 고정 |
+| 347 | `research/_347_four_data.py` | 공감형 분할·자체 예시 → 마스킹 표본 | 06/03 영화 리뷰 셀 6·13 | 화자·어조·유사 구획 검사 |
+| 348 | `research/_348_four_fit.py` | 공식 4B → LoRA 중간본 | 07/05 LoRA 셀 10 | 누적 학습과 재개 |
+| 349 | `research/349_travel_holdout.json` | 새 서울 요청·범위 경계 120건 | 01/01_basic.py 69~83행 | 수정과 독립된 기준 |
+| 350 | `research/350_acts_holdout.json` | 대화 행위 80건 | 01/01_basic.py 69~83행 | 회귀와 분리 |
+| 351 | `research/_351_travel_collect.py` | 검증용 추천 API → 여행별 결과 | 01/01_basic.py 69~83행 | 격리 DB에서만 후보 신호 |
+| 352 | `research/_352_acts_audit.py` | 분류기·규칙·과거 결과 → 충돌 CSV | 06/03 영화 리뷰 셀 6·13 | 코드 줄과 원인 |
+| 353 | `research/_353_travel_head.py` | 060 고정 벡터 → 여행 활동 분류 계수 | 06/07 BERT 셀 2·3 | CUDA 지도학습 |
+| 354 | `research/_354_four_eval.py` | 공식·학습·Ollama → 응답과 지연 | 07/01 ollama_openllm.py 16~28행 | 토큰 예산·템플릿 대조 |
+| 355 | `research/_355_session_rank.py` | 세션 묶음 → 연결성 계수 | 06/03 영화 리뷰 셀 6·13 | 화자 분리·음성 후보 |
+| 356 | `tests/_356_test_conflict.py` | 320과 013의 격리 계정 회귀 | 01/01_basic.py 69~83행 | 화자·정정·쓰기 경계 |
+| 357 | `research/_357_memory_search.py` | 합성 기억 → 순위·출처 대조 | 06/07 BERT 셀 2·3 | 무효·타인 기록 |
+| 358 | `research/_358_travel_score.py` | 349·351 → 조건별 근거와 집계 | 01/01_basic.py 69~83행 | 순위·보류 분리 |
+| 359 | `research/_359_pread.py` | 348·354 → 위치 기반 가중치 읽기 | 07/05 LoRA 셀 10 | 연구 프로세스 한정 |
+| 360 | `research/360_acts_blind.json` | 후속 대화 행위 70건 | 01/01_basic.py 69~83행 | 유사 문장 차단 |
+| 361 | `research/361_recall_trials.json` | 합성 계정 단서와 생성 설정 평가 | 01/01_basic.py 69~83행 | 균형 회상·별도 개발 구획 |
+| 362 | `research/_362_recall_index.py` | 355 계수와 가상 기록 → 다섯 입력 | 06/07 BERT 셀 2·3 | 회원·삭제 사전 제외 |
+| 363 | `research/_363_response_trials.py` | 생성 설정·검색값 → 응답과 자원 | 07/01 ollama_openllm.py 16~28행 | 동일 요청 재사용 |
+| 364 | `research/_364_abstract_travel.py` | 공개 관광 설명 → 추상 질의 비교 | 06/07 BERT 셀 2·3 | 명시 단서와 판단 유보 |
+| 365 | `research/_365_daily_soak.py` | 100턴 시나리오 → FastAPI 이용 기록 | 01/01_basic.py 69~83행 | 한 계정의 연속 전환 |
+| 366 | `research/_366_memory_prompt.py` | 같은 과거 발화 → 질문 옆 인용 | 07/01 ollama_openllm.py 16~28행 | 후속 지시 비교 |
+| 367 | `research/_367_seed_check.py` | 348의 앞 1024건 → 별도 어댑터 | 07/05 LoRA 셀 10 | 학습 순서 동일성 검산 |
+| 368 | `research/_368_report_metrics.py` | 실험 응답과 AI 판독 → 지표 | 01/01_basic.py 69~83행 | 유보와 오류·조건부 적중 |
+| 369 | `research/369_grounding_holdout.json` | 새 근거 대조 12쌍 | 01/01_basic.py 69~83행 | 정보 유무 분할 |
+| 370 | `research/_370_grounded.py` | 같은 가상 질문 → 자유·인용·발췌 | 07/01 ollama_openllm.py 16~28행 | 답의 출처 검사 |
+| 371 | `research/_371_limit_recheck.py` | 연속 대화 출력 한도 사례 → 길이 비교 | 07/01 ollama_openllm.py 16~28행 | 동일한 배경 재구성 |
+| 372 | `research/_372_adapter_probe.py` | 별도 4B → 014·323 실제 말풍선 | 07/05 LoRA 셀 10 | 격리 서버와 순차 추론 |
+
+03차의 학습 파일·지문·시험 결과·격리 사본·환경과 로컬 검증용 스크립트는 프로그램 번호 대상에서 제외한다.
 
 06차 `frontend/src/images/Avatar/Min/Min_mood_1.webp`는 제공된 투명 원고의 별도 등록명이다. 정적 이미지와 .verification/finish-06/의 로컬 검사 결과에는 프로그램 번호를 부여하지 않는다.
 

@@ -18,7 +18,7 @@ function visibleTargets(main) {
   return [...main.querySelectorAll('[data-jump]')].filter(node => node.getClientRects().length)
 }
 
-export function TripShortcuts({ en, days, activeDay, onDay, onEdit, busy, onAmend }) {
+export function TripShortcuts({ en, days, activeDay, onDay, onEdit, busy, onAmend, onDaily }) {
   const nav = useRef(null)
   const sheet=useRef(null)
   const [reduced,setReduced]=useState(readReduced)
@@ -184,7 +184,12 @@ export function TripShortcuts({ en, days, activeDay, onDay, onEdit, busy, onAmen
 
   const selected=Number(current.split('-')[1])||activeDay||days[0]
   const edit=<button type="button" className="trip-amend" disabled={busy || !days.length || !onAmend}
-    onClick={()=>onAmend(selected)}><Icon name="edit" size={18}/><span>{en?'Edit trip':'여행중 수정'}</span></button>
+    onClick={()=>{sheet.current?.close();onAmend(selected)}}><Icon name="edit" size={18}/><span>{en?'Edit trip':'여행중 수정'}</span></button>
+  const chat=<button type="button" className="daily-open" aria-haspopup="dialog" disabled={busy || !onDaily}
+    onClick={()=>{sheet.current?.close();onDaily()}}>
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M5 17a9 9 0 1 1 4 3l-6 1z"/><path d="M8 11.8h.2m3.7 0h.2m3.7 0h.2"/>
+    </svg><span>{en?'Chat':'일상대화'}</span></button>
   const dayLabel=en?'Days':'일차', more=en?'More':'더보기'
   const isDay=current.startsWith('day-')
   const menu=(key,label,active)=><button type="button" data-menu={key} aria-expanded={expanded===key}
@@ -199,7 +204,7 @@ export function TripShortcuts({ en, days, activeDay, onDay, onEdit, busy, onAmen
       {!mobile && <strong><Icon name="compass" size={18}/>{title}</strong>}
       {mobile && link('courses',en?'Courses':'코스')}
       {mobile && menu('days',isDay?(en?'Day '+selected:selected+'일차'):dayLabel,isDay)}
-      {edit}
+      {edit}{chat}
       {!mobile && <>
         {link('top', en ? 'Top' : '맨 위')}
         <div className="shortcut-links">{links.map(([key, label]) => link(key, label))}</div>
@@ -214,6 +219,7 @@ export function TripShortcuts({ en, days, activeDay, onDay, onEdit, busy, onAmen
           {days.map(day=>link('day-'+day,en?'Day '+day:day+'일차'))}
         </div>}
         {expanded==='more' && <>
+          {mobile && <>{edit}{chat}</>}
           {mobile && edits.length>0 && <div className="shortcut-links">{edits.map(([key,label])=>link(key,label))}</div>}
           <label className="shortcut-reduce">
             <input type="checkbox" checked={reduced} onChange={chooseReduced}/>

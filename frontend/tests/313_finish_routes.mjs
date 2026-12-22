@@ -158,6 +158,22 @@ export async function verifyRoutes(page,{origin,run,action,login,logout}) {
     await verifyMap(v.course)
     return v
   }
+  if(process.argv.includes('--trial04')){
+    const os=await travel('초록빛 공원에 가고 싶어')
+    const stops=os[0].days.flatMap(day=>day.stops)
+    assert.ok(stops.some(s=>s.place.activities?.includes('자연')))
+    assert.equal(report.actions.length,0)
+    await shot('trial04-response')
+    await record()
+    page.off('request',events)
+    return
+  }
+  if(process.argv.includes('--daily')){
+    const {checkDaily}=await import('./323_daily.mjs')
+    await checkDaily(page,{origin,l,travel,report,select,frame,shot,restore,read,record,login,logout})
+    page.off('request',events)
+    return
+  }
   if(process.argv.includes('--finish08')){
     const {verifyChanges}=await import('./315_trip_changes.mjs')
     await verifyChanges(page,{run,report,l,read,names,post,shot,travel,select,restore,switchMode,verifyMap,entry,record,card,frame,plans})

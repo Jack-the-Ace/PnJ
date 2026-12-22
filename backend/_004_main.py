@@ -21,6 +21,7 @@ from ._062_recommendation_graph import run_recommendations
 from . import _068_course_graph as courses
 from . import _069_travel_plans as plans
 from . import _260_trip_edit as trip_edit
+from . import _320_daily as daily
 from . import _073_travel_chat as chat
 from . import _224_chat_display as display
 
@@ -244,6 +245,18 @@ async def member_proposal(data, request, build):
                 ranked = [{**course, "rank":course.get("rank",i)} for i,course in enumerate(result[name],1)]
                 result[name] = plans.offer(db, owner, ranked)
     return result
+
+
+@app.post("/api/daily")
+def conversation(data: daily.Message, request: Request):
+    # 여행 API나 쓰기 트랜잭션에 들어가지 않는다. 모델 대기 중 DB 연결을 점유하지 않는다.
+    with database() as db:
+        owner = accounts.settings_owner(db, request)
+    answer = daily.respond(data)
+    with database() as db:
+        if accounts.settings_owner(db, request) != owner:
+            raise HTTPException(401, "다시 로그인해 주세요.")
+    return answer
 
 
 @app.post("/api/travel/edit")

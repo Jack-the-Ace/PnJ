@@ -1,0 +1,54 @@
+/* 322. 공통 수채화와 여행 친구의 원본 비율을 유지한다. 아래 메뉴는 키보드 높이와 분리한다. */
+.trip-shortcuts button.daily-open {
+  color:#0e4c3b; border:1px solid #68a58e; background:linear-gradient(#effdf7,#cdecdc);
+  box-shadow:inset 0 2px white,0 2px #85ab98; font-weight:750;
+}
+.trip-shortcuts button.daily-open:hover {background:#bde4cf;color:#0a392e}
+body:has(.daily-popup[open]) {overflow:hidden}
+dialog.daily-popup {padding:0;border:1px solid #accaba;color:#163e34;border-radius:28px;background:#fffdf6;
+  width:min(720px,96vw);max-width:none;height:min(794px,var(--space,100dvh) * .9);max-height:none;
+  box-shadow:0 24px 90px #0a33284d;font:inherit}
+dialog.daily-popup[open]{display:flex;flex-direction:column}
+dialog.daily-popup::backdrop {background:#123e3566;backdrop-filter:blur(4px)}
+.daily-popup header,.daily-popup footer,.daily-popup form,.daily-reset,.daily-picks {display:flex;align-items:center;gap:10px}
+.daily-popup header {position:relative;padding:10px 22px;background:linear-gradient(95deg,#ecfaf5cc,#fffdf5 72%),url('./images/Seoul/Seoul-mood-day.webp') left 50% / 70% auto no-repeat;border-bottom:1px solid #bddbcc}
+.daily-popup .talk-portrait {--face:clamp(84px,16vh,140px);flex:none;display:grid}
+.daily-popup header strong {display:block;font-size:1.3em}
+.daily-popup header div:nth-child(2){margin-right:auto}
+.daily-popup button {border:1px solid #93bba9;box-shadow:0 2px #c8ded3;background:white;color:#104b3a;
+  border-radius:18px;padding:8px 14px;font-weight:700;min-height:44px;min-width:44px}
+.daily-popup button:hover:not(:disabled){background:#d4f1e3}
+.daily-popup :focus-visible{outline:3px solid #097d60;outline-offset:-3px}
+.daily-popup header button:last-child{font-size:1.5em;padding:4px}
+.daily-popup .primary:not(:disabled){background:#165942;color:white}
+.daily-popup .primary:hover:not(:disabled){background:#0e4836}
+.daily-popup button:disabled{opacity:.6}
+.daily-stream{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 24px;background:linear-gradient(#fffef9,#f6f8f0)}
+.daily-stream p{width:fit-content;max-width:90%;border-radius:6px 21px 21px;background:#def1e7;padding:12px 17px;line-height:1.62;
+  overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0 14px}
+.daily-stream .daily-own{background:#fff0d8;border-radius:21px 6px 21px 21px;margin-left:auto;color:#4c3922}
+.daily-popup footer{flex-direction:column;align-items:stretch;padding:12px 18px 18px;border-top:1px solid #d7e6db}
+.daily-picks,.daily-reset{flex-wrap:wrap;gap:7px}
+.daily-reset{padding:8px 14px}
+.daily-popup form {margin:0;width:100%}
+.daily-popup textarea{flex:1;min-width:0;resize:none;font:inherit;padding:10px;border-radius:15px;border:1px solid #8cb49d}
+.daily-stream button{margin:2px 5px}
+@media(width < 1280px){
+  .trip-shortcuts .shortcut-list,.trip-shortcuts .shortcut-list:lang(en){grid-template-columns:.94fr .94fr 1.36fr 1.35fr 1.12fr;gap:4px}
+  .trip-shortcuts .shortcut-list>button{min-width:0;padding-inline:0}
+  .trip-shortcuts .shortcut-list>button.daily-open{padding:5px 0}
+}
+@media(max-width:560px),(max-height:490px){
+  dialog.daily-popup{position:fixed;inset:var(--offset,0px) 0 auto;margin:0 auto;width:100%;height:var(--space,100dvh);border-radius:16px}
+  .daily-popup header{gap:5px;padding:6px}
+  .daily-popup .talk-portrait{--face:clamp(58px,24vw,110px)}
+  .daily-popup header strong{font-size:1.08em}
+  .daily-popup button{padding:6px 9px}
+  .daily-popup footer{padding:8px 9px max(10px,env(safe-area-inset-bottom));gap:7px}
+  .daily-stream{padding:8px 12px}
+  .daily-picks{max-height:15dvh;overflow:auto}
+  .daily-picks button{padding:5px 7px;flex:1 0 auto;max-width:100%}
+  .trip-shortcuts .shortcut-list>button.daily-open span{white-space:normal;word-break:keep-all}
+}
+@media(max-height:490px){.daily-popup .talk-portrait{--face:56px}.daily-popup textarea{height:46px}.daily-popup header{padding-block:2px}}
+

@@ -111,6 +111,10 @@ async function startServer() {
       '    @classmethod',
       `    def now(cls,tz=None): return cls(2026,12,${modes?18:17},12,tzinfo=chat.KST).astimezone(tz)`,
       'chat.datetime=Fixed',
+      // 372는 별도 Python에서 로드한 실제 4B와 검증 DB만 연결한다.
+      ...(process.argv.includes('--adapter04') ? ['from research import _372_adapter_probe as trial', 'trial.install()'] : []),
+      // 351은 격리된 second-04/lab에서만 의도 분류 후보를 로드한다.
+      ...(process.argv.includes('--trial04') ? ['from research import _351_travel_collect as study', 'study.install_lab()'] : []),
       ...(process.argv.includes('--finish08') && !process.argv.includes('--before08') ?
         ['from backend import _314_edit_weather as wx','wx.datetime=Fixed'] : []),
     ] : []),
